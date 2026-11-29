@@ -95,6 +95,7 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .sc .mt{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
 .sc .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
 .tgp{font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 8px;background:#e1f0ea;color:var(--brand)}.tgp.o{background:#fff1d4;color:#8a5a00}.tgp.h{background:#fde8e6;color:#b3261e}
+.sgh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-weight:900;font-size:15px;margin:10px 2px 0;padding-bottom:6px;border-bottom:2px solid var(--line)}.sgh:first-child{margin-top:0}.sgh .n{font-size:11.5px;font-weight:800;background:#e1f0ea;color:var(--brand);border-radius:999px;padding:2px 9px}
 .stempty{grid-column:1/-1;text-align:center;color:var(--muted);padding:28px 10px;font-size:13.5px;line-height:1.6;background:var(--card);border:1px dashed var(--line);border-radius:18px}
 .stov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none;align-items:flex-end;justify-content:center}.stov.on{display:flex}
 .stsh{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:0 0 calc(20px + env(safe-area-inset-bottom,0px))}
@@ -258,7 +259,12 @@ const isOrd=p=>/CUS|ORD/i.test(p.orderType||"");
 function drawStock(){
   const q=($("stQ").value||"").toLowerCase().trim(),L=STOCK.filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.category,p.location,p.note,p.salesName,p.custom?"custom":""].join(" ").toLowerCase().includes(q));
   $("stCount").textContent=STOCK.length+" in stock";$("stSub").textContent=STOCK.length+" in stock · tap to see photos and info";
-  $("stGrid").innerHTML=L.length?L.map(p=>'<div class="sc" data-id="'+eh(p.id)+'"><div class="ph">'+(p.photo?'<img loading="lazy" src="'+stPh(p)+'" alt="" onerror="this.parentNode.textContent=\'🛋\'">':'🛋')+'</div><div class="bd"><div class="nm">'+eh(p.code+(p.model?"-"+p.model:""))+'</div><div class="mt">'+eh([p.ptype,p.desc].filter(Boolean).join(" · ")||"—")+'</div><div class="tg">'+(p.handle?'<span class="tgp">🔧 '+eh(p.handle)+'</span>':'')+(isOrd(p)?'<span class="tgp o">ORDER</span>':p.custom?'<span class="tgp o">🎨 CUSTOM</span>':'<span class="tgp">STANDARD</span>')+(p.priority==="HIGH"?'<span class="tgp h">HIGH</span>':'')+'</div></div></div>').join(""):'<div class="stempty">'+(STOCK.length?"No product matches your search.":"<b>Nothing in stock yet.</b><br>Products you add in Workshop appear here with their photo.")+'</div>';
+  const card=p=>'<div class="sc" data-id="'+eh(p.id)+'"><div class="ph">'+(p.photo?'<img loading="lazy" src="'+stPh(p)+'" alt="" onerror="this.parentNode.textContent=\'🛋\'">':'🛋')+'</div><div class="bd"><div class="nm">'+eh(p.code+(p.model?"-"+p.model:""))+'</div><div class="mt">'+eh([p.ptype,p.desc].filter(Boolean).join(" · ")||"—")+'</div><div class="tg">'+(p.handle?'<span class="tgp">🔧 '+eh(p.handle)+'</span>':'')+(isOrd(p)?'<span class="tgp o">ORDER</span>':p.custom?'<span class="tgp o">🎨 CUSTOM</span>':'<span class="tgp">STANDARD</span>')+(p.priority==="HIGH"?'<span class="tgp h">HIGH</span>':'')+'</div></div></div>';
+  const typeOf=p=>String(p.ptype||"").trim().replace(/\s+/g," ")||"Others",byT=new Map();
+  for(const p of L){const k=typeOf(p).toLowerCase();if(!byT.has(k))byT.set(k,{name:typeOf(p),items:[]});byT.get(k).items.push(p);}
+  const groups=[...byT.values()].sort((x,y)=>(x.name.toLowerCase()==="others")-(y.name.toLowerCase()==="others")||x.name.localeCompare(y.name)); // every type has its own section: Shoe Shelf, TV Stand … ; "Others" last
+  for(const g of groups)g.items.sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));
+  $("stGrid").innerHTML=L.length?groups.map(g=>'<div class="sgh">'+eh(g.name)+' <span class="n">'+g.items.length+'</span></div>'+g.items.map(card).join("")).join(""):'<div class="stempty">'+(STOCK.length?"No product matches your search.":"<b>Nothing in stock yet.</b><br>Products you add in Workshop appear here with their photo.")+'</div>';
 }
 function openStock(id){
   const p=STOCK.find(x=>x.id===id);if(!p)return;
