@@ -501,8 +501,8 @@ async function showQrView(id,name){
 window.AMBAR_adminQr=async()=>{const me=await api("/api/me");if(!me.telegramId){alert("Open the app from Telegram to connect your own account.");return;}ov.style.display="block";showQrView(String(me.telegramId),me.name||"My account");};
 async function render(keepMsg){stopQr();
   const me=await api("/api/me");
-  if(me.role!=="owner"){
-    box.innerHTML='<h2>⚙️ Admin Control</h2><p>Only a main admin can manage admins. Enter the owner key (ADMIN_SETUP_KEY):</p><input id="acKey" type="password" placeholder="Owner key"><button data-a="key">Enter</button><button class="grey" data-a="close">Close</button><div id="acMsg" class="msg"></div>';return;}
+  if(me.role!=="owner"||me.settings===false){
+    box.innerHTML='<h2>⚙️ Admin Control</h2><p>Admin settings are only for the main admin. Enter the owner key (ADMIN_SETUP_KEY):</p><input id="acKey" type="password" placeholder="Owner key"><button data-a="key">Enter</button><button class="grey" data-a="close">Close</button><div id="acMsg" class="msg"></div>';return;}
   const a=await api("/api/setup/app-admins");
   if(!a.ok){box.innerHTML='<p class="bad">'+esc(a.error)+'</p><button class="grey" data-a="close">Close</button>';return;}
 
@@ -700,7 +700,7 @@ openBtn.onclick=()=>{if(role==="owner"&&window.AMBAR_adminQr){window.AMBAR_admin
 // ONE settings icon holds every control button. The old floating buttons stay hidden and are triggered from here.
 (function(){
 const gear=document.createElement("button"),ov=document.getElementById("stOverlay"),box=document.getElementById("stBox");
-let role="";
+let role="",canSet=false; // v192: canSet = the original main admin; assigned main admins and view-only admins never get the admin settings
 const items=()=>{
   const L=[];
   L.push('<button class="main" data-c="home">🏠 Home (choose an area)</button>');
@@ -713,7 +713,7 @@ const items=()=>{
   L.push('<button class="main" data-c="stories">📸 Weekly Story (7 photos or videos · one per day)</button>');
   L.push('<h4>Google Sheet</h4>');
   L.push('<button class="main" data-c="sheet">📊 Open Google Sheet</button>');
-  if(role==="owner"){
+  if(role==="owner"&&canSet){
     L.push('<button data-c="cfg">⚡ Connect Google Sheet (one click · all data)</button>');
     L.push('<button class="warn" data-c="zero">🗑 Start from ZERO (backup first · keeps orders &amp; customers)</button>');
     L.push('<button data-c="zerobk">💾 Backups &amp; restore</button>');
@@ -767,7 +767,7 @@ ov.addEventListener("click",e=>{
   if(c==="admins"){go("acOpen");return;}
   if(c==="connect"){go("myOpen");return;}
 });
-(async()=>{try{const r=await fetch("/api/me");const m=await r.json();if(m.role==="owner"||m.role==="admin"){role=m.role;gear.style.display="flex";}}catch{}})();
+(async()=>{try{const r=await fetch("/api/me");const m=await r.json();if(m.role==="owner"||m.role==="admin"){role=m.role;canSet=m.settings===true;gear.style.display="flex";}}catch{}})();
 })();
 </script>
 <script>
