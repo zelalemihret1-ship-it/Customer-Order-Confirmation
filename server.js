@@ -1913,15 +1913,17 @@ function notifyAdminsPrivate(order, text) {
 }
 function notifyAdminsText(order, text) { // order confirmation messages → the assigned ORDER group (not the bot's private chats)
   if (notifyGroups.order) return safely("Order group notification", () => postToGroup(notifyGroups.order, text));
-  return notifyAdminsPrivate(order, text);
+  console.warn("Order confirmation message NOT sent: no order confirmation group is assigned (Setup & Checks → Assigned Telegram groups)."); // v193: never the admins' private bot chats
+  return Promise.resolve();
 }
 function notifyRatingText(order, text) { // customer ratings → the assigned RATING group
   if (notifyGroups.rate) return safely("Rating group notification", () => postToGroup(notifyGroups.rate, text));
-  return notifyAdminsPrivate(order, text);
+  console.warn("Rating message NOT sent: no rating group is assigned (Setup & Checks → Assigned Telegram groups)."); // v193: never the admins' private bot chats
+  return Promise.resolve();
 }
 // ── Cross-check copies: every card an admin sends is ALSO posted by the bot to the admin chat(s) ──
 function auditTargets(order) {
-  return notifyGroups.order ? [groupKey(notifyGroups.order)] : allAdminChatIds(order);
+  return notifyGroups.order ? [groupKey(notifyGroups.order)] : []; // v193: group only — never the admins' private bot chats
 }
 function auditCaptionHtml(order) {
   const st = order.status === "Confirmed" ? "✅ CONFIRMED" : order.status === "Rejected" ? "❌ REJECTED" : "⏳ Pending";
@@ -2408,7 +2410,7 @@ app.post("/api/notify-groups/test", async (req, res) => {
 app.post("/api/notify-groups/clear", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
   notifyGroups[kind] = null; await saveNotifyGroups();
-  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: "Group removed. Messages go back to the admins' bot chats until you choose a new group." });
+  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: "Group removed. Nothing is sent until a group is assigned again." });
 });
 app.get("/api/setup/status", async (req, res) => {
   if (!setupAuth(req, res)) return;
@@ -2967,7 +2969,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     const audit = await sendAuditCopies(order, cardImage.path).catch(e => ({ delivered: 0, failed: ["all"], error: e.message }));
     const auditNote = notifyGroups.order
       ? (audit.delivered ? ` Order confirmation posted to the assigned order group (${groupLabel(notifyGroups.order)}).` : ` Order confirmation NOT posted to the assigned order group: ${order.auditError || "check the group in Setup & Checks → Assigned Telegram groups"}.`)
-      : (audit.delivered ? ` Cross-check copy posted to the admin bot (${audit.delivered}).` : " Cross-check copy NOT delivered: the main admin / ADMIN_CHAT_ID must open the AMBAR bot and press Start.");
+      : " ⚠ Cross-check copy NOT posted: no order confirmation group is assigned. The main admin must assign it in Setup & Checks → Assigned Telegram groups.";
     await saveOrderRecord(order);
     if (order.sent) {
       const toAdmin = allAdminChatIds(order).includes(String(order.telegramChatId || ""));
