@@ -1636,8 +1636,14 @@ function identify(req) {
   const id = String(user.id), name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || id;
   const a = appAdmins.find(x => String(x.telegramId) === id);
   if (OWNER_IDS.includes(id)) return { role: "owner", name: (a && a.name) || name, telegramId: id, accountId: (a && a.accountId) || "", primary: ENV_OWNER_IDS.includes(id) };
-  return a ? { role: "admin", viewer: !!a.viewer, name: a.name || name, telegramId: id, accountId: a.accountId || "", perms: permsOf(a), rights: a.rights || {} } : { telegramId: id, name };
+  return a ? { role: "admin", viewer: !!a.viewer, name: a.name || name, telegramId: id, accountId: a.accountId || "", perms: a.viewer ? ALL_PERMS.slice() : permsOf(a), rights: a.rights || {} } : { telegramId: id, name };
 }
+// ── v192 ADMIN SETTINGS: only the ORIGINAL main admin (Render env / setup key) sees and may use them ──
+// Assigned main admins keep full control of the daily work, but never the admin settings (Manage Admins, Setup & Checks,
+// Google Sheet connection, Start from ZERO / backups, assigned Telegram groups). View-only admins never see them either.
+const isPrimaryOwner = a => a?.role === "owner" && (!a.telegramId || a.primary === true);
+const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a);
+const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
 const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet"];
@@ -1691,7 +1697,7 @@ app.get("/api/me", (req, res) => {
   const error = a.role ? "" : (!a.telegramId
     ? "Telegram identity was not received. Open AMBAR Furniture from its Telegram bot menu button, not a normal browser tab."
     : `Telegram account ${a.telegramId} is not authorized. Add this exact numeric ID to MAIN_ADMIN_TELEGRAM_ID (or OWNER_TELEGRAM_IDS) in Render, then redeploy.`);
-  res.json({ ok: true, enforced: accessEnforced(), role: a.role || "", viewer: !!a.viewer, perms: a.role === "owner" ? ALL_PERMS : (a.perms || []), name: a.name || "", telegramId: a.telegramId || "", primary: !!a.primary || (a.role === "owner" && !a.telegramId), error });
+  res.json({ ok: true, enforced: accessEnforced(), role: a.role || "", viewer: !!a.viewer, perms: a.role === "owner" ? ALL_PERMS : (a.perms || []), name: a.name || "", telegramId: a.telegramId || "", primary: !!a.primary || (a.role === "owner" && !a.telegramId), settings: canAdminSettings(a), error });
 });
 const ownerOnly = (req, res, next) => (req.actor?.role === "admin") ? res.status(403).json({ ok: false, error: "Owner only." }) : next();
 function inlineId_ref(callback, connectionId, chatId) {
@@ -1854,13 +1860,68 @@ function cardCaptionHtml(order, status = "Pending", note = "Please review the at
 function allAdminChatIds(order) {
   return [...new Set([ADMIN_CHAT_ID, ...OWNER_IDS, ...appAdmins.map(a => a.telegramId), order?.createdByTelegramId].filter(Boolean).map(String).filter(x => /^-?\d+$/.test(x)))];
 }
-function notifyAdminsText(order, text) {
+// ── v192 ASSIGNED TELEGRAM GROUPS (set by the main admin in Setup & Checks → Assigned Telegram groups) ──
+//   order = every Customer Order Confirmation message (cross-check copy, customer answers, comments, paid in full, edits) goes to this group
+//   rate  = every new customer rating goes to this group
+// While a group is assigned NOTHING of that kind is sent to the admins' private chats with the bot. Not assigned yet = the old behaviour.
+const NOTIFY_GROUPS_FILE = path.join(__dirname, "data", "notify-groups.json");
+let notifyGroups = { order: null, rate: null };
+function parseGroupRef(x) {
+  let t = String(x || "").trim(); if (!t) return null;
+  t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
+  const parts = t.split(/[/?#]/).filter(Boolean); if (!parts.length) return null;
+  const nums = rest => rest.filter(p => /^\d+$/.test(p)).map(Number);
+  if (parts[0] === "c" && /^\d+$/.test(parts[1] || "")) return { chat: "-100" + parts[1], nums: nums(parts.slice(2)) };
+  const u = parts[0].replace(/^@+/, "");
+  if (/^-100\d{5,15}$/.test(u)) return { chat: u, nums: nums(parts.slice(1)) };
+  if (/^-\d{5,20}$/.test(u)) return { chat: u, nums: [] };
+  if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return { chat: u, nums: nums(parts.slice(1)) };
+  return null;
+}
+const groupKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
+const groupLabel = g => g ? (g.title || (/^-/.test(String(g.chat)) ? "Group " + g.chat : "@" + String(g.chat).replace(/^@/, ""))) + (g.topic ? " › topic " + g.topic : "") : "";
+const isGroupChatId = id => /^-/.test(String(id)) || /^@/.test(String(id));
+function cleanNotifyGroup(x) {
+  const pl = parseGroupRef(x?.chat); if (!pl) return null;
+  const topic = Number(x.topic);
+  return { chat: pl.chat, title: String(x.title || "").slice(0, 80), topic: Number.isInteger(topic) && topic > 1 ? topic : 0 };
+}
+async function loadNotifyGroups() {
+  let v = null;
+  if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "notify_groups").maybeSingle(); if (data?.value && typeof data.value === "object") v = data.value; } catch {} }
+  if (!v) { try { v = JSON.parse(fs.readFileSync(NOTIFY_GROUPS_FILE, "utf8")); } catch {} }
+  notifyGroups = { order: cleanNotifyGroup(v?.order), rate: cleanNotifyGroup(v?.rate) };
+}
+async function saveNotifyGroups() {
+  try { fs.mkdirSync(path.dirname(NOTIFY_GROUPS_FILE), { recursive: true }); fs.writeFileSync(NOTIFY_GROUPS_FILE, JSON.stringify(notifyGroups)); } catch {}
+  if (supabase) { try { await supabase.from("app_settings").upsert({ key: "notify_groups", value: notifyGroups, updated_at: new Date().toISOString() }); } catch {} }
+}
+function postToGroup(g, text, markup) {
+  return telegram("sendMessage", { chat_id: groupKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), text: String(text).slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
+}
+function groupError(e) {
+  const m = String(e?.message || e || "");
+  if (/chat not found/i.test(m)) return "The AMBAR bot cannot see this group. Add the AMBAR bot to the group and make it an admin.";
+  if (/not enough rights|have no rights|CHAT_WRITE_FORBIDDEN|need administrator|bot was kicked|bot is not a member|forbidden/i.test(m)) return "The AMBAR bot is not allowed to post in this group. Make it an admin.";
+  if (/message thread not found|TOPIC_CLOSED|TOPIC_DELETED/i.test(m)) return "That topic does not exist (or is closed). Check the topic number.";
+  return m.slice(0, 200) || "Telegram refused the message.";
+}
+// the old behaviour: the AMBAR bot writes to every admin's private chat
+function notifyAdminsPrivate(order, text) {
   const targets = new Set(allAdminChatIds(order));
   return Promise.all([...targets].map(to => safely("Admin notification", () => telegram("sendMessage", { chat_id: to, text, parse_mode: "HTML" }))));
 }
+function notifyAdminsText(order, text) { // order confirmation messages → the assigned ORDER group (not the bot's private chats)
+  if (notifyGroups.order) return safely("Order group notification", () => postToGroup(notifyGroups.order, text));
+  return notifyAdminsPrivate(order, text);
+}
+function notifyRatingText(order, text) { // customer ratings → the assigned RATING group
+  if (notifyGroups.rate) return safely("Rating group notification", () => postToGroup(notifyGroups.rate, text));
+  return notifyAdminsPrivate(order, text);
+}
 // ── Cross-check copies: every card an admin sends is ALSO posted by the bot to the admin chat(s) ──
 function auditTargets(order) {
-  return allAdminChatIds(order);
+  return notifyGroups.order ? [groupKey(notifyGroups.order)] : allAdminChatIds(order);
 }
 function auditCaptionHtml(order) {
   const st = order.status === "Confirmed" ? "✅ CONFIRMED" : order.status === "Rejected" ? "❌ REJECTED" : "⏳ Pending";
@@ -1877,14 +1938,15 @@ async function sendAuditCopies(order, filePath) {
       const sent = await tgApi.sendForm("sendPhoto", () => {
         const body = new FormData();
         body.append("chat_id", target);
+        if (isGroupChatId(target) && notifyGroups.order?.topic > 1) body.append("message_thread_id", String(notifyGroups.order.topic));
         body.append("photo", new Blob([bytes], { type: "image/png" }), "order-card.png");
         body.append("caption", auditCaptionHtml(order));
         body.append("parse_mode", "HTML");
-        body.append("reply_markup", JSON.stringify(auditKeyboard(order)));
+        body.append("reply_markup", JSON.stringify(auditKeyboard(order, target)));
         return body;
       });
       copies.push({ chat_id: target, message_id: sent.message_id });
-    } catch (error) { failed.push(target); console.warn(`Cross-check copy to ${target} failed:`, error.message); }
+    } catch (error) { failed.push(target); order.auditError = groupError(error); console.warn(`Cross-check copy to ${target} failed:`, error.message); }
   }
   order.auditCopies = copies;
   return { delivered: copies.length, failed };
@@ -1892,21 +1954,21 @@ async function sendAuditCopies(order, filePath) {
 // Keep the cross-check copies current when the customer confirms / rejects / comments.
 // Admin-only button on the bot's cross-check copy: appears after the customer CONFIRMED the order.
 // The admin taps it once the customer has sent the full payment -> the order is marked "Paid In Full" (data confirmed).
-function auditKeyboard(order) {
+function auditKeyboard(order, chatId) {
   const row = [];
   row.push(order.paidFull
     ? { text: "✅ Paid in full — recorded", callback_data: `paiddone:${order.id}` }
     : { text: "💰 Customer paid in full", callback_data: `paid:${order.id}` });
   // ✏️ Edit order: opens the order form pre-filled (mini app). Needs an https PUBLIC_BASE_URL.
   // Once the order is PAID IN FULL it is closed: the edit section is removed.
-  if (!order.paidFull) row.push(/^https:/i.test(PUBLIC_BASE_URL || "")
+  if (!order.paidFull) row.push(/^https:/i.test(PUBLIC_BASE_URL || "") && !isGroupChatId(chatId)
     ? { text: "✏️ Edit order", web_app: { url: `${PUBLIC_BASE_URL.replace(/\/+$/, "")}/?edit=${order.id}` } }
     : { text: "✏️ Edit order", callback_data: `editorder:${order.id}` });
   return { inline_keyboard: [row] };
 }
 async function updateAuditCopies(order) {
   for (const c of order.auditCopies || []) {
-    const rm = auditKeyboard(order);
+    const rm = auditKeyboard(order, c.chat_id);
     await safely("Audit copy update", () => telegram("editMessageCaption", { chat_id: c.chat_id, message_id: c.message_id, caption: auditCaptionHtml(order), parse_mode: "HTML", ...(rm ? { reply_markup: rm } : {}) }));
   }
 }
@@ -2292,7 +2354,11 @@ function accountFor(actor) {
 // ── Setup page API (protected by ADMIN_SETUP_KEY) ─────────────────────────────
 function setupAuth(req, res) {
   // The owner (setup key header, or an owner Telegram ID from the Mini App) may manage admins from inside the app.
-  if (identify(req).role === "owner") return true;
+  const me = identify(req);
+  if (me.role === "owner") {
+    if (canAdminSettings(me)) return true;
+    res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." }); return false;
+  }
   const key = String(process.env.ADMIN_SETUP_KEY || "");
   if (!key) { res.status(403).json({ ok: false, error: "Set ADMIN_SETUP_KEY in Render (any long secret) and redeploy, then enter it here." }); return false; }
   if (String(req.body?.key || req.query?.key || "") !== key) { res.status(401).json({ ok: false, error: "Wrong setup key." }); return false; }
@@ -2321,6 +2387,29 @@ function telegramLoginError(error) {
   if (/NETWORK|TIMEOUT|CONNECTION/.test(code)) return "Could not reach Telegram. Check the server's internet connection and try Send code again.";
   return raw;
 }
+app.use("/api/notify-groups", requireAccess, primaryOnly);
+app.get("/api/notify-groups", (req, res) => res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate) }));
+app.post("/api/notify-groups/set", async (req, res) => {
+  const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
+  const pl = parseGroupRef(req.body?.link); if (!pl) return res.json({ ok: false, error: "Paste the group link, @username or the group id (-100…)." });
+  const typed = Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic: its number, or a topic link
+  const topic = typed > 1 ? typed : (pl.nums.length ? pl.nums[0] : 0);
+  let title = ""; try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return res.json({ ok: false, error: groupError(e) }); }
+  notifyGroups[kind] = cleanNotifyGroup({ chat: pl.chat, title, topic });
+  await saveNotifyGroups();
+  sheets.log(kind === "order" ? "Order confirmation group set" : "Rating group set", groupLabel(notifyGroups[kind]), identify(req).name || "Owner");
+  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: `✅ ${kind === "order" ? "Order confirmation" : "Rating"} group saved: ${groupLabel(notifyGroups[kind])}` });
+});
+app.post("/api/notify-groups/test", async (req, res) => {
+  const g = notifyGroups[String(req.body?.kind || "")]; if (!g) return res.json({ ok: false, error: "Choose the group first." });
+  try { await postToGroup(g, `✅ <b>AMBAR Furniture</b> — this group is connected for ${req.body.kind === "order" ? "Customer Order Confirmation" : "Customer Rating"} messages.`); res.json({ ok: true, message: "✅ Test message sent to " + groupLabel(g) }); }
+  catch (e) { res.json({ ok: false, error: groupError(e) }); }
+});
+app.post("/api/notify-groups/clear", async (req, res) => {
+  const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
+  notifyGroups[kind] = null; await saveNotifyGroups();
+  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: "Group removed. Messages go back to the admins' bot chats until you choose a new group." });
+});
 app.get("/api/setup/status", async (req, res) => {
   if (!setupAuth(req, res)) return;
   let webhook = null; try { webhook = await telegram("getWebhookInfo", {}); } catch (e) { webhook = { error: e.message }; }
@@ -2603,8 +2692,9 @@ async function qrRun(p, apiId, apiHash, target, first) {
 }
 // Only a main admin (or the setup key) may generate QR codes, and only for people already assigned in the app.
 function qrTargetFor(req, res) {
-  if (!setupAuth(req, res)) return null;
   const id = String(req.body?.telegramId || "").replace(/\D/g, "");
+  const me = identify(req); // an assigned main admin may still connect HIS OWN Telegram account (My account), nobody else's
+  if (!(me.role === "owner" && me.telegramId && id === me.telegramId) && !setupAuth(req, res)) return null;
   const rec = appAdmins.find(a => String(a.telegramId) === id);
   if (rec) return { telegramId: id, name: rec.name || "Admin " + id };
   if (id && OWNER_IDS.includes(id)) return { telegramId: id, name: identify(req).telegramId === id ? (identify(req).name || "Main admin") : "Main admin " + id };
@@ -2875,7 +2965,9 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     order.customerDelivered = !!order.sent;
     order.deliveryNote = order.sent ? "" : failure;
     const audit = await sendAuditCopies(order, cardImage.path).catch(e => ({ delivered: 0, failed: ["all"], error: e.message }));
-    const auditNote = audit.delivered ? ` Cross-check copy posted to the admin bot (${audit.delivered}).` : " Cross-check copy NOT delivered: the main admin / ADMIN_CHAT_ID must open the AMBAR bot and press Start.";
+    const auditNote = notifyGroups.order
+      ? (audit.delivered ? ` Order confirmation posted to the assigned order group (${groupLabel(notifyGroups.order)}).` : ` Order confirmation NOT posted to the assigned order group: ${order.auditError || "check the group in Setup & Checks → Assigned Telegram groups"}.`)
+      : (audit.delivered ? ` Cross-check copy posted to the admin bot (${audit.delivered}).` : " Cross-check copy NOT delivered: the main admin / ADMIN_CHAT_ID must open the AMBAR bot and press Start.");
     await saveOrderRecord(order);
     if (order.sent) {
       const toAdmin = allAdminChatIds(order).includes(String(order.telegramChatId || ""));
@@ -2977,7 +3069,8 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
 // ── Google Sheet (MAIN ADMIN / OWNER ONLY) ─────────────────────────────────────
 // Every admin may OPEN the sheet (status/link only). Test / sync stay main-admin only.
 const sheetsAccess = (req, res, next) => {
-  if (req.actor?.role === "owner") return next();
+  if (canAdminSettings(req.actor)) return next();
+  if (req.actor?.role === "owner" && req.method === "GET" && req.path === "/status") return next(); // assigned main admins may only OPEN the sheet
   if (req.actor?.role === "admin" && req.method === "GET" && req.path === "/status") return next();
   res.status(403).json({ ok: false, error: "Only the main admin can change the Google Sheet connection." });
 };
@@ -2985,13 +3078,13 @@ app.use("/api/sheets", requireAccess, sheetsAccess);
 const sheetVerCache = { v: "", at: 0 };
 app.get("/api/sheets/status", async (req, res) => {
   const st = sheets.status();
-  if (req.actor?.role === "owner" && st.configured && !req.query.quick) { // asking Google which script version runs is slow: remember the answer for 5 minutes
+  if (canAdminSettings(req.actor) && st.configured && !req.query.quick) { // asking Google which script version runs is slow: remember the answer for 5 minutes
     if (!sheetVerCache.v || Date.now() - sheetVerCache.at > 300000 || req.query.fresh) { sheetVerCache.v = (await sheets.scriptVersionNow()) || "not reachable"; sheetVerCache.at = Date.now(); }
     st.scriptVersion = sheetVerCache.v; st.scriptWanted = sheets.expectedScriptVersion().short;
   }
   // How much data is in the app (what "Sync ALL" sends).
   const counts = { orderCount: Array.isArray(orders) ? orders.length : 0, customerCount: callersDb.list.length };
-  if (req.actor?.role === "owner") return res.json({ ok: true, role: "owner", ...st, ...counts });
+  if (canAdminSettings(req.actor)) return res.json({ ok: true, role: "owner", ...st, ...counts });
   res.json({ ok: true, role: req.actor?.role || "admin", configured: st.configured, url: st.url, summaryUrl: st.summaryUrl, graphsUrl: st.graphsUrl, lastOkAt: st.lastOkAt, lastSyncAt: st.lastSyncAt, ...counts });
 });
 app.post("/api/sheets/connect", async (req, res) => { // main admin only: connect once, saved for all time
@@ -3187,7 +3280,12 @@ app.post("/api/telegram/webhook", async (req, res) => {
       else if (action === "editorder") {
         const fromId = String(callback.from?.id || "");
         if (order.paidFull) await answer("This order is closed (paid in full). Editing is no longer available.");
-        else await answer(allAdminChatIds(order).includes(fromId) ? "Editing needs PUBLIC_BASE_URL (https) on the server. Set it, then press ✏️ Edit order again." : "Only admins can do this.");
+        else if (!allAdminChatIds(order).includes(fromId)) await answer("Only admins can do this.");
+        else if (!/^https:/i.test(PUBLIC_BASE_URL || "")) await answer("Editing needs PUBLIC_BASE_URL (https) on the server. Set it, then press ✏️ Edit order again.");
+        else { // web-app buttons cannot live in a group: the edit link goes to the admin who pressed the button
+          const sentEdit = await safely("Edit link", () => telegram("sendMessage", { chat_id: fromId, text: `✏️ Edit ${order.orderId}`, reply_markup: { inline_keyboard: [[{ text: "✏️ Open order form", web_app: { url: `${PUBLIC_BASE_URL.replace(/\/+$/, "")}/?edit=${order.id}` } }]] } }));
+          await answer(sentEdit ? "✏️ The edit link was sent to you in the AMBAR bot." : "Open the AMBAR bot once (press Start), then press ✏️ Edit order again.");
+        }
       }
       else if (action === "paid" || action === "paiddone") {
         // Admin-only: mark the order as paid in full after the customer confirmed and sent the full payment.
@@ -3500,7 +3598,7 @@ const greetingModule = require("./greetings").register(app, {
 // ── Customer Rating (separate module + page: /rating.html; public customer page: /rate/<token>) ──
 const ratingModule = require("./ratings").register(app, {
   requireAccess, getOrders: () => orders, loadOrders, saveOrderRecord, telegram, admins, accountFor, resolveUser: resolveUserEntity,
-  businessConnections, isUsable, ownerIds: OWNER_IDS, notifyAdminsText, supabase, helpers: sheets.helpers, baseDir: BUSINESS_STORE_DIR,
+  businessConnections, isUsable, ownerIds: OWNER_IDS, notifyAdminsText, notifyRatingText, supabase, helpers: sheets.helpers, baseDir: BUSINESS_STORE_DIR,
   publicBaseUrl: PUBLIC_BASE_URL, noZoomHead: NOZOOM_HEAD, getAppAdmins: () => appAdmins, getCallers: () => callersDb
 });
 // ── Reports: Workflow / Stock / Material from a SECOND Google Sheet (separate module + page: /reports.html; main admins only) ──
@@ -3556,7 +3654,7 @@ async function zeroRun(by) {
   try { sheets.log("START FROM ZERO", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s) erased`, by); } catch {}
   return { ok: true, backupId: b.id, message: `✅ Started from ZERO. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s), ${r.materials} material(s), ${r.movements} movement(s), ${w.models} saved model(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
 }
-app.use("/api/zero", requireAccess, ownerOnly);
+app.use("/api/zero", requireAccess, primaryOnly); // v192: admin settings
 app.get("/api/zero/backups", async (req, res) => res.json({ ok: true, backups: await zeroList() }));
 app.post("/api/zero/run", async (req, res) => {
   try { if (req.body?.confirm !== "ZERO") return res.json({ ok: false, error: "Not confirmed." }); res.json(await zeroRun(req.actor?.name || "Owner")); }
@@ -3588,6 +3686,7 @@ if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
     await restoreSheetConnection(); // the saved Google Sheet link comes back by itself
     sheets.keepAlive();
     await loadAppAdmins(); // load allowlist before serving any authenticated app API requests
+    await loadNotifyGroups(); // v192: assigned order / rating Telegram groups
     await loadCallers(); // callers data (Customer IDs 0001, 0002 …)
     await initAdmins(); // log the admin accounts back in (main admin + assigned admins)
     await greetingModule.load(); // first-greeting log
