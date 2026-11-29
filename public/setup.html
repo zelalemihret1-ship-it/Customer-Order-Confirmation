@@ -31,11 +31,11 @@
 <script>
 const gCap=k=>k==="order"?"Order":"Rate";
 async function gApi(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});return r.json();}
-function gShow(d){if(!d||!d.ok)return;$("gOrder").textContent=d.orderName?"✅ "+d.orderName:"Not assigned yet — order messages go to the admins' bot chats";$("gRate").textContent=d.rateName?"✅ "+d.rateName:"Not assigned yet — ratings go to the admins' bot chats";}
+function gShow(d){if(!d||!d.ok)return;$("gOrder").textContent=d.orderName?"✅ "+d.orderName:"⚠ Not assigned yet — order confirmations are NOT sent until you assign a group";$("gRate").textContent=d.rateName?"✅ "+d.rateName:"⚠ Not assigned yet — ratings are NOT sent until you assign a group";}
 async function gLoad(){try{const d=await gApi("/api/notify-groups");if(d.ok)gShow(d);else{$("gOrder").textContent=$("gRate").textContent=d.error||"Only the main admin can assign groups.";}}catch(e){}}
 async function gSet(k){const d=await gApi("/api/notify-groups/set",{kind:k,link:$("g"+gCap(k)+"Link").value,topic:$("g"+gCap(k)+"Topic").value});gShow(d);show(d);}
 async function gTest(k){show(await gApi("/api/notify-groups/test",{kind:k}));}
-async function gClear(k){if(!confirm("Remove this group? Messages go back to the admins' bot chats."))return;const d=await gApi("/api/notify-groups/clear",{kind:k});gShow(d);show(d);}
+async function gClear(k){if(!confirm("Remove this group? Nothing will be sent until you assign a group again."))return;const d=await gApi("/api/notify-groups/clear",{kind:k});gShow(d);show(d);}
 const $=i=>document.getElementById(i);
 async function call(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify({key:$("key").value,...body}):undefined});return r.json()}
 const show=d=>{$("out").className=d.ok?"ok":"bad";$("out").textContent=(d.message||d.error||JSON.stringify(d))};
