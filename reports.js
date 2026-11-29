@@ -1008,6 +1008,17 @@ function register(app, ctx) {
     const a = await callScript({ action: "archive", data: { now: nowEth() } });
     return { archived: a.archived || 0, connected: true };
   }
+  // v192 MONTH END · START FROM ZERO (monthly): the balances move to the next month, only the finished month's records are cleared.
+  // KEPT: Standard products, Workflow products, In-stock products, ALL materials with their quantity, Product-ID counters.
+  // CLEARED: Sold products, the material movement log, decided cut / add requests. Every material then gets an \"Opening balance\" line (its quantity) as the first movement of the new month.
+  const monthPreview = () => ({ workflow: db.products.filter(p => p.status === "workflow").length, stock: db.products.filter(p => p.status === "stock").length, sold: db.products.filter(p => p.status === "sold").length, materials: db.materials.length, movements: db.log.length });
+  async function monthClose(byName) {
+    const by = clip(byName, 60) || "Main admin", before = monthPreview(), r = await wsResetKeep(by);
+    for (const m of db.materials) addLog({ actor: { name: by } }, m, "new", m.qty, m.qty, "Opening balance — carried over from the previous month");
+    await persist(); try { scheduleBackup(1500); } catch {}
+    audit("Reports: MONTH END · START FROM ZERO", `${r.sold} sold product(s), ${r.log} movement(s), ${r.cuts} cut request(s) cleared; ${before.stock} in stock, ${before.workflow} in progress and ${before.materials} material balance(s) carried to the new month`, { name: by });
+    return { ...r, carried: { stock: before.stock, workflow: before.workflow, materials: before.materials } };
+  }
   // v191 START FROM ZERO / backup (Reports data): products (workshop · stock · sold), materials, movement log, cut/add requests and the Product-ID counters.
   // The Telegram report settings, the Google-Sheet link and the product photo files are kept (so a restore brings everything back).
   const ZERO_KEYS = ["products", "materials", "log", "matGroups", "materialCutRequests", "materialAddRequests", "idCounters"];
@@ -1025,6 +1036,6 @@ function register(app, ctx) {
     await persist(); try { scheduleBackup(1500); } catch {}
     return true;
   }
-  return { zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsSoldOut, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
+  return { monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsSoldOut, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
 }
 module.exports = { register };
