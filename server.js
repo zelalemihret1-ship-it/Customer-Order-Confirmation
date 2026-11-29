@@ -3654,6 +3654,24 @@ async function zeroRun(by) {
   try { sheets.log("START FROM ZERO", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s) erased`, by); } catch {}
   return { ok: true, backupId: b.id, message: `✅ Started from ZERO. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s), ${r.materials} material(s), ${r.movements} movement(s), ${w.models} saved model(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
 }
+// ── v192 MONTH END · START FROM ZERO (Reports + Workshop pages, every main admin) ──
+// Monthly use only: backup first, then the finished month's records are cleared and the balances move to the new month.
+// KEPT: Standard / Workflow / In-stock products, every material with its quantity (shown as the first "Opening balance" movement), saved Workshop models, jobs, groups.
+// CLEARED: Sold products, the material movement log, decided cut / add / edit requests, the Workshop Sent log. NEVER touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.
+async function monthRun(by) {
+  const b = await zeroMakeBackup(by, "before MONTH END Start from ZERO");   // 1) backup — stops everything if it fails
+  let sheetNote = "";
+  try { const a = await reportsModule.wsArchiveSheet(); sheetNote = a.connected ? ` The Google Sheet kept ${a.archived} month tab(s) as "Archive …" tabs.` : ""; }   // 2) sheet archive — stops everything if the sheet is connected but fails
+  catch (e) { throw new Error("The Google Sheet backup failed: " + e.message); }
+  const r = await reportsModule.monthClose(by), w = await workshopModule.monthWipe(), m = await materialModule.monthWipe();   // 3) clear only the finished month
+  try { sheets.log("MONTH END · START FROM ZERO", `backup ${b.id}; ${r.sold} sold, ${r.log} movement(s), ${w.sent} sent line(s) cleared`, by); } catch {}
+  return { ok: true, backupId: b.id, message: `✅ New month started. A backup was saved first (${b.id}).${sheetNote}\nCarried to the new month: ${r.carried.stock} in-stock product(s), ${r.carried.workflow} in-progress product(s), ${r.carried.materials} material balance(s) (first movement = "Opening balance").\nCleared: ${r.sold} sold product(s), ${r.log} material movement(s), ${r.cuts} cut request(s), ${w.sent} Workshop sent line(s), ${m.editRequests} decided material edit request(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
+}
+app.get("/api/month/preview", requireAccess, ownerOnly, (req, res) => res.json({ ok: true, ...reportsModule.monthPreview(), sent: workshopModule.monthPreview().sent }));
+app.post("/api/month/close", requireAccess, ownerOnly, async (req, res) => {
+  try { if (req.body?.confirm !== "MONTH") return res.json({ ok: false, error: "Not confirmed." }); res.json(await monthRun(req.actor?.name || "Owner")); }
+  catch (e) { res.json({ ok: false, error: e.message + " — nothing was cleared." }); }
+});
 app.use("/api/zero", requireAccess, primaryOnly); // v192: admin settings
 app.get("/api/zero/backups", async (req, res) => res.json({ ok: true, backups: await zeroList() }));
 app.post("/api/zero/run", async (req, res) => {
