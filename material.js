@@ -284,6 +284,8 @@ function register(app, ctx) {
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ editRequests: db.editRequests }));
   async function zeroWipe() { const n = { editRequests: db.editRequests.length }; db.editRequests = []; await persist(); return n; }
   async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.editRequests = Array.isArray(snap.editRequests) ? snap.editRequests : []; await persist(); return true; }
-  return { load, handleCallback, pending: () => allRequests({ role: "owner" }).pending.length, zeroSnapshot, zeroWipe, zeroRestore };
+  // v192 MONTH END: only DECIDED edit requests are cleared; requests still waiting for the main admin stay.
+  async function monthWipe() { const n = { editRequests: db.editRequests.filter(x => x.status !== "pending").length }; db.editRequests = db.editRequests.filter(x => x.status === "pending"); await persist(); return n; }
+  return { load, handleCallback, pending: () => allRequests({ role: "owner" }).pending.length, zeroSnapshot, zeroWipe, zeroRestore, monthWipe };
 }
 module.exports = { register };
