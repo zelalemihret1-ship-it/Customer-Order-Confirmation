@@ -24,7 +24,7 @@ const DEFAULT_TEXT = "Hello {name} 👋\nYour order {order} ({product}) has been
 
 function register(app, ctx) {
   const { requireAccess, getOrders, loadOrders, saveOrderRecord, telegram, admins, accountFor, resolveUser, businessConnections, isUsable, ownerIds,
-    notifyAdminsText, supabase, helpers, baseDir, publicBaseUrl, noZoomHead, getAppAdmins, getCallers } = ctx;
+    notifyAdminsText, notifyRatingText, supabase, helpers, baseDir, publicBaseUrl, noZoomHead, getAppAdmins, getCallers } = ctx;
   const DB_FILE = path.join(baseDir, "ratings.json");
   // links[orderId] = { token, sentAt, by, byKey, via, status:"sent"|"failed", error, auto, stars, comment, ratedAt }
   let db = { templates: {}, auto: {}, links: {}, log: [], base: "" };
@@ -217,7 +217,7 @@ go.addEventListener("click",async()=>{go.disabled=true;try{const r=await fetch("
       Object.assign(f.rec, { stars, comment, ratedAt: stamp(), orderCode: f.order?.orderId || f.rec.orderCode || "", customerName: f.order?.customerName || f.rec.customerName || "", product: f.order?.product || f.rec.product || "" });
       await save();
       const o = f.order || {};
-      notifyAdminsText({ ...o, createdByTelegramId: o.createdByTelegramId }, `⭐ <b>New rating ${stars}/5</b> ${"★".repeat(stars)}${"☆".repeat(5 - stars)}\n<b>Order:</b> ${esc(o.orderId || "")}\n<b>Customer:</b> ${esc(o.customerName || "")}${comment ? "\n\n" + esc(comment) : ""}`).catch(() => {});
+      (notifyRatingText || notifyAdminsText)({ ...o, createdByTelegramId: o.createdByTelegramId }, `⭐ <b>New rating ${stars}/5</b> ${"★".repeat(stars)}${"☆".repeat(5 - stars)}\n<b>Order:</b> ${esc(o.orderId || "")}\n<b>Customer:</b> ${esc(o.customerName || "")}${comment ? "\n\n" + esc(comment) : ""}`).catch(() => {});
       res.json({ ok: true, message: "✅ Thank you for rating Ambar Furniture!" });
     } catch (e) { res.status(500).json({ ok: false, error: "Server error, please try again." }); }
   });
