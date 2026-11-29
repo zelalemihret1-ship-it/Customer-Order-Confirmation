@@ -1083,5 +1083,33 @@ $("pdfTg").onclick=async()=>{
   if(typeof r==="function")window.render=function(){var v=r.apply(this,arguments);try{tidy();}catch(e){}return v;};
 })();
 </script>
+<!-- v192 MONTH END · START FROM ZERO (main admins only) -->
+<div id="mEnd" style="display:none;max-width:760px;margin:18px auto 120px;padding:0 14px;font-family:system-ui,sans-serif">
+  <div style="background:#fff;border:1.5px solid #e6c9c6;border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(0,0,0,.05)">
+    <div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Start from ZERO</div>
+    <div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). Only the finished month is cleared: sold products, material movements, decided requests and the Workshop sent list. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>
+    <button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Start new month from ZERO</button>
+  </div>
+</div>
+<script>
+(function(){
+  var box=document.getElementById("mEnd"),btn=document.getElementById("mEndBtn");
+  function say(m){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showAlert){try{w.showAlert(m);return;}catch(e){}}alert(m);}
+  function ask(m,cb){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showConfirm){try{w.showConfirm(m,function(ok){if(ok)cb();});return;}catch(e){}}if(confirm(m))cb();}
+  async function j(p,b){var r=await fetch(p,b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});try{return await r.json();}catch(e){return {ok:false,error:"Server error ("+r.status+")."};}}
+  (async function(){try{var me=await j("/api/me");if(me&&me.role==="owner")box.style.display="block";}catch(e){}})();
+  btn.addEventListener("click",async function(){
+    var pv=await j("/api/month/preview");if(!pv.ok){say(pv.error||"Could not read the month.");return;}
+    ask("MONTH END · START FROM ZERO?\n\nA backup is saved first.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s).\nCLEARED: "+pv.sold+" sold product(s), "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
+      ask("Are you really sure? Do this only after the month is balanced.",async function(){
+        btn.disabled=true;btn.textContent="Working…";
+        var d=await j("/api/month/close",{confirm:"MONTH"});
+        btn.disabled=false;btn.textContent="🗓 Start new month from ZERO";
+        say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+      });
+    });
+  });
+})();
+</script>
 </body>
 </html>
