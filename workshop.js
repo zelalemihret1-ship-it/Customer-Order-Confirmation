@@ -226,17 +226,45 @@ function register(app, ctx) {
   // ── sending ─────────────────────────────────────────────────────────────────────────────────
   const noGroup = "First choose the workshop group (Workshop page → Workshop group).";
   const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
+  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
+  // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
+  const orderModel = o => clip(o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
+    const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
     if (o.status === "Rejected") return { ok: false, error: "The customer REJECTED this order." };
     if (o.workshopSent && !again) return { ok: false, code: "ALREADY", error: `This order was already sent to the workshop (${o.workshopSent.at || ""}).` };
-    const cust = customerOfOrder(o), buf = await orderPhotoBuf(o);
-    try { await post(actor, g, buf, orderCaption(o, cust, note)); }
-    catch (e) { log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, false, e.message); return { ok: false, error: e.message }; }
-    o.workshopSent = { at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), count: ((o.workshopSent && o.workshopSent.count) || 0) + 1 };
+    const cust = customerOfOrder(o), buf = await orderPhotoBuf(o), by = clip(actor?.name || "Admin", 60);
+    const measure = fmtSize(sizeOfOrder(o)), model = orderModel(o), ptype = clip(o.product, 40) || "Other";
+    let all = [], created = [];
+    if (again && Array.isArray(o.productIds) && o.productIds.length) { // sending again: re-post the pieces that are still in the workshop, never a second ID
+      all = allProducts().filter(p => o.productIds.includes(p.id) && p.status === "workflow");
+      if (!all.length) return { ok: false, error: "This order's product already left the workshop (finished / in stock), so it is not sent again." };
+    } else {
+      try {
+        const p = await R().wsAddProduct({ ptype, model, desc: measure, seqId: true, orderType: "ORDER", priority: "MEDIUM", handle: o.handle, note: clip(note, 300), photoBuf: buf, salesName: by, wsSaved: true, color: o.color, material: o.material, orderRef: clip(o.orderId || o.id, 60) }, by);
+        created.push(p.id);
+      } catch (e) { return { ok: false, error: "Could not create the product: " + e.message }; }
+      all = allProducts().filter(p => created.includes(p.id));
+    }
+    const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), cust: cust ? { name: cust.name, id: cust.id, phone: cust.phone, location: cust.location } : { name: o.customerName, phone: o.phone || o.telegramPhone, location: o.location }, photo: all[0]?.photo || "" };
+    const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
+    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+    catch (e) {
+      const err = botFriendly(e); delete db.batches[b.id]; if (created.length) R().wsRemove(created); persist();
+      log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, false, err); return { ok: false, error: err };
+    }
+    for (const p of all) {
+      db.jobs[p.id] = { cat: "", order: clip(o.orderId || o.id, 40), key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
+      db.psent[p.id] = { at: stamp(), ts: Date.now(), by, key: keyOf(actor), count: ((db.psent[p.id] && db.psent[p.id].count) || 0) + 1 };
+      try { R().wsSetStage(p.id, "workshop", by); R().wsMarkSent(p.id, by); } catch {}
+    }
+    persist();
+    o.productIds = [...new Set([...(o.productIds || []), ...all.map(p => p.id)])]; o.productCodes = all.map(p => p.code); o.productId = all[0].code; o.modelCode = o.modelCode || model;
+    o.workshopSent = { at: stamp(), ts: Date.now(), by, count: ((o.workshopSent && o.workshopSent.count) || 0) + 1, codes: all.map(p => p.code) };
     try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order mark not saved:", e.message); }
-    log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, "");
-    return { ok: true };
+    log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, all.map(p => p.code).join(", "));
+    return { ok: true, codes: all.map(p => p.code), model };
   }
   async function sendProducts(list, actor, { customerId = "", note = "" } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup, sent: 0 };
@@ -286,13 +314,14 @@ function register(app, ctx) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
     const wait = b.pieces.filter(x => !x.done).map(x => x.code), done = b.pieces.filter(x => x.done && !x.gone).map(x => x.code), gone = b.pieces.filter(x => x.gone).map(x => x.code);
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
-      "<b>" + esc(clip(i.model || b.pieces[0]?.code || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
+      "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
+      i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
       done.length ? (finishing ? "📦 In Stock (" : "✅ Finished (") + done.length + "): " + esc(done.join(", ")) : false,
       gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
       "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
       i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
-      i.note ? "📝 " + esc(clip(i.note, 300)) : false, "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
+      i.note ? "📝 " + esc(clip(i.note, 300)) : false, ...(i.order && i.cust && (i.cust.name || i.cust.phone || i.cust.location) ? ["", "👤 " + esc(clip(i.cust.name, 60)) + (i.cust.id ? " (ID " + esc(clip(i.cust.id, 20)) + ")" : ""), i.cust.phone ? "📞 " + esc(clip(i.cust.phone, 30)) : false, i.cust.location ? "📍 " + esc(clip(i.cust.location, 100)) : false] : []), "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
   }
   const kbMain = b => {
     const n = pendingIdx(b).length;
@@ -529,7 +558,7 @@ function register(app, ctx) {
     const o = findOrder(req.body?.id);
     if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
     const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
-    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group.` : undefined });
+    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
   });
   router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
   // ♻️ Restock: a Sold Out product returns to In Stock
