@@ -685,6 +685,9 @@ function register(app, ctx) {
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ catalog: db.catalog, sent: db.sent, psent: db.psent, jobs: db.jobs, batches: db.batches }));
   async function zeroWipe() { const n = { models: db.catalog.length, sent: db.sent.length }; db.catalog = []; db.sent = []; db.psent = {}; db.jobs = {}; db.batches = {}; await persist(); return n; }
   async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.catalog = Array.isArray(snap.catalog) ? snap.catalog : []; db.sent = Array.isArray(snap.sent) ? snap.sent : []; db.psent = snap.psent && typeof snap.psent === "object" ? snap.psent : {}; db.jobs = snap.jobs && typeof snap.jobs === "object" ? snap.jobs : {}; db.batches = snap.batches && typeof snap.batches === "object" ? snap.batches : {}; await persist(); return true; }
-  return { load, handleCallback, zeroSnapshot, zeroWipe, zeroRestore };
+  // v192 MONTH END: only the Sent log is cleared. Saved models, production jobs and the Telegram groups stay for the next month.
+  const monthPreview = () => ({ sent: db.sent.length, models: db.catalog.length });
+  async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
+  return { load, handleCallback, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
