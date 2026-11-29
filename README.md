@@ -2,7 +2,7 @@
 
 A Telegram Mini App (Node.js + Express) that runs the daily work of a furniture business from inside Telegram: customer orders and confirmations, customer records, workshop and stock, materials, ratings, greetings, weekly stories and Google Sheet reports.
 
-- **Version:** 1.9.1 (see [CHANGELOG.md](CHANGELOG.md) for the full history, v77 → v191)
+- **Version:** 1.9.2 (see [CHANGELOG.md](CHANGELOG.md) for the full history, v77 → v192)
 - **Runtime:** Node.js 20 or newer · `npm start` (`node server.js`)
 - **Time zone / dates:** Africa/Addis_Ababa, Ethiopian calendar dates (`2019/03/25`) and 24-hour clock in the stock and material records. Change the zone with `SHEET_TIMEZONE`.
 
@@ -28,9 +28,10 @@ A Telegram Mini App (Node.js + Express) that runs the daily work of a furniture 
 ## 2. People and access
 
 **Roles**
-- **Main admin (owner)** — Telegram IDs in `MAIN_ADMIN_TELEGRAM_ID` / `OWNER_TELEGRAM_IDS` (more can be promoted in the app). Sees everything, approves material requests, manages admins.
+- **Main admin (owner)** — Telegram IDs in `MAIN_ADMIN_TELEGRAM_ID` / `OWNER_TELEGRAM_IDS`. The only role that sees the **admin settings** (Manage Admins, Setup & Checks, Google Sheet connection, Start from ZERO and backups, assigned Telegram groups).
+- **Assigned main admin** — promoted in Manage Admins. Full control of every section and approves material requests, but **never sees or can use the admin settings** (the server refuses them).
 - **Assigned admin** — added by the main admin in Manage Admins; sees only the sections switched on for them.
-- **View-only admin** — can look but every write request is refused by the server (`VIEW_ONLY`).
+- **View-only admin** — sees **every section** (without the admin settings) but every write request is refused by the server (`VIEW_ONLY`).
 
 **Section switches (Manage Admins → access).** Eleven keys:
 
@@ -49,6 +50,14 @@ A Telegram Mini App (Node.js + Express) that runs the daily work of a furniture 
 | `sheet` | The **Open Google Sheet** button on Home |
 
 Admins created before `stockview` / `sheet` existed keep both until the main admin saves their access again. Defaults for a new admin: orders, customers, greeting, rating, stories, stockview, sheet.
+
+**Assigned Telegram groups (v192, main admin: Home → Setup & Checks → section 6).**
+| Group | What the AMBAR bot posts there |
+|---|---|
+| 🧾 Order confirmation group | Order card cross-check copy with **💰 Paid in full** / ✏️ Edit order, customer answers, comments, edits, paid-in-full notices |
+| ⭐ Rating group | Every new customer rating (stars, order, customer, comment) |
+
+Pick the group by link, `@username` or id (+ optional topic number), then **Send test**. The AMBAR bot must be a member/admin of the group. While a group is assigned, these messages are **not** sent to the admins' private chats with the bot; with no group assigned the old behaviour stays. Web-app buttons cannot exist in groups, so ✏️ Edit order in the group sends the edit link privately to the admin who pressed it. API (main admin only): `GET /api/notify-groups`, `POST /api/notify-groups/set | test | clear`.
 
 **Telegram account connection.** An admin can connect their own Telegram account (QR login, via the `telegram` MTProto library; needs `TG_API_ID` / `TG_API_HASH`). Posts to groups then come from that admin's own account; without it the **AMBAR bot** posts (the bot must be a member/admin of the group).
 
