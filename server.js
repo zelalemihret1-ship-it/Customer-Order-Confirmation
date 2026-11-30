@@ -3008,27 +3008,27 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     await saveOrderRecord(order); // delivery failures must never discard an order
 
     let sentFrom = "", failure = "", pollNote = "", directFailure = "";
-    // Best route first: the bot sends the card photo WITH the 3 buttons as ONE message (visible immediately).
-    // Works whenever the customer has opened the AMBAR bot (pressed Start) — no need for them to write a text first.
-    if (/^\d{5,}$/.test(String(order.telegramChatId || ""))) {
-      const direct = await sendBotCard(order, String(order.telegramChatId), cardImage.path);
-      if (direct.ok) { order.sender = "bot"; order.telegramMessageId = direct.messageId; order.botButtonsMessageId = direct.messageId; order.sent = true; order.buttonsLine = "✅ card + Open answer link sent in one message"; sentFrom = "the AMBAR bot (card with buttons)"; }
-      else directFailure = direct.error;
-    }
-    // The customer ALSO gets the card in their normal chat with the admin (Telegram Business), not only from the bot.
-    if (myConn) {
-      try {
-        const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
-        if (!order.sent) { order.sender = "admin_business_account"; order.buttonsLine = "✅ Open answer link delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with buttons)"; }
-        else { order.adminCopyMessageId = sent.message_id; sentFrom += " + your own Telegram chat with the customer"; }
-      } catch (error) { if (!order.sent) failure = error.raw || error.message; else console.warn("Extra Business copy to customer failed:", error.raw || error.message); }
-    }
-    if (!order.sent && account?.ready) {
+    // v193h: the card goes to the CUSTOMER'S USER CHAT, in the name of the admin — not from the bot:
+    //   1) the admin's own connected Telegram account (the card + 🔗/✅/❌/💬 buttons in the admin ↔ customer chat),
+    //   2) Telegram Business (the main admin's chat with the customer),
+    //   3) ONLY if neither exists: the AMBAR bot (last resort, and the answer says so).
+    if (account?.ready) {
       try {
         const r = await sendCardViaUserAccount(order, cardImage.path);
         pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
       } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
+    }
+    if (!order.sent && myConn) {
+      try {
+        const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
+        order.sender = "admin_business_account"; order.buttonsLine = "✅ Open answer link delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with buttons)";
+      } catch (error) { failure = (failure ? failure + " | " : "") + (error.raw || error.message); }
+    }
+    if (!order.sent && /^\d{5,}$/.test(String(order.telegramChatId || ""))) {
+      const direct = await sendBotCard(order, String(order.telegramChatId), cardImage.path);
+      if (direct.ok) { order.sender = "bot"; order.telegramMessageId = direct.messageId; order.botButtonsMessageId = direct.messageId; order.sent = true; order.buttonsLine = "✅ card + Open answer link sent in one message"; sentFrom = "the AMBAR bot (last resort — connect your own Telegram account so cards go from you, not the bot)"; }
+      else directFailure = direct.error;
     }
     order.customerDelivered = !!order.sent;
     order.deliveryNote = order.sent ? "" : failure;
@@ -3109,19 +3109,15 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       order.status = "Pending"; order.closed = false; order._edited = true;
       const chat = String(order.telegramChatId || ""), errs = [];
       let ok = false;
-      if (/^-?\d{5,}$/.test(chat)) {
-        const s1 = await sendBotCard(order, chat, cardImage.path, { edited: true });
-        if (s1.ok) { ok = true; order.sender = "bot"; order.botButtonsMessageId = s1.messageId; order.telegramMessageId = s1.messageId; } else errs.push("bot: " + s1.error);
-        if (!ok) {
-          try {
-            const conn = await businessConnectionForCustomer(chat).catch(() => null);
-            if (conn || businessConnections.size) { const s2 = await sendCardAsAdmin(chat, cardImage.path, order, conn); ok = true; order.sender = "admin_business_account"; order.telegramMessageId = s2.message_id; }
-          } catch (e) { errs.push("business: " + (e.raw || e.message)); }
-        }
-      }
-      if (!ok) {
-        try { const r2 = await sendCardViaUserAccount(order, cardImage.path); ok = true; order.sender = "admin_user_account"; order.telegramChatId = r2.chatId; order.telegramMessageId = r2.message_id; }
-        catch (e) { errs.push("account: " + e.message); }
+      // v193h: the edited card also goes to the customer's USER chat from the admin's own account first — the bot is only the last resort
+      try { const r2 = await sendCardViaUserAccount(order, cardImage.path); ok = true; order.sender = "admin_user_account"; order.telegramChatId = r2.chatId; order.telegramMessageId = r2.message_id; }
+      catch (e) { errs.push("account: " + e.message); }
+      if (!ok && /^-?\d{5,}$/.test(chat)) {
+        try {
+          const conn = await businessConnectionForCustomer(chat).catch(() => null);
+          if (conn || businessConnections.size) { const s2 = await sendCardAsAdmin(chat, cardImage.path, order, conn); ok = true; order.sender = "admin_business_account"; order.telegramMessageId = s2.message_id; }
+        } catch (e) { errs.push("business: " + (e.raw || e.message)); }
+        if (!ok) { const s1 = await sendBotCard(order, chat, cardImage.path, { edited: true }); if (s1.ok) { ok = true; order.sender = "bot"; order.botButtonsMessageId = s1.messageId; order.telegramMessageId = s1.messageId; } else errs.push("bot: " + s1.error); }
       }
       delete order._edited;
       if (ok) { order.sent = true; order.customerDelivered = true; order.deliveryNote = ""; tgNote += " ✅ Edited order sent to the customer again."; }
