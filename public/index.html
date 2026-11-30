@@ -912,5 +912,6 @@ function showInterestBox(custId){
   fetch("/api/orders/models").then(r=>r.json()).then(d=>{MODELS=(d&&d.models)||[];window.pmSync();}).catch(()=>{MODELS=[];window.pmSync();});
 })();
 </script>
+<script src="/emoji.js?v=197" defer></script>
 </body>
 </html>
