@@ -395,11 +395,13 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
     const allowed=m.role==="owner"||m.role==="admin"||m.enforced===false;
     if(allowed){
       $("hello").textContent="Hello"+(m.name?", "+m.name:"")+" 👋";
-      if(m.groupsAccess===true){const tb=document.getElementById("tgBlock");if(tb)tb.classList.remove("hide");} // v195: Telegram groups = every admin (each admin has their own groups)
        if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
+      // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
+      const tgOk=m.groupsAccess===true&&!m.viewer&&(full||have.indexOf("tggroups")>-1);
+      const tgb=document.getElementById("tgBlock");if(tgb)tgb.classList.toggle("hide",!tgOk);
       // "Connect Telegram" is shown ONLY until this admin's own Telegram account is connected; after that it is gone.
       try{
         const a=await (await fetch("/api/my-account")).json();
