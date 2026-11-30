@@ -1654,8 +1654,10 @@ const guardAdminPerm = (req, wanted, before) => { if (canGrantAdmin(req)) return
 // v195: EVERY admin (main admins and assigned admins, not view-only) assigns their OWN order-confirmation + rating Telegram groups.
 // v201: every admin SEES the groups; only main admins (original + assigned) choose / test / remove them.
 const canTgGroups = a => ["owner", "admin", "open"].includes(a?.role);
+// v202: an assigned admin may also CHANGE the shared groups when the main admin switched "📨 Telegram groups" ON for them (Manage Admins → Section access, default OFF).
+const canEditGroups = a => ["owner", "open"].includes(a?.role) || (a?.role === "admin" && !a.viewer && (a.perms || []).includes("tggroups"));
 const groupsOnly = (req, res, next) => !canTgGroups(req.actor) ? res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 No access." })
-  : (req.method === "GET" || ["owner", "open"].includes(req.actor.role)) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 The Telegram groups are chosen by the main admin and used for all admins." });
+  : (req.method === "GET" || canEditGroups(req.actor)) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
@@ -1927,7 +1929,7 @@ const groupScope = a => ""; // v201: ONE set of groups for everybody — the one
 const groupsOf = a => { const k = groupScope(a); return k ? (notifyGroups.byAdmin[k] || { order: null, rate: null }) : notifyGroups; };
 // which group an order's message goes to: the group of the admin who created the order, else the main admin's group
 const groupFor = (order, kind) => notifyGroups[kind] || null; // v201: always the main admin's group
-const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), scope: "main", canEdit: a?.role === "owner" || a?.role === "open" }; };
+const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), scope: "main", canEdit: canEditGroups(a) }; };
 function parseGroupRef(x) {
   let t = String(x || "").trim(); if (!t) return null;
   t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
