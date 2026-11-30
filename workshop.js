@@ -301,7 +301,7 @@ function register(app, ctx) {
     return { ok: sent > 0, sent, error: err };
   }
   // ── v188 catalog: saved Standard / Custom models; ordering one makes real products (Reports → Workflow) ──
-  const catItem = c => ({ id: c.id, kind: c.kind, model: c.model, ptype: c.ptype, size: c.size, sizes: Array.isArray(c.sizes) && c.sizes.length ? c.sizes : (c.size ? [c.size] : []), photos: Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []), material: c.material, color: c.color, handle: c.handle, capacity: c.capacity, note: c.note, photo: c.photo || "", at: c.at, by: c.by, ordered: db.psent && Object.values(db.jobs).filter(j => j.cat === c.id).length });
+  const catItem = c => ({ sizeCaps: c.sizeCaps || {}, id: c.id, kind: c.kind, model: c.model, ptype: c.ptype, size: c.size, sizes: Array.isArray(c.sizes) && c.sizes.length ? c.sizes : (c.size ? [c.size] : []), photos: Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []), material: c.material, color: c.color, handle: c.handle, capacity: c.capacity, note: c.note, photo: c.photo || "", at: c.at, by: c.by, ordered: db.psent && Object.values(db.jobs).filter(j => j.cat === c.id).length });
   const catalogOf = actor => db.catalog.filter(c => isOwnerA(actor) || actor?.viewer || c.key === keyOf(actor)).map(catItem);
   // v189: ONE Telegram post per order (all the same pieces together). The workshop man presses "Finished product", chooses which pieces are finished (repeat until all are done);
   // the chosen pieces go to the finishing group as one post, where the same choice is made before they enter Stock.
@@ -351,23 +351,24 @@ function register(app, ctx) {
       else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
   }
-  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle }) {
+  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity }) {
     if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
     const g = groupOf(actor), fg = finGroupOf(actor);
     if (!g) return { ok: false, error: noGroup };
     if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
     qty = Math.max(1, Math.min(parseInt(qty, 10) || 1, 20));
     const by = clip(actor?.name || "Admin", 60), measure = fmtSize(size) || c.size, custom = c.kind === "custom";
+    capacity = clip(capacity, 40) || (c.sizeCaps || {})[measure] || c.capacity || "";
     let buf = null; try { buf = c.photo ? await R().wsPhotoBuf(c.photo) : null; } catch {}
     const made = [];
     try {
       for (let i = 0; i < qty; i++) {
-        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color, capacity: c.capacity, material }, by);
+        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color, capacity, material }, by);
         made.push(p.id);
       }
     } catch (e) { if (made.length) R().wsRemove(made); return { ok: false, error: "Could not create the products: " + e.message }; }
     const all = allProducts().filter(p => made.includes(p.id));
-    const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity: c.capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
+    const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
     const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
     try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
     catch (e) { const err = botFriendly(e); delete db.batches[b.id]; R().wsRemove(made); for (const p of all) log(actor, "readymade", c.model, p.code, "", false, err); persist(); return { ok: false, error: err }; } // nothing reached the workshop → nothing is kept in Workflow
@@ -597,7 +598,8 @@ function register(app, ctx) {
     return ids;
   }
   const canEditCat = (actor, c) => isOwnerA(actor) || c.key === keyOf(actor);
-  function catFields(b) { return { ptype: clip(b.ptype, 40), size: sizesOf(b)[0] || "", sizes: sizesOf(b), material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), note: clip(b.note, 300) }; }
+  const sizeCapsOf = b => { const m = {}, src = b.sizeCaps && typeof b.sizeCaps === "object" ? b.sizeCaps : {}; const clean = {}; for (const k of Object.keys(src)) clean[fmtSize(k)] = clip(src[k], 40); for (const z of sizesOf(b)) if (clean[z]) m[z] = clean[z]; return m; };
+  function catFields(b) { return { ptype: clip(b.ptype, 40), size: sizesOf(b)[0] || "", sizes: sizesOf(b), material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), sizeCaps: sizeCapsOf(b), note: clip(b.note, 300) }; }
   // v189: a saved model can have several photos and several measurements
   router.post("/catalog/add", async (req, res) => {
     const b = req.body || {}, kind = b.custom === true || b.custom === "true" ? "custom" : "standard", model = clip(b.model, 40);
@@ -639,12 +641,12 @@ function register(app, ctx) {
   router.post("/catalog/order", async (req, res) => {
     const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Model not found." });
     let items = Array.isArray(req.body?.items) ? req.body.items : [{ size: req.body?.size, qty: req.body?.qty }];
-    items = items.map(x => ({ size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
+    items = items.map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
     if (!items.length) return res.json({ ...view(req.actor), ok: false, error: "Choose a measurement and type its quantity." });
     if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
     let sent = 0, err = ""; const codes = [];
     for (const it of items) {
-      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle });
+      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity });
       if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
     }
     res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
