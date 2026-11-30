@@ -2344,13 +2344,8 @@ async function sendCardViaUserAccount(order, filePath) {
   // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
   const ansBtn = link ? await sendInlineButtonsRetry(admin, entity, order, "answer") : { ok: false };
   if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
-  // v193p: if the inline route is refused, the bot puts the same buttons into the customer's chat (works when the customer has pressed Start in the bot)
-  let botBtn = { ok: false };
-  if (!ansBtn.ok && link) {
-    try { if (await botCanMessage(String(entity.id))) botBtn = await sendAnswerButton(order, String(entity.id)); } catch (e) { botBtn = { ok: false, error: e.message }; }
-    if (botBtn.ok) { order.botButtonsMessageId = botBtn.messageId; order.answerMessageId = botBtn.messageId; buttonMsg = { ok: true, messageId: botBtn.messageId }; }
-  }
-  if (!ansBtn.ok && !botBtn.ok && link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
+  const botBtn = { ok: false }; // v193r: the bot never sends this message; it comes from the admin's own account
+  if (!ansBtn.ok && link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
     if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
     try {
       const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
@@ -3038,18 +3033,19 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     //   1) the admin's own connected Telegram account (the card + 🔗/✅/❌/💬 buttons in the admin ↔ customer chat),
     //   2) Telegram Business (the main admin's chat with the customer),
     //   3) ONLY if neither exists: the AMBAR bot (last resort, and the answer says so).
-    if (account?.ready) {
-      try {
-        const r = await sendCardViaUserAccount(order, cardImage.path);
-        pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard" || r.buttons === "inline-answer") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
-        try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
-      } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
-    }
+    // v193r: Telegram Business first — ONE message from the admin's own account: the card with the real 🔗 / ✅ / ❌ / 💬 buttons under it.
     if (!order.sent && myConn) {
       try {
         const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
         order.sender = "admin_business_account"; order.buttonsLine = "✅ Open answer link delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with buttons)";
       } catch (error) { failure = (failure ? failure + " | " : "") + (error.raw || error.message); }
+    }
+    if (!order.sent && account?.ready) {
+      try {
+        const r = await sendCardViaUserAccount(order, cardImage.path);
+        pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard" || r.buttons === "inline-answer") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
+        try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
+      } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
     }
     if (!order.sent && /^\d{5,}$/.test(String(order.telegramChatId || ""))) {
       const direct = await sendBotCard(order, String(order.telegramChatId), cardImage.path);
