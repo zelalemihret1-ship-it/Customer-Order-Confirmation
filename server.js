@@ -815,6 +815,7 @@ app.get("/groups.html", sendPage("groups.html", "<!doctype html><meta charset=ut
 app.get("/callers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/reports.html", sendPage("reports.html", "<!doctype html><meta charset=utf-8><p>public/reports.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/workshop.html", sendPage("workshop.html", "<!doctype html><meta charset=utf-8><p>public/workshop.html is missing. Keep the public folder in the deploy.</p>"));
+app.get("/driver.html", sendPage("driver.html", "<!doctype html><meta charset=utf-8><p>public/driver.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/products.html", sendPage("products.html", "<!doctype html><meta charset=utf-8><p>public/products.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/material.html", sendPage("material.html", "<!doctype html><meta charset=utf-8><p>public/material.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/stories.html", sendPage("stories.html", "<!doctype html><meta charset=utf-8><p>public/stories.html is missing. Keep the public folder in the deploy.</p>"));
@@ -1650,7 +1651,7 @@ const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.sta
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
-const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet", "tggroups"];
+const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet", "tggroups", "driver"];
 const DEFAULT_PERMS = ["orders", "customers", "greeting", "rating", "stories", "products", "stockview", "sheet"];
 function permsOf(rec) { // v184: "stockview" + "sheet" are new; admins saved before keep them until the main admin saves their access again
   if (!Array.isArray(rec?.perms)) return DEFAULT_PERMS.slice();
@@ -1663,7 +1664,8 @@ function permsOf(rec) { // v184: "stockview" + "sheet" are new; admins saved bef
 // the main admin can switch single actions on/off per admin. No choice saved = allowed. Material keeps its own Cut / Add / Edit choice on the Material page.
 const PART_RIGHTS = {
   workshop: [["catalog", "Save · edit · delete Standard / Custom models"], ["order", "Order to the workshop · send orders · finish"], ["groups", "Choose / test the Telegram groups"], ["sold", "Sold Out group: send · mark sold · restock"]],
-  products: [["advance", "Move Workshop → Stock"], ["sold", "Mark Sold (attach a customer) · Restock"]]
+  products: [["advance", "Move Workshop → Stock"], ["sold", "Mark Sold (attach a customer) · Restock"]],
+  driver: [["send", "Send products to the driver"], ["delivery", "Choose the delivery of a Sold Out product"], ["groups", "Choose / test the driver + Delivered Telegram groups"]] // v194
 };
 function rightsOf(rec) { const out = {}; for (const [part, acts] of Object.entries(PART_RIGHTS)) { out[part] = {}; for (const [a] of acts) out[part][a] = (rec?.rights?.[part] || {})[a] !== false; } return out; }
 function canDo(actor, part, act) { return actor?.role === "owner" || actor?.role === "open" || ((actor?.rights || {})[part] || {})[act] !== false; }
@@ -1675,6 +1677,7 @@ function permNeeded(url) {
   if (p.startsWith("/api/reports")) return ["reports"];
   if (p === "/api/stock") return ["stockview", "reports", "workshop"]; // v184 Stock view
   if (p.startsWith("/api/products")) return ["products"]; // v191: the Products page is its own switch (Move / Sold / Restock are per-admin rights)
+  if (p.startsWith("/api/driver")) return ["driver"]; // v194: Home → Driver section
   if (p.startsWith("/api/workshop")) return ["workshop"];
   if (p.startsWith("/api/material")) return ["material"]; // v191: its own switch (admins saved before v191 who had Workshop were given it)
   if (p.startsWith("/api/ratings")) return ["rating"];
@@ -3347,6 +3350,8 @@ app.post("/api/telegram/webhook", async (req, res) => {
     const callback = update.callback_query;
     if (callback && String(callback.data || "").startsWith("mat:")) { // v178: Material ✅ Approve / ❌ Reject buttons (sent to the main admin)
       await safely("material callback", () => materialModule.handleCallback(callback));
+    } else if (callback && String(callback.data || "").startsWith("dr:")) { // v194: Driver "✅ Delivered" button
+      await safely("driver callback", () => driverModule.handleCallback(callback));
     } else if (callback && String(callback.data || "").startsWith("ws:")) { // v188: Workshop "Finished product" / finishing "Finished" buttons
       await safely("workshop callback", () => workshopModule.handleCallback(callback));
     } else if (callback) {
@@ -3697,7 +3702,9 @@ async function customerBoughtFromStock(customerId, text, by) {
   try { await sheets.callerSave(callerSheetRow(rec)); } catch {}
   return true;
 }
-const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: saveOrderRecordCore });
+const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+// ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
+const driverModule = require("./driver").register(app, { requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
 const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, getAppAdmins: () => appAdmins });
 // ── v191 START FROM ZERO + BACKUP ───────────────────────────────────────────────────────────────────────────────
@@ -3794,6 +3801,7 @@ if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
     await greetingModule.load(); // first-greeting log
     await reportsModule.load(); // the reports Google Sheet link comes back by itself
     await workshopModule.load(); // each admin's workshop group
+    await driverModule.load(); // v194: driver / delivered groups + what was sent to the driver
     await materialModule.load(); // pending material edit requests
     await ratingModule.load(); ratingModule.start(); // customer rating links (sent after delivery)
     await storyPlanner.start(); // weekly story scheduler (one photo per day, never repeated)
