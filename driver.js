@@ -57,7 +57,9 @@ function register(app, ctx) {
     return acc;
   }
   const actorOfKey = key => key === "open" ? { role: "open", telegramId: "" } : { role: "admin", telegramId: key };
-  const groupOf = (actor, kind) => (db.admins[keyOf(actor)] || {})[kind] || null;
+  // v198: an admin who has not chosen a group of their own uses the group the MAIN admin assigned (own choice always wins).
+  const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
+  const groupOf = (actor, kind) => (db.admins[keyOf(actor)] || {})[kind] || sharedGroup(kind);
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
   const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
