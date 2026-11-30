@@ -331,7 +331,7 @@ $("cvOv").addEventListener("click",e=>{
 });
 
 // 🛠 Send to workshop (top of the customer details, beside the Customer ID): after making an order, send that order's product — or a readymade product — with this customer's info to the workshop Telegram group
-let WS=null,WSTAB="order",WSPICK=new Set(),WSCONF=null,WSBUSY=false;
+let WS=null,WSTAB="order",WSPICK=new Set(),WSCONF=null,WSBUSY=false,WSDEL={type:"Self Pick Up",service:"Economy"}; // v194: Sold Out → how the customer gets it
 const wsClose=()=>{$("wsOv").classList.remove("on");WS=null;WSCONF=null;};
 async function openWs(c){
   WS={c,data:null};WSTAB="order";WSPICK=new Set();WSCONF=null;
@@ -368,6 +368,7 @@ function wsDraw(msg,kind){
    '<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">What is this customer ordering?</div><div class="wsTabs"><button type="button" data-wt="order" class="'+(T==="order"?"on":"")+'">🆕 New product (order)</button><button type="button" data-wt="ready" class="'+(T==="ready"?"on":"")+'">🛋 Readymade product</button></div>'+
    (msg?'<div class="notice '+kind+'" style="display:block">'+esc(msg)+'</div>':'')+
    (T==="order"?(orders||'<div class="empty">No order for this customer yet.<br>Make an order first, then come back here.</div>'):(stock||'<div class="empty">No product in stock.</div>'))+
+   (T==="order"?'':'<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">🚚 How does the customer get it?</div><select id="wsDType" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px"><option value="Self Pick Up"'+(WSDEL.type!=="By Ambar Delivery"?' selected':'')+'>🏠 Self Pick Up</option><option value="By Ambar Delivery"'+(WSDEL.type==="By Ambar Delivery"?' selected':'')+'>🚚 By Ambar Delivery</option></select>'+(WSDEL.type==="By Ambar Delivery"?'<select id="wsDSvc" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px;margin-top:6px"><option value="Economy"'+(WSDEL.service!=="Express"?' selected':'')+'>Economy</option><option value="Express"'+(WSDEL.service==="Express"?' selected':'')+'>Express</option></select>':''))+
    '<textarea id="wsNote" placeholder="Extra note (optional)" style="min-height:56px;margin-top:10px"></textarea>'+
    (T==="order"?'<div class="acts2"><button class="mk" id="wsGo" type="button" style="grid-column:1/-1" '+(gOk?"":"disabled")+'>🧾 Order confirmation & send to workshop</button></div>':'<div class="acts2"><button class="mk" id="wsGo" type="button" style="grid-column:1/-1" '+(gOk?"":"disabled")+'>🔴 Send'+(WSPICK.size?' ('+WSPICK.size+')':'')+' to Sold Out group</button></div>');
 }
@@ -378,11 +379,15 @@ async function wsSend(b){
   if(WSTAB==="order"){const ord=WS.data.orders.find(x=>String(x.id)===pick[0]);
     r=await api("/api/workshop/send-order","POST",{id:pick[0],note,again:!!(ord&&ord.sent)});
     if(r.ok&&ord){ord.sent={at:"just now"};}}
-  else{r=await api("/api/workshop/send-sold","POST",{ids:pick,customerId:WS.c.id,note});if(r.ok){WS.data.stock=(WS.data.stock||[]).filter(x=>!pick.includes(String(x.id)));}}
+  else{r=await api("/api/workshop/send-sold","POST",{ids:pick,customerId:WS.c.id,note,delivery:WSDEL});if(r.ok){WS.data.stock=(WS.data.stock||[]).filter(x=>!pick.includes(String(x.id)));}}
   WSCONF=null;
   if(r.ok){WSPICK=new Set();wsDraw("✅ "+(r.message||"Sent."),"ok");}
   else wsDraw(r.error||"Could not send.","bad");
 }
+$("wsOv").addEventListener("change",e=>{ // v194: remember the delivery choice of a Sold Out product
+  if(e.target.id==="wsDType"){WSDEL.type=e.target.value;const n=$("wsNote")?$("wsNote").value:"";wsDraw();if($("wsNote"))$("wsNote").value=n;}
+  if(e.target.id==="wsDSvc")WSDEL.service=e.target.value;
+});
 $("wsOv").addEventListener("click",async e=>{
   if(e.target===$("wsOv")||e.target.closest("[data-wx]")){wsClose();return;}
   if(!WS||!WS.data)return;
