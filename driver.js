@@ -1,0 +1,368 @@
+// ── DRIVER v194 — Home → 🚚 Driver (module + page: /driver.html) ────────────────────────────────────────────
+// WHAT IT HOLDS
+//   • ORDER products that are FINISHED (in Stock) and whose order has Delivery Type = "By Ambar Delivery"
+//   • SOLD OUT products whose delivery was chosen as "By Ambar Delivery"
+//   Everything is divided by the delivery category (Express / Economy …).
+// WHAT IT DOES
+//   • 🚚 Send to driver  → the product (photo + info + customer) is posted in the admin's assigned DRIVER Telegram group/topic.
+//     The post is written from the admin's own Telegram account; right under it the AMBAR bot adds ONE button: ✅ Delivered
+//     (a user account cannot carry buttons). If the admin's account is not connected the bot posts the card with the button.
+//   • ✅ Delivered (pressed in the Telegram group by the driver) → the product VANISHES from the Driver section and a
+//     "DELIVERED" post goes to the admin's assigned DELIVERED Telegram topic.
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const crypto = require("crypto");
+const express = require("express");
+
+const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+const uid = () => crypto.randomBytes(6).toString("hex");
+const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
+const AMBAR = "By Ambar Delivery", SELF = "Self Pick Up";
+
+function register(app, ctx) {
+  const { requireAccess, supabase, baseDir, helpers } = ctx;
+  const hasPerm = typeof ctx.hasPerm === "function" ? ctx.hasPerm : (actor, key) => actor?.role === "owner" || actor?.role === "open" || (actor?.perms || []).includes(key);
+  const canDo = (actor, part, act) => typeof ctx.canDo === "function" ? ctx.canDo(actor, part, act) : true;
+  const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
+  const DATA_FILE = path.join(baseDir, "driver-data.json");
+  const R = () => ctx.reports || {};
+  // admins: { <telegramId|open>: { group, delivered } } · delivery: { <productId>: { type, service, by, at } } · items: { <productId>: { state, … } }
+  let db = { admins: {}, delivery: {}, items: {}, savedAt: "" };
+
+  // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
+  let chain = Promise.resolve();
+  const persist = () => (chain = chain.then(async () => {
+    db.savedAt = new Date().toISOString();
+    try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "driver_data", value: db, updated_at: new Date().toISOString() }); } catch {} }
+  }).catch(() => {}));
+  async function load() {
+    let d = null;
+    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "driver_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
+    if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
+    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, savedAt: "", ...d };
+    for (const k of ["admins", "delivery", "items"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
+  }
+
+  // ── helpers ─────────────────────────────────────────────────────────────────────────────────
+  const keyOf = actor => String(actor?.telegramId || "") || "open";
+  const isOwnerA = a => a?.role === "owner" || a?.role === "open";
+  const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
+  const stamp = () => { const n = nowEth(); return n.d + " " + n.t; };
+  function accountOf(actor) {
+    let acc = typeof ctx.accountFor === "function" ? ctx.accountFor(actor) : null;
+    if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
+    return acc;
+  }
+  const actorOfKey = key => key === "open" ? { role: "open", telegramId: "" } : { role: "admin", telegramId: key };
+  const groupOf = (actor, kind) => (db.admins[keyOf(actor)] || {})[kind] || null;
+  const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
+  const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
+  const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
+  const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
+  const orderOfProduct = p => { const ref = clip(p.orderRef, 60); return ref ? orders().find(o => String(o.orderId) === ref || String(o.id) === ref) || null : null; };
+  const allProducts = () => (typeof R().wsProductsAll === "function" ? R().wsProductsAll() : []);
+  const labelOf = p => (p.code || "—") + (p.model ? "-" + p.model : "");
+
+  // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
+  function parseTgLink(x) {
+    let t = String(x || "").trim(); if (!t) return null;
+    t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
+    const parts = t.split(/[/?#]/).filter(Boolean); if (!parts.length) return null;
+    if (parts[0] === "c" && /^\d+$/.test(parts[1] || "")) return { chat: "-100" + parts[1], nums: parts.slice(2).filter(p => /^\d+$/.test(p)).map(Number) };
+    const u = parts[0].replace(/^@+/, "");
+    if (/^-100\d{5,15}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    if (/^-\d{5,20}$/.test(u)) return { chat: u, nums: [] };
+    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    return null;
+  }
+  function cleanGroup(x) {
+    if (!x || typeof x !== "object") return null;
+    const pl = parseTgLink(x.chat); if (!pl) return null;
+    return { chat: pl.chat, title: clip(x.title, 80), topic: Number.isInteger(Number(x.topic)) && Number(x.topic) > 1 ? Number(x.topic) : 0, topicTitle: clip(x.topicTitle, 80) };
+  }
+  const groupName = g => g ? (g.title || (/^-/.test(g.chat) ? "Group " + g.chat : "@" + g.chat)) + (g.topic ? " › " + (g.topicTitle || "topic " + g.topic) : "") : "";
+  const chatKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
+  const sameSpot = (a, b) => !!a && !!b && chatKey(a) === chatKey(b) && Number(a.topic || 0) === Number(b.topic || 0);
+  async function resolveTarget(acc, g) {
+    const key = /^-?\d+$/.test(g.chat) ? BigInt(g.chat) : "@" + g.chat;
+    try { return await acc.client.getEntity(key); }
+    catch (e) { if (typeof key === "bigint") { await acc.client.getDialogs({ limit: 500 }); return await acc.client.getEntity(key); } throw e; }
+  }
+  const tgFriendly = e => {
+    const m = String(e?.errorMessage || e?.message || e || "");
+    if (/FLOOD_WAIT|PEER_FLOOD|Too Many Requests/i.test(m)) return "Telegram asked to slow down. Try again in a few minutes.";
+    if (/USERNAME_NOT_OCCUPIED|USERNAME_INVALID/i.test(m)) return "No Telegram group with this username exists. Check the spelling.";
+    if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|CHAT_SEND_PHOTOS_FORBIDDEN|CHAT_SEND_MEDIA_FORBIDDEN/i.test(m)) return "Your Telegram account is not allowed to write in that group.";
+    if (/PEER_ID_INVALID|Cannot find any entity|not found/i.test(m)) return "Your Telegram account cannot see that group. Join the group with your own account, or pick it from the list.";
+    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram connection expired. Connect your Telegram account again.";
+    return clip(m, 160) || "Could not reach Telegram.";
+  };
+  const botFriendly = e => {
+    const m = String(e?.message || e || "");
+    if (/BOT_TOKEN is not configured/i.test(m)) return "The AMBAR bot is not set up on the server (BOT_TOKEN).";
+    if (/chat not found/i.test(m)) return "The AMBAR bot cannot see this group. Add the bot to the group (as admin).";
+    if (/not enough rights|have no rights|CHAT_WRITE_FORBIDDEN|need administrator|bot was kicked|bot is not a member|forbidden/i.test(m)) return "The AMBAR bot is not allowed to post here. Add the bot to the group and make it an admin.";
+    if (/message thread not found|TOPIC_CLOSED|TOPIC_DELETED/i.test(m)) return "That topic does not exist (or is closed). Choose the topic again.";
+    if (/Too Many Requests|retry after/i.test(m)) return "Telegram asked to slow down. Try again in a minute.";
+    return clip(m, 160) || "The bot could not post.";
+  };
+  const tg = (method, body) => ctx.tgApi.call(method, body);
+
+  // ── posting ─────────────────────────────────────────────────────────────────────────────────
+  async function botPost(g, buf, caption, markup) { // → the bot's message (id); caption = Telegram HTML; only the bot can carry buttons
+    const topic = g.topic > 1 ? g.topic : 0;
+    if (buf) {
+      const build = () => { const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic)); fd.append("caption", caption); fd.append("parse_mode", "HTML"); if (markup) fd.append("reply_markup", JSON.stringify(markup)); fd.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return fd; };
+      try { return await ctx.tgApi.sendForm("sendPhoto", build); }
+      catch (e) { if (!/IMAGE_PROCESS_FAILED|PHOTO_INVALID|wrong file|image/i.test(String(e.message))) throw e; }
+    }
+    return await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
+  }
+  async function userPost(acc, g, buf, caption) { // → the sent message (a real PHOTO, not a file)
+    const entity = await resolveTarget(acc, g);
+    const replyTo = g.topic > 1 ? Number(g.topic) : undefined;
+    if (buf) {
+      const ext = buf.slice(0, 4).toString("hex") === "89504e47" ? ".png" : buf.slice(0, 4).toString("hex") === "52494646" ? ".webp" : ".jpg";
+      const tmp = path.join(os.tmpdir(), "ambar-dr-" + uid() + ext);
+      fs.writeFileSync(tmp, buf);
+      try { return await acc.client.sendFile(entity, { file: tmp, caption, parseMode: "html", forceDocument: false, ...(replyTo ? { replyTo } : {}) }); }
+      finally { fs.unlink(tmp, () => {}); }
+    }
+    return await acc.client.sendMessage(entity, { message: caption, parseMode: "html", ...(replyTo ? { replyTo } : {}) });
+  }
+  async function postPlain(actor, g, buf, caption) { // admin's own account first, the bot as the fallback → throws a readable Error
+    const acc = accountOf(actor); let userErr = null;
+    if (acc?.ready) { try { await userPost(acc, g, buf, caption); return "your Telegram account"; } catch (e) { userErr = e; } }
+    try { await botPost(g, buf, caption); return "the AMBAR bot"; }
+    catch (e) { throw new Error(userErr ? tgFriendly(userErr) + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")); }
+  }
+  const capLines = (lines, max) => { let out = ""; for (const l of lines) { if (l == null || l === false) continue; const add = (out ? "\n" : "") + l; if (out.length + add.length > max) break; out += add; } return out; };
+  const photoBuf = async (p, o) => {
+    try { if (p?.photo && typeof R().wsPhotoBuf === "function") { const b = await R().wsPhotoBuf(p.photo); if (b) return b; } } catch {}
+    const u = String(o?.photo || ""); if (!u) return null;
+    try {
+      if (/^https?:\/\//i.test(u)) { const r = await fetch(u); return r.ok ? Buffer.from(await r.arrayBuffer()) : null; }
+      return fs.readFileSync(path.join(ctx.uploadDir || path.join(__dirname, "public", "uploads"), path.basename(u.split("?")[0])));
+    } catch { return null; }
+  };
+
+  // ── what the Driver section holds ───────────────────────────────────────────────────────────
+  const sigOf = p => p.orderType === "ORDER" ? "o|" + (p.finished || "") : "s|" + (p.sold ? p.sold.at : ""); // a restocked + sold-again product is a NEW delivery
+  const dvOf = p => { const d = db.delivery[p.id]; return d && d.sold === (p.sold ? p.sold.at : "") ? d : null; };
+  const itemOf = p => { const it = db.items[p.id]; return it && it.sig === sigOf(p) ? it : null; };
+  const soldCustomer = p => { const m = /\(ID ([^)]+)\)/.exec(String(p.sold?.info || "")); const c = m ? customerById(m[1].trim()) : null; return { c, name: clip(String(p.sold?.info || "").replace(/\s*\(ID [^)]*\)\s*$/, ""), 80) }; };
+  function build(p) {
+    const o = p.orderType === "ORDER" ? orderOfProduct(p) : null, sc = o ? null : soldCustomer(p);
+    const c = o ? (customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null) : sc.c;
+    const dv = dvOf(p);
+    const type = o ? o.deliveryType : (dv?.type || ""), service = clip(o ? o.deliveryService : dv?.service, 30) || "Economy";
+    const pay = o && !o.paidFull ? Math.max(0, num(o.payment) - num(o.advance)) : 0;
+    return {
+      id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "",
+      orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
+      customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
+      balance: pay, fee: o ? num(o.deliveryFee) : 0, deliveryDate: o ? clip(o.deliveryDate, 12) : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
+    };
+  }
+  function lists() {
+    const ready = [], chooser = [], delivered = [];
+    for (const p of allProducts()) {
+      if (p.status !== "stock" && p.status !== "sold") continue;
+      const b = build(p), it = itemOf(p);
+      if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
+      else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
+      if (it?.state === "delivered") { delivered.push({ ...b, deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "" }); continue; }
+      ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "" });
+    }
+    return { ready, chooser, delivered };
+  }
+  function view(actor) {
+    const L = lists(), order = ["Express", "Economy"], cats = [...new Set(L.ready.map(x => x.category))].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)) || a.localeCompare(b));
+    const g = groupOf(actor, "group"), d = groupOf(actor, "delivered"), acc = accountOf(actor);
+    return {
+      ok: true, me: { name: clip(actor?.name, 60), owner: isOwnerA(actor) },
+      group: g, groupName: groupName(g), deliveredGroup: d, deliveredGroupName: groupName(d), sender: { ready: !!acc?.ready },
+      can: { send: canDo(actor, "driver", "send"), delivery: canDo(actor, "driver", "delivery"), groups: canDo(actor, "driver", "groups") },
+      cats: cats.map(c => ({ name: c, items: L.ready.filter(x => x.category === c) })),
+      counts: { ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length },
+      chooser: L.chooser, delivered: L.delivered.sort((a, b) => String(b.deliveredAt).localeCompare(String(a.deliveredAt))).slice(0, 80)
+    };
+  }
+  const badgeCount = () => { const L = lists(); return { waiting: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length }; };
+
+  // ── captions ────────────────────────────────────────────────────────────────────────────────
+  const mapLink = loc => /^https?:\/\//i.test(loc) ? loc : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(loc);
+  function driverCaption(b, note, by, max) {
+    const c = b.customer, line = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
+    return capLines([
+      "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(b.category), "",
+      "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false, "Measurement: " + esc(b.desc || "—"),
+      line("🧱", "Material", b.material), line("🎨", "Color", b.color), line("🔧", "Handle", b.handle),
+      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
+      b.balance > 0 || b.fee > 0 || b.deliveryDate ? "" : false,
+      b.balance > 0 ? "💰 Balance to collect: " + esc(String(b.balance)) + " Birr" : false, b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false, b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) : false,
+      clip(note, 300) ? "" : false, clip(note, 300) ? "📝 " + esc(clip(note, 300)) : false, "", "Sent by " + esc(clip(by, 60))
+    ], max || 1000);
+  }
+  function deliveredCaption(b, who, at, sentBy, max) {
+    const c = b.customer;
+    return capLines(["<b>AMBAR FURNITURE</b>", "✅ <b>DELIVERED</b> · " + esc(b.category), "", "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", "Measurement: " + esc(b.desc || "—"),
+      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) : false,
+      "", "🚚 Delivered by " + esc(clip(who, 60)) + " · " + esc(at), sentBy ? "Sent to the driver by " + esc(clip(sentBy, 60)) : false], max || 1000);
+  }
+  const deliveredButton = id => ({ inline_keyboard: [[{ text: "✅ Delivered", callback_data: "dr:d:" + id }]] });
+
+  // ── sending to the driver ───────────────────────────────────────────────────────────────────
+  async function sendToDriver(p, actor, note) {
+    const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
+    const b = build(p); if (b.type !== AMBAR) return { ok: false, error: "This product is not set to By Ambar Delivery." };
+    const by = clip(actor?.name || "Admin", 60), buf = await photoBuf(p, orderOfProduct(p)), acc = accountOf(actor);
+    let via = "", btnMsg = null, capHtml = "", err = "";
+    if (acc?.ready) { // the product from the admin's own account, the ✅ Delivered button right under it from the bot
+      try {
+        const sent = await userPost(acc, g, buf, driverCaption(b, note, by, 1000));
+        via = "your Telegram account";
+        try {
+          const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(sent?.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+          btnMsg = r?.message_id || null;
+        } catch (e) { err = "The product was posted, but the ✅ Delivered button could not be added: " + botFriendly(e); }
+      } catch (e) { err = tgFriendly(e); }
+    }
+    if (!via) { // fallback: the bot posts the card with the button on it
+      capHtml = driverCaption(b, note, by, 900);
+      try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
+      catch (e) { return { ok: false, error: (err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")) }; }
+    }
+    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, capHtml, note: clip(note, 300), count: ((itemOf(p) || {}).count || 0) + 1 };
+    persist();
+    return { ok: true, via, warning: err };
+  }
+
+  // ── the ✅ Delivered button in the driver group ─────────────────────────────────────────────
+  let cbChain = Promise.resolve(); // one press at a time (two people can press the same post)
+  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
+  async function handleCallbackNow(cb) {
+    const m = /^dr:(d|n):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
+    const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
+    if (m[1] === "n") { await answer(""); return true; }
+    const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Driver", 60);
+    const p = allProducts().find(x => x.id === m[2]), it = p ? db.items[p.id] : null;
+    const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
+    const mark = async (text, html) => {
+      if (!chat || !mid) return;
+      try {
+        if (cb.message.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption: String(html || text).slice(0, 1024), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } });
+        else await tg("editMessageText", { chat_id: chat, message_id: mid, text: String(html || text).slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } });
+      } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not edit the post:", e?.message || e); }
+    };
+    if (!p || !it) { await answer("This product was not found any more.", true); await mark("✔ Not found"); return true; }
+    if (it.state === "delivered") { await answer("Already marked as delivered."); await mark("✔ Delivered · " + (it.deliveredBy || "")); return true; }
+    const at = stamp(), b = build(p);
+    it.state = "delivered"; it.deliveredAt = at; it.deliveredTs = Date.now(); it.deliveredBy = who; persist();
+    const status = "✔ Delivered · " + who + " · " + at;
+    await mark(status, cb.message?.photo && it.capHtml ? it.capHtml + "\n\n✅ <b>DELIVERED</b> · " + esc(who) + " · " + esc(at) : "✅ <b>DELIVERED</b> · <b>" + esc(labelOf(b)) + "</b>\n🚚 " + esc(who) + " · " + esc(at));
+    // → the assigned DELIVERED topic (written from the admin's own account when possible, else the bot)
+    const dest = it.dest; let note = "";
+    if (dest) {
+      try { await postPlain(actorOfKey(it.key || "open"), dest, await photoBuf(p, orderOfProduct(p)), deliveredCaption(b, who, at, it.sentBy, 1000)); }
+      catch (e) { note = " (could not post in the Delivered topic: " + clip(e.message, 100) + ")"; console.warn("Driver: delivered post failed:", e.message); }
+    } else note = " (no Delivered topic is chosen yet)";
+    await answer("✅ Delivered — thank you" + note, !!note);
+    return true;
+  }
+
+  // ── routes ──────────────────────────────────────────────────────────────────────────────────
+  const router = express.Router();
+  router.use(requireAccess);
+  router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
+  router.use(express.json({ limit: "1mb" }));
+  const NEED = { "/send": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
+  router.get("/state", (req, res) => res.json(view(req.actor)));
+
+  router.post("/send", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
+    const r = await sendToDriver(p, req.actor, req.body?.note);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
+  });
+  router.post("/delivery", (req, res) => { // a SOLD OUT product: how does the customer get it?
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || p.status !== "sold" || p.orderType === "ORDER") return res.json({ ...view(req.actor), ok: false, error: "Only a Sold Out product can get a delivery choice." });
+    const type = req.body?.type === AMBAR ? AMBAR : SELF, service = /^express$/i.test(String(req.body?.service || "")) ? "Express" : "Economy";
+    setDelivery(p.id, { type, service }, req.actor?.name);
+    res.json({ ...view(req.actor), ok: true, message: type === AMBAR ? `🚚 ${labelOf(p)} → By Ambar Delivery · ${service}. It is now in the Driver section.` : `🏠 ${labelOf(p)} → Self Pick Up (not in the Driver section).` });
+  });
+  function setDelivery(id, d, by) { // also used by Products / Customer ID right after a product is marked Sold Out
+    const p = allProducts().find(x => x.id === String(id || "")); if (!p) return false;
+    db.delivery[p.id] = { type: d?.type === AMBAR ? AMBAR : SELF, service: /^express$/i.test(String(d?.service || "")) ? "Express" : "Economy", sold: p.sold ? p.sold.at : "", by: clip(by, 60), at: stamp() };
+    persist(); return true;
+  }
+
+  router.post("/settings", (req, res) => {
+    const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
+    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind === "delivered" ? "delivered" : "group", other = old[kind === "group" ? "delivered" : "group"];
+    if (sameSpot(g, other)) return res.json({ ok: false, error: "The driver group and the Delivered topic must be two different places. Choose another topic." });
+    db.admins[k] = { ...old, [kind]: g, updatedAt: stamp() }; persist();
+    res.json({ ...view(req.actor), message: kind === "delivered" ? "✅ Saved. Delivered products are posted in " + groupName(g) + "." : "✅ Saved. Products are sent to " + groupName(g) + "." });
+  });
+  router.post("/settings/clear", (req, res) => {
+    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind === "delivered" ? "delivered" : "group";
+    delete old[kind]; if (old.group || old.delivered) db.admins[k] = old; else delete db.admins[k];
+    persist(); res.json({ ...view(req.actor), message: kind === "delivered" ? "Delivered topic removed." : "Driver group removed." });
+  });
+  router.post("/dialogs", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected, so the group list cannot be shown. Paste the group link instead." });
+    try {
+      const ds = await acc.client.getDialogs({ limit: 400 });
+      const list = ds.filter(d => d.isGroup || d.isChannel).map(d => ({ chat: String(d.id), title: clip(d.title || d.name, 80), forum: !!d.entity?.forum })).filter(x => /^-\d+$/.test(x.chat)).sort((a, b) => Number(b.forum) - Number(a.forum) || a.title.localeCompare(b.title)).slice(0, 250);
+      res.json({ ok: true, groups: list });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  async function topicsOf(acc, chat) {
+    const { Api } = require("telegram");
+    const entity = await resolveTarget(acc, { chat });
+    const title = clip(entity.title || entity.firstName || "", 80);
+    if (!entity.forum) return { forum: false, title, topics: [] };
+    const r = await acc.client.invoke(new Api.channels.GetForumTopics({ channel: entity, offsetDate: 0, offsetId: 0, offsetTopic: 0, limit: 100 }));
+    const topics = (r.topics || []).filter(t => t.className === "ForumTopic").map(t => ({ id: Number(t.id), title: clip(t.title, 60), closed: !!t.closed }));
+    if (!topics.some(t => t.id === 1)) topics.unshift({ id: 1, title: "General", closed: false });
+    return { forum: true, title, topics: topics.sort((a, b) => a.id - b.id) };
+  }
+  router.post("/topics", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Paste a link of the topic instead." });
+    const pl = parseTgLink(req.body?.chat); if (!pl) return res.json({ ok: false, error: "This group could not be read." });
+    try { res.json({ ok: true, chat: pl.chat, ...(await topicsOf(acc, pl.chat)) }); } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/resolve", async (req, res) => { // a pasted link / @username / id → the real group (+ topic when the link has one)
+    const raw = String(req.body?.link || "").trim();
+    const m = raw.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").split(/[/?#]/).filter(Boolean);
+    if (m[0] === "joinchat" || /^\+/.test(m[0] || "")) return res.json({ ok: false, error: "An invite link (t.me/+…) cannot be used. Open the group, long-press any message → Copy link, and paste THAT link — or choose the group from the list." });
+    const pl = parseTgLink(raw); if (!pl) return res.json({ ok: false, error: "This is not a Telegram group link, @username or id." });
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: true, unchecked: true, chat: pl.chat, title: /^-?\d/.test(pl.chat) ? "" : "@" + pl.chat, topic: pl.nums.length >= 2 ? pl.nums[0] : 0, topicTitle: "", forum: null, topics: [] });
+    try {
+      const t = await topicsOf(acc, pl.chat); let topic = 0, topicTitle = "";
+      if (t.forum) { const hit = t.topics.find(x => x.id === (pl.nums[0] || 0)); if (hit) { topic = hit.id > 1 ? hit.id : 0; topicTitle = hit.title; } }
+      res.json({ ok: true, chat: pl.chat, title: t.title, topic, topicTitle, forum: t.forum, topics: t.topics });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/test", async (req, res) => {
+    const kind = req.body?.kind === "delivered" ? "delivered" : "group", g = groupOf(req.actor, kind);
+    if (!g) return res.json({ ok: false, error: kind === "delivered" ? "First choose the Delivered topic." : "First choose the driver group." });
+    try { const via = await postPlain(req.actor, g, null, `<b>AMBAR ${kind === "delivered" ? "DELIVERED" : "DRIVER"} TEST</b>\n${kind === "delivered" ? "Delivered products from" : "This group receives products to deliver from"} ${esc(clip(req.actor?.name || "the admin", 60))}.`); res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
+    catch (e) { res.json({ ok: false, error: e.message }); }
+  });
+  app.use("/api/driver", router);
+  // Home badge (any admin who has the Driver section)
+  app.get("/api/driver-badge", requireAccess, (req, res) => hasPerm(req.actor, "driver") ? res.json({ ok: true, ...badgeCount() }) : res.status(403).json({ ok: false }));
+
+  return { load, handleCallback, setDelivery };
+}
+module.exports = { register };
