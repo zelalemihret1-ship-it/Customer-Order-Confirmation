@@ -51,11 +51,19 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 #gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
 .dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pbar{padding:12px 14px;border-radius:16px}.pbar-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pbar-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;letter-spacing:.1px}.pbar-ic{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.pbar-n{background:#eef3f1;color:var(--brand);border-radius:999px;font-size:11px;font-weight:800;padding:2px 8px}
+.pbar-r{display:flex;align-items:center;gap:8px}.pbar-r .vt{margin:0}.pbar-r .vt button{padding:5px 9px;font-size:13px}
+.pbar-add{border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));cursor:pointer;font-family:inherit;box-shadow:0 3px 10px rgba(15,61,48,.25)}
+.pbar-s{display:flex;align-items:center;gap:8px;margin-top:10px;background:#f3f5f8;border:1px solid #e6e9ee;border-radius:12px;padding:0 11px}.pbar-s span{font-size:13px;opacity:.6}
+.pbar-s input{border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 0!important;font-size:14px!important}
+.gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
 </style>
 </head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🛠 Workshop</h1><div class="sub">Save models · order them to the workshop · track what was sent</div></div></div></header>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🛠 Workshop</h1><div class="sub">Save models · order them to the workshop · track what was sent</div></div><button type="button" class="gearBtn" id="gearBtn" title="Settings" aria-label="Settings">⚙️</button></div></header>
 <main>
   <div class="msg" id="msg"></div>
 
@@ -163,11 +171,14 @@ const pMeta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 
 const stState=p=>p.status==="stock"?'<span class="pill ok">📦 In stock</span>':p.status==="sold"?'<span class="pill bad">🔴 Sold</span>':p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>';
 function drawReady(){
   const custom=RTAB==="custom",q=Q.toLowerCase(),base=(S.catalog||[]).filter(p=>(p.kind==="custom")===custom),L=base.filter(p=>!q||[p.model,p.ptype,p.size,p.handle,p.color,p.material,p.capacity].join(" ").toLowerCase().includes(q));
-  $("out").innerHTML='<div class="card"><h2>'+(custom?"🎨 Custom models":"📦 Standard products")+'</h2><div class="hint">'+(custom?'<b>Prepare new custom models</b> here (photo, name, <b>type (choose)</b>, measurement, material, color, handle, shoe capacity, note). A saved model stays <b>only in this section</b>. To make one, press <b>🛠 Order</b>, type the <b>quantity and measurement</b> and send it to the workshop.':'Save your <b>standard products</b> (photo, name, type, measurements). <b>Material, color, handle and note</b> are added when you order. A saved product stays <b>only in this section</b>. To make one, press <b>🛠 Order</b>, type the <b>quantity and measurement</b> and send it to the workshop.')+'<br>After sending, the pieces appear in <b>Products → Workshop</b> (each with its own Product ID). In Telegram the workshop man presses <b>Finished product</b> and <b>selects which pieces are finished</b> → they go to the <b>finishing group</b> → <b>Finished</b> (select the pieces) puts them in Stock.</div>'+
-   '<div class="btns" style="margin-top:4px"><button class="btn gold" id="addP">'+(custom?"➕ New custom model":"➕ New standard product")+'</button></div>'+
-   '<label>🔎 Search</label><input type="text" id="q" placeholder="Model, type…" value="'+esc(Q)+'" autocomplete="off"></div>'+
-   '<div class="card"><h2>'+(custom?"🎨 My custom models":"📦 My standard products")+' <span class="pill ok">'+base.length+'</span><span class="vt"><button data-view="list" class="'+(VIEW==="list"?"on":"")+'">☰ List</button><button data-view="large" class="'+(VIEW==="large"?"on":"")+'">▦ Large</button></span></h2>'+
-   (L.length?(VIEW==="large"?'<div class="bigGrid">'+L.map(p=>bigCard(p,custom)).join("")+'</div>':L.map(p=>prodRow(p,custom)).join("")):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>"+(custom?"➕ New custom model":"➕ New standard product")+"</b> to save one.")+'</div>')+'</div>';
+  const ttl=custom?"Custom models":"Standard products",ic=custom?"🎨":"📦";
+  $("out").innerHTML='<div class="card pbar">'+
+   '<div class="pbar-top"><div class="pbar-t"><span class="pbar-ic">'+ic+'</span><span>'+ttl+'</span><span class="pbar-n">'+base.length+'</span></div>'+
+   '<div class="pbar-r"><span class="vt"><button data-view="list" title="List" class="'+(VIEW==="list"?"on":"")+'">☰</button><button data-view="large" title="Large" class="'+(VIEW==="large"?"on":"")+'">▦</button></span>'+
+   '<button class="pbar-add" id="addP" type="button">＋ New</button></div></div>'+
+   '<div class="pbar-s"><span>🔎</span><input type="text" id="q" placeholder="Search model, type…" value="'+esc(Q)+'" autocomplete="off"></div></div>'+
+   '<div class="card" style="padding:8px 12px">'+
+   (L.length?(VIEW==="large"?'<div class="bigGrid" style="margin-top:4px">'+L.map(p=>bigCard(p,custom)).join("")+'</div>':L.map(p=>prodRow(p,custom)).join("")):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>＋ New</b> to save one.")+'</div>')+'</div>';
   const qi=$("q");qi.addEventListener("input",()=>{Q=qi.value;const p=qi.selectionStart;drawReady();const n=$("q");n.focus();try{n.setSelectionRange(p,p);}catch{}});
 }
 function orderSheet(id){
@@ -345,29 +356,32 @@ $("sgTest").onclick=async()=>{$("sgTest").disabled=true;const d=await api("/api/
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!$("ov").classList.contains("on")&&!BUSY)refresh();});
 refresh();
 </script>
-<!-- v192 MONTH END · START FROM ZERO (main admins only) -->
-<div id="mEnd" style="display:none;max-width:760px;margin:18px auto 120px;padding:0 14px;font-family:system-ui,sans-serif">
-  <div style="background:#fff;border:1.5px solid #e6c9c6;border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(0,0,0,.05)">
-    <div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Start from ZERO</div>
-    <div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). Only the finished month is cleared: sold products, material movements, decided requests and the Workshop sent list. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>
-    <button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Start new month from ZERO</button>
-  </div>
-</div>
+<!-- v203 MONTH END lives in the ⚙️ settings icon (main admins only) -->
 <script>
 (function(){
-  var box=document.getElementById("mEnd"),btn=document.getElementById("mEndBtn");
+  var gear=document.getElementById("gearBtn");
   function say(m){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showAlert){try{w.showAlert(m);return;}catch(e){}}alert(m);}
   function ask(m,cb){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showConfirm){try{w.showConfirm(m,function(ok){if(ok)cb();});return;}catch(e){}}if(confirm(m))cb();}
   async function j(p,b){var r=await fetch(p,b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});try{return await r.json();}catch(e){return {ok:false,error:"Server error ("+r.status+")."};}}
-  (async function(){try{var me=await j("/api/me");if(me&&me.role==="owner")box.style.display="block";}catch(e){}})();
-  btn.addEventListener("click",async function(){
-    var pv=await j("/api/month/preview");if(!pv.ok){say(pv.error||"Could not read the month.");return;}
-    ask("MONTH END · START FROM ZERO?\n\nA backup is saved first.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s).\nCLEARED: "+pv.sold+" sold product(s), "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
-      ask("Are you really sure? Do this only after the month is balanced.",async function(){
-        btn.disabled=true;btn.textContent="Working…";
-        var d=await j("/api/month/close",{confirm:"MONTH"});
-        btn.disabled=false;btn.textContent="🗓 Start new month from ZERO";
-        say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+  (async function(){try{var me=await j("/api/me");if(me&&me.role==="owner")gear.style.display="inline-flex";}catch(e){}})();
+  gear.addEventListener("click",function(){
+    var sh=document.getElementById("sheet"),ov=document.getElementById("ov");
+    sh.innerHTML='<div class="hd"><b>⚙️ Settings</b><button class="x" type="button">✕</button></div>'+
+     '<div style="border:1.5px solid #e6c9c6;border-radius:16px;padding:14px 15px;background:#fffafa;margin-top:6px">'+
+     '<div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Start from ZERO</div>'+
+     '<div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). Only the finished month is cleared: sold products, material movements, decided requests and the Workshop sent list. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>'+
+     '<button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Start new month from ZERO</button></div>';
+    ov.classList.add("on");
+    var btn=document.getElementById("mEndBtn");
+    btn.addEventListener("click",async function(){
+      var pv=await j("/api/month/preview");if(!pv.ok){say(pv.error||"Could not read the month.");return;}
+      ask("MONTH END · START FROM ZERO?\n\nA backup is saved first.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s).\nCLEARED: "+pv.sold+" sold product(s), "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
+        ask("Are you really sure? Do this only after the month is balanced.",async function(){
+          btn.disabled=true;btn.textContent="Working…";
+          var d=await j("/api/month/close",{confirm:"MONTH"});
+          btn.disabled=false;btn.textContent="🗓 Start new month from ZERO";
+          say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+        });
       });
     });
   });
