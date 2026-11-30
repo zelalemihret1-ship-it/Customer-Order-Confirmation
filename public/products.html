@@ -122,6 +122,9 @@ function pickCustomer(n){
     open('<div class="hd"><b>🔴 Sold — attach the customer</b><button class="x" type="button">✕</button></div>'+
       '<div class="hint">Choose the customer who bought '+(n>1?"these "+n+" products":"this product")+'. The sale is attached to the product and written in the customer’s info.</div>'+
       '<input type="text" id="cq" placeholder="🔎 Customer name, ID or phone…" autocomplete="off"><div id="cl" style="margin-top:6px"></div>'+
+      '<label>🚚 How does the customer get it?</label><select id="cdType"><option value="Self Pick Up">🏠 Self Pick Up</option><option value="By Ambar Delivery">🚚 By Ambar Delivery</option></select>'+
+      '<select id="cdSvc" style="display:none;margin-top:6px"><option value="Economy">Economy</option><option value="Express">Express</option></select>'+
+      '<div class="hint keep" id="cdHint" style="display:none">It goes to Home → 🚚 Driver, in this delivery category.</div>'+
       '<div class="btns"><button class="btn block" id="cGo" type="button" disabled>Choose a customer</button></div>');
     ONCLOSE=()=>fin(null);
     const list=async()=>{
@@ -133,13 +136,14 @@ function pickCustomer(n){
       $("cl").querySelectorAll("[data-c]").forEach(el=>el.onclick=()=>{chosen=d.customers.find(c=>c.id===el.dataset.c);$("cl").querySelectorAll(".opt").forEach(o=>o.classList.toggle("on",o===el));$("cGo").disabled=!chosen;$("cGo").textContent="🔴 Sold to "+(chosen.name||chosen.id);});
     };
     $("cq").addEventListener("input",()=>{clearTimeout(T);T=setTimeout(list,250);});
-    $("cGo").onclick=()=>{if(!chosen)return;const c=chosen;ONCLOSE=null;close();fin(c);};
+    $("cdType").onchange=()=>{const a=$("cdType").value==="By Ambar Delivery";$("cdSvc").style.display=a?"":"none";$("cdHint").style.display=a?"":"none";};
+    $("cGo").onclick=()=>{if(!chosen)return;const c={...chosen,delivery:{type:$("cdType").value,service:$("cdSvc").value}};ONCLOSE=null;close();fin(c);};
     list();
   });
 }
 async function advance(ids){
   if(BUSY||!ids.length)return;const a=ACT[TAB];let body={ids,from:TAB};
-  if(TAB==="stock"){const c=await pickCustomer(ids.length);if(!c)return;body.customerId=c.id;}
+  if(TAB==="stock"){const c=await pickCustomer(ids.length);if(!c)return;body.customerId=c.id;body.delivery=c.delivery;}
   else if(!await confirmBox((ids.length>1?ids.length+" products: ":"")+a.ask,a.bulk))return;
   BUSY=true;apply(await api("/api/products/advance",body));
 }
