@@ -825,6 +825,20 @@ app.get("/greeting.html", sendPage("greeting.html", "<!doctype html><meta charse
 app.get(["/home", "/home.html"], sendHome);
 app.get("/rating.html", sendPage("rating.html", "<!doctype html><meta charset=utf-8><p>public/rating.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/customers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
+// AMBAR QR Product labels: Main-admin-only management, secure public token lookup.
+const QR_LABELS_FILE = path.join(BUSINESS_STORE_DIR, "qr-labels.json");
+function readQrLabels(){ try{return JSON.parse(fs.readFileSync(QR_LABELS_FILE,"utf8"));}catch{return [];} }
+function saveQrLabels(list){fs.mkdirSync(path.dirname(QR_LABELS_FILE),{recursive:true});fs.writeFileSync(QR_LABELS_FILE,JSON.stringify(list,null,2));}
+function qrMainOnly(req,res,next){if(req.actor?.role==="owner"||req.actor?.role==="open")return next();return res.status(403).json({ok:false,error:"Only a Main Admin can access QR Product IDs."});}
+app.get("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>res.json({ok:true,items:readQrLabels()}));
+app.post("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>{
+ const body=req.body||{},type=body.type==="order"?"order":"ready"; const fields=["customerName","customerId","orderId","productId","model","description","material","color","size","phone","location"];
+ const record={id:crypto.randomBytes(16).toString("hex"),token:crypto.randomBytes(24).toString("hex"),type,createdAt:new Date().toISOString()};
+ fields.forEach(k=>record[k]=String(body[k]||"").trim());
+ if(!record.productId||!record.model||(type==="order"&&(!record.customerName||!record.customerId||!record.orderId)))return res.status(400).json({ok:false,error:"Please fill in the required IDs, model, and customer details for orders."});
+ const list=readQrLabels();list.unshift(record);saveQrLabels(list);res.json({ok:true,item:record});
+});
+app.get("/api/qr-scan/:token",(req,res)=>{const item=readQrLabels().find(x=>x.token===req.params.token);if(!item)return res.status(404).json({ok:false,error:"QR record not found."});res.set("Cache-Control","no-store");res.json({ok:true,item});});
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "10m" }));
 
 app.get("/healthz", (req, res) => res.status(200).json({ ok: true, service: "ambar-furniture-mini-app" }));
