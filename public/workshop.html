@@ -1,741 +1,420 @@
-// v188: Standard / Custom are a CATALOG (saved models). Ordering one (quantity + measurement) creates the products in Reports → Workflow and posts each to the WORKSHOP group with a "Finished product" button; pressing it posts the product to the FINISHING group with a "Finished" button; pressing that puts the product In Stock. Buttons need the AMBAR bot (admin in both groups).
-// v187: Workshop sends ONLY to the workshop group (the Sold Out group is no longer part of this page) · Standard / Custom products carry full info (material, color, handle, shoe capacity …) and start in Workflow = "Workshop products" · Sent tab lists the sent products · new Products page (Home → beside Stock view): Workshop · Stock · Sold, list / large, advance + restock.
-// v178: NON-STOCK orders are sent to the workshop only AFTER the customer confirmed · Workshop → Readymade lists/sends only the Standard saved + Custom products (not the stock) · a product that IS in stock goes, linked with the customer's info, to the SOLD OUT group (+ topic) the admin selected and is marked Sold Out.
-// v177: Order products shows only the NEWEST unsent orders (sent ones move to the Sent tab) · Readymade has two types: Standard products and Custom products · no customer picker in Readymade.
-// ── WORKSHOP v176 — rebuilt from scratch (module + page: /workshop.html) ─────────────────────────────
-// One job only: send products to the workshop Telegram group.
-//   • ORDER products  — a customer's order (photo + measurement + details + the CUSTOMER'S info)
-//   • READYMADE products — in-stock / new ready-made products (photo + details + optional customer info)
-// Each admin picks ONE workshop group (and topic) in the page. Posts are sent from the admin's own connected Telegram
-// account; if that is not connected the AMBAR bot posts instead (the bot must be in the group).
-// New readymade products are saved straight into Reports → Stock (so Stock view on Home shows them).
-// The old production / material / driver / confirmation / monthly-report parts of the Workshop were removed.
-const fs = require("fs");
-const path = require("path");
-const os = require("os");
-const crypto = require("crypto");
-const express = require("express");
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d30">
+<title>Ambar Furniture — Workshop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
+(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
+</script>
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--blue:#14598f;--bluebg:#e5f1fb;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px;box-shadow:0 6px 24px rgba(8,30,22,.25)}
+header .in{max-width:820px;margin:auto;display:flex;align-items:center;gap:12px}
+header a.back{color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;white-space:nowrap}
+header h1{margin:0;font-size:18px;line-height:1.15}header .sub{font-size:11.5px;opacity:.7;margin-top:2px}
+main{max-width:820px;margin:auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 6px;font-size:15.5px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:2px 0 8px}
+.msg{display:none;border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:12px;line-height:1.5;border:1px solid transparent}
+.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}.msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
+.btn.sec{background:#edf0f4;color:var(--brand)}.btn.gold{background:linear-gradient(135deg,#f0cd6a,var(--gold));color:#2f2100}.btn.red{background:var(--badbg);color:var(--bad)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn.block{width:100%}.btn:disabled{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+input[type=text],input[type=number],select,textarea{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,96,75,.12)}
+textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;font-weight:700;margin:10px 0 4px}
+.seg{display:flex;gap:6px;margin-bottom:14px}.seg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:11px 4px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.wait{background:var(--warnbg);color:var(--warn)}.pill.blue{background:var(--bluebg);color:var(--blue)}
+.vt{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.vt button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted)}.vt button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.bigGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.bigc{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;position:relative}.bigc .ph{width:100%;aspect-ratio:1;object-fit:cover;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:44px}.bigc img.ph{display:block}.bigc .bd{padding:9px 10px 10px}.bigc .t{font-weight:800;font-size:14px}.bigc .m{font-size:12px;color:var(--muted);margin:3px 0 8px;line-height:1.4}.bigc .chk{position:absolute;top:8px;left:8px;width:22px;height:22px}.bigc .btns{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.it{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.it:last-child{border-bottom:0}
+.it .th{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#eef0f3;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}
+.it .mid{flex:1;min-width:0}.it .t{font-weight:800;font-size:14.5px;word-break:break-word}.it .m{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
+.it .rt{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.empty{text-align:center;color:var(--muted);padding:26px 8px;font-size:13.5px;line-height:1.6}
+.pill.wait2{background:var(--warnbg);color:var(--warn)}
+.grp{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.grp b{font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.sheet .hd b{font-size:17px}.sheet .x{border:0;background:#eef0f3;border-radius:50%;width:34px;height:34px;font-size:17px;font-weight:800;cursor:pointer}
+.opt{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:13px;margin-top:8px;cursor:pointer;font-weight:700;font-size:14px}.opt.on{border-color:var(--brand2);background:#eef8f3}.opt small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.pv{display:flex;gap:12px;align-items:center}.pv img,.pv .ph0{width:84px;height:84px;border-radius:14px;object-fit:cover;background:#eef0f3;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
+.chk{width:22px;height:22px;flex:none;accent-color:var(--brand2)}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;justify-content:space-between;z-index:20;box-shadow:0 -8px 24px rgba(16,24,40,.08)}.bar.on{display:flex}
+#gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
+.hint:not(.keep){display:none!important}header .sub{display:none!important}
+.dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pbar{padding:12px 14px;border-radius:16px}.pbar-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pbar-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;letter-spacing:.1px}.pbar-ic{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.pbar-n{background:#eef3f1;color:var(--brand);border-radius:999px;font-size:11px;font-weight:800;padding:2px 8px}
+.pbar-r{display:flex;align-items:center;gap:8px}.pbar-r .vt{margin:0}.pbar-r .vt button{padding:5px 9px;font-size:13px}
+.pbar-add{border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));cursor:pointer;font-family:inherit;box-shadow:0 3px 10px rgba(15,61,48,.25)}
+.pbar-s{display:flex;align-items:center;gap:8px;margin-top:10px;background:#f3f5f8;border:1px solid #e6e9ee;border-radius:12px;padding:0 11px}.pbar-s span{font-size:13px;opacity:.6}
+.pbar-s input{border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 0!important;font-size:14px!important}
+.dg{flex:none;width:28px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.srow{background:#fff;border-radius:12px;transition:box-shadow .15s}
+.gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
+</style>
+</head>
+<body>
+<div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🛠 Workshop</h1><div class="sub">Save models · order them to the workshop · track what was sent</div></div><button type="button" class="gearBtn" id="gearBtn" title="Settings" aria-label="Settings">⚙️</button></div></header>
+<main>
+  <div class="msg" id="msg"></div>
 
-const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
-const uid = () => crypto.randomBytes(6).toString("hex");
-const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const wait = ms => new Promise(r => setTimeout(r, ms));
+  <div class="card" style="padding:10px 15px">
+    <button type="button" id="grTog" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:800;font-size:14px;padding:4px 0"><span>📨 Telegram groups <span id="grSum" style="font-weight:500;color:var(--muted);font-size:12px"></span></span><span id="grArrow" style="color:var(--muted)">▾</span></button>
+    <div id="grBody" style="display:none;margin-top:10px">
+  <div class="card" style="box-shadow:none;margin-bottom:10px">
+    <h2>📨 Workshop group</h2>
+    <div class="grp"><div><b id="gName">—</b><div class="hint" id="gHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="gPick">Choose group</button><button class="btn sm sec" id="gTest">Send test</button></div></div>
+  </div>
+  <div class="card" style="box-shadow:none;margin-bottom:10px">
+    <h2>🎨 Finishing group</h2>
+    <div class="grp"><div><b id="fgName">—</b><div class="hint" id="fgHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="fgPick">Choose group</button><button class="btn sm sec" id="fgTest">Send test</button></div></div>
+  </div>
+  <div class="card" style="box-shadow:none;margin-bottom:0" id="sgCard">
+    <h2>🔴 Sold Out group</h2>
+    <div class="grp"><div><b id="sgName">—</b><div class="hint" id="sgHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="sgPick">Choose group</button><button class="btn sm sec" id="sgTest">Send test</button></div></div>
+  </div>
+    </div>
+  </div>
 
-function register(app, ctx) {
-  const { requireAccess, supabase, baseDir, helpers } = ctx;
-  const hasPerm = typeof ctx.hasPerm === "function" ? ctx.hasPerm : (actor, key) => actor?.role === "owner" || actor?.role === "open" || (actor?.perms || []).includes(key);
-  const DATA_FILE = path.join(baseDir, "workshop2-data.json");
-  const R = () => ctx.reports || {};
-  // v191: per-admin action rights chosen by the main admin (Manage Admins → Section access). Owner = everything; no choice saved = allowed.
-  const canDo = (actor, part, act) => typeof ctx.canDo === "function" ? ctx.canDo(actor, part, act) : true;
-  const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
-  let db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, savedAt: "" };
+  <div class="seg" id="seg"><button data-t="standard" class="on">📦 Standard</button><button data-t="custom">🎨 Custom</button><button data-t="orders">📋 Orders ↗</button><button data-t="sent">📤 Sent</button></div>
+  <div id="out"></div>
+</main>
 
-  // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
-  let chain = Promise.resolve();
-  const persist = () => (chain = chain.then(async () => {
-    db.savedAt = new Date().toISOString();
-    try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
-    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "workshop2_data", value: db, updated_at: new Date().toISOString() }); } catch {} }
-  }).catch(() => {}));
-  async function load() {
-    let d = null;
-    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "workshop2_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
-    if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
-    if (d && typeof d === "object") db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, savedAt: "", ...d };
-    if (!db.admins || typeof db.admins !== "object" || Array.isArray(db.admins)) db.admins = {};
-    if (!Array.isArray(db.sent)) db.sent = [];
-    if (!Array.isArray(db.catalog)) db.catalog = [];
-    if (!db.jobs || typeof db.jobs !== "object" || Array.isArray(db.jobs)) db.jobs = {};
-    if (!db.psent || typeof db.psent !== "object" || Array.isArray(db.psent)) db.psent = {};
-    if (!db.batches || typeof db.batches !== "object" || Array.isArray(db.batches)) db.batches = {};
-    if (!d) await importOldGroups(); // first start of v176: keep every admin's workshop group from the old Workshop
-  }
-  async function importOldGroups() {
-    let old = null;
-    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "workshop_data").maybeSingle(); if (data?.value && typeof data.value === "object") old = data.value; } catch {} }
-    if (!old) { try { old = JSON.parse(fs.readFileSync(path.join(baseDir, "workshop-data.json"), "utf8")); } catch {} }
-    let n = 0;
-    for (const [k, a] of Object.entries(old?.admins || {})) { const g = cleanGroup(a?.workshop); if (g) { db.admins[k] = { group: g, updatedAt: stamp() }; n++; } }
-    if (n) await persist();
-  }
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 
-  // ── helpers ─────────────────────────────────────────────────────────────────────────────────
-  const keyOf = actor => String(actor?.telegramId || "") || "open";
-  const isOwnerA = a => a?.role === "owner" || a?.role === "open";
-  const mineOnly = (actor, o) => !!o; // v193j: every admin works with ALL admins' orders (requireAccess already limits this to admins)
-  const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
-  const stamp = () => { const n = nowEth(); return n.d + " " + n.t; };
-  function accountOf(actor) {
-    let acc = typeof ctx.accountFor === "function" ? ctx.accountFor(actor) : null;
-    if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
-    return acc;
-  }
-  // v198: the group the MAIN admin assigned is used for all admins (an admin's own choice only counts while the main admin has none).
-  const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
-  const groupOf = actor => sharedGroup("group") || (db.admins[keyOf(actor)] || {}).group || null; // v201: the main admin's group is used for ALL admins
-  // v185: the Sent tab starts from the moment the admin last pressed "Start from now" (first start of this version = now)
-  const sentFromOf = actor => { const k = keyOf(actor), a = db.admins[k] || {}; if (a.sentFrom === undefined) { db.admins[k] = { ...a, sentFrom: Date.now() }; persist(); return db.admins[k].sentFrom; } return Number(a.sentFrom) || 0; };
-  const finGroupOf = actor => sharedGroup("finGroup") || (db.admins[keyOf(actor)] || {}).finGroup || null;
-  const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
-  const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
-  // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
-  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
-  const PRESET = {
-    material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
-    color: ["White", "Black", "Walnut", "Oak", "Grey", "Beige", "Brown", "Wenge", "Gold", "Natural wood"],
-    handle: ["No handle (push to open)", "Gold bar handle", "Black bar handle", "Silver bar handle", "Knob handle", "Edge / groove pull"],
-    capacity: ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]
-  };
-  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
-  const presetsView = () => {
-    const learned = f => { const seen = new Set(PRESET[f].map(x => x.toLowerCase())), out = []; const add = v => { v = clip(v, 60); if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } }; db.catalog.forEach(c => add(c[f])); allProducts().forEach(p => add(p[f])); return out.slice(0, 40); };
-    return { material: [...PRESET.material, ...learned("material")], color: [...PRESET.color, ...learned("color")], handle: [...PRESET.handle, ...learned("handle")], capacity: [...PRESET.capacity, ...learned("capacity")], sizeHint: SIZE_HINT };
-  };
-  const peekIds = (n, ptype) => { try { return typeof R().peekSeqCodes === "function" ? R().peekSeqCodes(Math.max(1, Math.min(n, 20)), ptype) : []; } catch { return []; } };
-  const sizeOfOrder = o => [o.length, o.width, o.height].map(x => clip(x, 20)).filter(Boolean).join("*");
-  const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
-  const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
-  const customerOfOrder = o => customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null;
-  const findOrder = id => (ctx.getOrders() || []).find(o => String(o.id) === String(id));
-  // v194: when a product is marked Sold Out the admin may choose how the customer gets it → "By Ambar Delivery" products appear in Home → Driver
-  const applyDelivery = (ids, delivery, by) => { if (!delivery || typeof ctx.setSoldDelivery !== "function") return; for (const id of ids) { try { ctx.setSoldDelivery(id, delivery, by); } catch (e) { console.warn("Workshop: delivery choice not saved:", e.message); } } };
-  const log = (actor, kind, title, ref, customer, ok, error) => { db.sent.push({ id: uid(), at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), kind, title: clip(title, 100), ref: clip(ref, 80), customer: clip(customer, 80), ok: !!ok, error: clip(error, 200) }); if (db.sent.length > 400) db.sent.splice(0, db.sent.length - 400); persist(); };
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S=null,TAB="ready",SEL=new Set(),Q="",BUSY=false;
+try{const t=localStorage.getItem("wsTab");if(["ready","sent"].includes(t))TAB=t;}catch{}
+let VIEW="list";try{if(localStorage.getItem("wsView")==="large")VIEW="large";}catch{}
+let RTAB="standard";try{const t=localStorage.getItem("wsRTab");if(["standard","custom"].includes(t))RTAB=t;}catch{}
 
-  // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
-  function parseTgLink(x) {
-    let t = String(x || "").trim(); if (!t) return null;
-    t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
-    const parts = t.split(/[/?#]/).filter(Boolean); if (!parts.length) return null;
-    if (parts[0] === "c" && /^\d+$/.test(parts[1] || "")) return { chat: "-100" + parts[1], nums: parts.slice(2).filter(p => /^\d+$/.test(p)).map(Number) };
-    const u = parts[0].replace(/^@+/, "");
-    if (/^-100\d{5,15}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
-    if (/^-\d{5,20}$/.test(u)) return { chat: u, nums: [] };
-    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
-    return null;
-  }
-  function cleanGroup(x) {
-    if (!x || typeof x !== "object") return null;
-    const pl = parseTgLink(x.chat); if (!pl) return null;
-    return { chat: pl.chat, title: clip(x.title, 80), topic: Number.isInteger(Number(x.topic)) && Number(x.topic) > 1 ? Number(x.topic) : 0, topicTitle: clip(x.topicTitle, 80) };
-  }
-  const groupName = g => g ? (g.title || (/^-/.test(g.chat) ? "Group " + g.chat : "@" + g.chat)) + (g.topic ? " › " + (g.topicTitle || "topic " + g.topic) : "") : "";
-  const chatKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
-  async function resolveTarget(acc, g) {
-    const key = /^-?\d+$/.test(g.chat) ? BigInt(g.chat) : "@" + g.chat;
-    try { return await acc.client.getEntity(key); }
-    catch (e) { if (typeof key === "bigint") { await acc.client.getDialogs({ limit: 500 }); return await acc.client.getEntity(key); } throw e; }
-  }
-  const tgFriendly = e => {
-    const m = String(e?.errorMessage || e?.message || e || "");
-    if (/FLOOD_WAIT|PEER_FLOOD|Too Many Requests/i.test(m)) return "Telegram asked to slow down. Try again in a few minutes.";
-    if (/USERNAME_NOT_OCCUPIED|USERNAME_INVALID/i.test(m)) return "No Telegram group with this username exists. Check the spelling.";
-    if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|CHAT_SEND_PHOTOS_FORBIDDEN|CHAT_SEND_MEDIA_FORBIDDEN/i.test(m)) return "Your Telegram account is not allowed to write in that group.";
-    if (/PEER_ID_INVALID|Cannot find any entity|not found/i.test(m)) return "Your Telegram account cannot see that group. Join the group with your own account, or pick it from the list.";
-    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram connection expired. Connect your Telegram account again.";
-    return clip(m, 160) || "Could not reach Telegram.";
-  };
-  const botFriendly = e => {
-    const m = String(e?.message || e || "");
-    if (/BOT_TOKEN is not configured/i.test(m)) return "The AMBAR bot is not set up on the server (BOT_TOKEN).";
-    if (/chat not found/i.test(m)) return "The AMBAR bot cannot see this group. Add the bot to the group (as admin).";
-    if (/not enough rights|have no rights|CHAT_WRITE_FORBIDDEN|need administrator|bot was kicked|bot is not a member|forbidden/i.test(m)) return "The AMBAR bot is not allowed to post here. Add the bot to the group and make it an admin.";
-    if (/message thread not found|TOPIC_CLOSED|TOPIC_DELETED/i.test(m)) return "That topic does not exist (or is closed). Choose the topic again.";
-    if (/Too Many Requests|retry after/i.test(m)) return "Telegram asked to slow down. Try again in a minute.";
-    return clip(m, 160) || "The bot could not post.";
-  };
-  const tg = (method, body) => ctx.tgApi.call(method, body);
-
-  // ── posting: the admin's own account first, the AMBAR bot as the fallback ────────────────────
-  async function botPost(g, buf, caption, markup) { // caption = Telegram HTML; markup = inline keyboard (only the bot can send buttons)
-    const topic = g.topic > 1 ? g.topic : 0;
-    if (buf) {
-      const build = () => { const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic)); fd.append("caption", caption); fd.append("parse_mode", "HTML"); if (markup) fd.append("reply_markup", JSON.stringify(markup)); fd.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return fd; };
-      try { await ctx.tgApi.sendForm("sendPhoto", build); return; }
-      catch (e) { if (!/IMAGE_PROCESS_FAILED|PHOTO_INVALID|wrong file|image/i.test(String(e.message))) throw e; }
-    }
-    await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
-  }
-  async function userPost(acc, g, buf, caption) {
-    const entity = await resolveTarget(acc, g);
-    const replyTo = g.topic > 1 ? Number(g.topic) : undefined;
-    if (buf) { // a real image extension makes Telegram show it as a PHOTO (not a file)
-      const ext = buf.slice(0, 4).toString("hex") === "89504e47" ? ".png" : buf.slice(0, 4).toString("hex") === "52494646" ? ".webp" : ".jpg";
-      const tmp = path.join(os.tmpdir(), "ambar-ws-" + uid() + ext);
-      fs.writeFileSync(tmp, buf);
-      try { return await acc.client.sendFile(entity, { file: tmp, caption, parseMode: "html", forceDocument: false, ...(replyTo ? { replyTo } : {}) }); }
-      finally { fs.unlink(tmp, () => {}); }
-    }
-    return await acc.client.sendMessage(entity, { message: caption, parseMode: "html", ...(replyTo ? { replyTo } : {}) });
-  }
-  async function post(actor, g, buf, caption) { // → throws a readable Error
-    const acc = accountOf(actor); let userErr = null;
-    if (acc?.ready) { try { await userPost(acc, g, buf, caption); return "your Telegram account"; } catch (e) { userErr = e; } }
-    try { await botPost(g, buf, caption); return "the AMBAR bot"; }
-    catch (e) { throw new Error(userErr ? tgFriendly(userErr) + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")); }
-  }
-  const capLines = (lines, max) => { let out = ""; for (const l of lines) { if (l == null || l === false) continue; const add = (out ? "\n" : "") + l; if (out.length + add.length > max) break; out += add; } return out; };
-
-  // ── captions ────────────────────────────────────────────────────────────────────────────────
-  const custLines = (c, fallback) => {
-    const name = clip(c?.name || fallback?.name, 80), id = clip(c?.id, 20), phone = [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(fallback?.phone, 40), loc = clip(c?.location || fallback?.location, 200);
-    if (!name && !phone && !loc) return [];
-    return ["", "<b>CUSTOMER</b>", ...[name ? "👤 " + esc(name) + (id ? " (ID " + esc(id) + ")" : "") : "", phone ? "📞 " + esc(phone) : "", loc ? "📍 " + esc(loc) : ""].filter(Boolean)];
-  };
-  const detail = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
-  function orderCaption(o, cust, note) {
-    const code = [o.productId, o.productCode, o.modelCode].map(x => clip(x, 30)).find(Boolean) || "";
-    const L = ["<b>AMBAR FURNITURE</b>", "🛠 <b>ORDER PRODUCT</b>", "", "<b>" + esc(clip(o.product || "Furniture order", 100)) + "</b>" + (code ? " · " + esc(code) : ""), "Order ID: " + esc(clip(o.orderId || o.id, 40)), "Measurement: " + esc(fmtSize(sizeOfOrder(o)) || "—"),
-      ...custLines(cust, { name: o.customerName, phone: o.phone || o.telegramPhone, location: o.location }), ""];
-    const d = [detail("🧱", "Material", o.material), detail("🎨", "Color", o.color), detail("✨", "Style", o.style), detail("🖌", "Design", o.design), detail("🔧", "Handle", o.handle), detail("🚪", "Door", o.door), detail("🗂", "Partition", o.partition), detail("🧰", "Drawer", o.drawer), detail("➕", "Extra", o.additionalFeatures), detail("📅", "Completion date", o.completionDate), detail("🚚", "Delivery date", o.deliveryDate)].filter(Boolean);
-    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
-    return capLines([...L, ...(d.length ? ["ADDITIONAL TEXTS:", ...d] : []), ...tail], 1000);
-  }
-  function readymadeCaption(p, cust, note) {
-    const L = ["<b>AMBAR FURNITURE</b>", p.custom ? "🎨 <b>CUSTOM PRODUCT</b>" : "📦 <b>READYMADE PRODUCT</b> · STANDARD", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : "", "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : "", p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : "", p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : "", p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : "", p.note ? "📝 " + esc(clip(p.note, 200)) : "", ...custLines(cust, null)];
-    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
-    return capLines([...L, ...tail], 1000);
-  }
-
-  // v188: workshop post (with the "Finished product" button) and finishing post (with the "Finished" button)
-  function jobCaption(p, stage, n, total, by) {
-    const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
-    return capLines(L, 1000);
-  }
-  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
-  function soldCaption(p, cust, note, by) {
-    const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
-    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
-    return capLines([...L, ...tail, "", "Sold by " + esc(clip(by, 60))], 1000);
-  }
-  // ── pictures ────────────────────────────────────────────────────────────────────────────────
-  async function orderPhotoBuf(o) {
-    const u = String(o.photo || ""); if (!u) return null;
-    try {
-      if (/^https?:\/\//i.test(u)) { const r = await fetch(u); if (!r.ok) return null; return Buffer.from(await r.arrayBuffer()); }
-      return fs.readFileSync(path.join(ctx.uploadDir || path.join(__dirname, "public", "uploads"), path.basename(u.split("?")[0])));
-    } catch { return null; }
-  }
-  const productPhotoBuf = async p => { try { return p.photo && typeof R().wsPhotoBuf === "function" ? await R().wsPhotoBuf(p.photo) : null; } catch { return null; } };
-  function photoFromDataUrl(dataUrl) {
-    if (!dataUrl) return null;
-    const m = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
-    if (!m) throw new Error("The photo could not be read. Choose it again.");
-    const buf = Buffer.from(m[1], "base64");
-    if (buf.length < 200) throw new Error("The photo is empty. Choose it again.");
-    if (buf.length > 1.5 * 1024 * 1024) throw new Error("The photo is too big (max 1.5 MB after shrinking).");
-    return buf;
-  }
-
-  // ── sending ─────────────────────────────────────────────────────────────────────────────────
-  const noGroup = "First choose the workshop group (Workshop page → Workshop group).";
-  const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
-  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
-  // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
-  const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
-  async function sendOrder(o, actor, { note = "", again = false } = {}) {
-    const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
-    const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
-    if (o.status === "Rejected") return { ok: false, error: "The customer REJECTED this order." };
-    if (o.workshopSent && !again) return { ok: false, code: "ALREADY", error: `This order was already sent to the workshop (${o.workshopSent.at || ""}).` };
-    const cust = customerOfOrder(o), buf = await orderPhotoBuf(o), by = clip(actor?.name || "Admin", 60);
-    const measure = fmtSize(sizeOfOrder(o)), model = orderModel(o), ptype = clip(o.product, 40) || "Other";
-    let all = [], created = [];
-    if (again && Array.isArray(o.productIds) && o.productIds.length) { // sending again: re-post the pieces that are still in the workshop, never a second ID
-      all = allProducts().filter(p => o.productIds.includes(p.id) && p.status === "workflow");
-      if (!all.length) return { ok: false, error: "This order's product already left the workshop (finished / in stock), so it is not sent again." };
-    } else {
-      try {
-        const p = await R().wsAddProduct({ ptype, model, desc: measure, seqId: true, orderType: "ORDER", priority: "MEDIUM", handle: o.handle, note: clip(note, 300), photoBuf: buf, salesName: by, wsSaved: true, color: o.color, material: o.material, orderRef: clip(o.orderId || o.id, 60) }, by);
-        created.push(p.id);
-      } catch (e) { return { ok: false, error: "Could not create the product: " + e.message }; }
-      all = allProducts().filter(p => created.includes(p.id));
-    }
-    const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), photo: all[0]?.photo || "" };
-    const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
-    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
-    catch (e) {
-      const err = botFriendly(e); delete db.batches[b.id]; if (created.length) R().wsRemove(created); persist();
-      log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, false, err); return { ok: false, error: err };
-    }
-    for (const p of all) {
-      db.jobs[p.id] = { cat: "", order: clip(o.orderId || o.id, 40), key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
-      db.psent[p.id] = { at: stamp(), ts: Date.now(), by, key: keyOf(actor), count: ((db.psent[p.id] && db.psent[p.id].count) || 0) + 1 };
-      try { R().wsSetStage(p.id, "workshop", by); R().wsMarkSent(p.id, by); } catch {}
-    }
-    persist();
-    o.productIds = [...new Set([...(o.productIds || []), ...all.map(p => p.id)])]; o.productCodes = all.map(p => p.code); o.productId = all[0].code; o.modelCode = o.modelCode || model;
-    o.workshopSent = { at: stamp(), ts: Date.now(), by, count: ((o.workshopSent && o.workshopSent.count) || 0) + 1, codes: all.map(p => p.code) };
-    try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order mark not saved:", e.message); }
-    log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, all.map(p => p.code).join(", "));
-    return { ok: true, codes: all.map(p => p.code), model };
-  }
-  async function sendProducts(list, actor, { customerId = "", note = "" } = {}) {
-    const g = groupOf(actor); if (!g) return { ok: false, error: noGroup, sent: 0 };
-    const cust = customerId ? customerById(customerId) : null; let sent = 0, err = "";
-    for (const p of list) {
-      if (sent || err) await wait(700);
-      const buf = await productPhotoBuf(p);
-      try { await post(actor, g, buf, readymadeCaption(p, cust, note)); sent++; const prev = db.psent[p.id] || {}; db.psent[p.id] = { at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), count: (prev.count || 0) + 1 }; log(actor, "readymade", (p.model || p.desc || "Product"), p.code, cust?.name || "", true, ""); try { if (typeof R().wsMarkSent === "function") R().wsMarkSent(p.id, actor?.name); if (typeof R().wsSetStage === "function") R().wsSetStage(p.id, "workshop", actor?.name); } catch {} }
-      catch (e) { err = e.message; log(actor, "readymade", (p.model || p.desc || "Product"), p.code, cust?.name || "", false, e.message); }
-    }
-    return { ok: sent > 0, sent, error: err };
-  }
-
-  // a product that IS in stock: product info + customer info → the Sold Out group; the product is marked Sold Out (linked to the customer)
-  async function sendSold(list, actor, customerId, note, delivery) {
-    const g = soldGroupOf(actor); if (!g) return { ok: false, error: noSoldGroup, sent: 0 };
-    const cust = customerById(customerId); if (!cust) return { ok: false, error: "Customer not found.", sent: 0 };
-    const by = clip(actor?.name || "Admin", 60), who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")"; let sent = 0, err = ""; const sentNames = [];
-    for (const p of list) {
-      if (sent || err) await wait(700);
-      const buf = await productPhotoBuf(p);
-      try { await post(actor, g, buf, soldCaption(p, cust, note, by)); }
-      catch (e) { err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
-      sent++; sentNames.push((p.code || "") + (p.model ? "-" + p.model : ""));
-      const r = typeof R().wsSoldOut === "function" ? R().wsSoldOut(p.id, by, who) : { ok: false, error: "Reports is not ready." };
-      if (r.ok) applyDelivery([p.id], delivery, by);
-      log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, true, r.ok ? "" : "Posted, but not marked Sold Out: " + (r.error || ""));
-    }
-    if (sentNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, sentNames.join(", "), by); } catch (e) { console.warn("Workshop: customer info not updated:", e.message); } } // the customer becomes "Customer" and the sale is written in the customer's info
-    return { ok: sent > 0, sent, error: err };
-  }
-  // ── v188 catalog: saved Standard / Custom models; ordering one makes real products (Reports → Workflow) ──
-  const catItem = c => ({ sizeCaps: c.sizeCaps || {}, id: c.id, kind: c.kind, model: c.model, ptype: c.ptype, size: c.size, sizes: Array.isArray(c.sizes) && c.sizes.length ? c.sizes : (c.size ? [c.size] : []), photos: Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []), material: c.material, color: c.color, handle: c.handle, capacity: c.capacity, note: c.note, photo: c.photo || "", at: c.at, by: c.by, ordered: db.psent && Object.values(db.jobs).filter(j => j.cat === c.id).length });
-  const catalogOf = actor => db.catalog.filter(c => isOwnerA(actor) || actor?.viewer || c.key === keyOf(actor)).map(catItem);
-  // v189: ONE Telegram post per order (all the same pieces together). The workshop man presses "Finished product", chooses which pieces are finished (repeat until all are done);
-  // the chosen pieces go to the finishing group as one post, where the same choice is made before they enter Stock.
-  const pendingIdx = b => b.pieces.map((x, i) => (x.done ? -1 : i)).filter(i => i >= 0);
-  function newBatch({ stage, info, pieces, parent, by, key, fin }) {
-    const b = { id: uid(), stage, info, pieces, parent: parent || "", by: by || "", key: key || "", fin: fin || null, mode: "main", sel: [], ts: Date.now() };
-    db.batches[b.id] = b;
-    const ids = Object.keys(db.batches); if (ids.length > 500) ids.sort((x, y) => (db.batches[x].ts || 0) - (db.batches[y].ts || 0)).slice(0, ids.length - 500).forEach(k => delete db.batches[k]);
-    return b;
-  }
-  function syncBatch(b) { // a piece that was deleted or already moved on (Products page) is closed
-    for (const x of b.pieces) { if (x.done) continue; const st = typeof R().wsStatus === "function" ? R().wsStatus(x.id) : null; if (!st || st.status !== "workflow") { x.done = true; x.gone = true; } }
-  }
-  function batchCaption(b) {
-    const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
-    const wait = b.pieces.filter(x => !x.done).map(x => x.code), done = b.pieces.filter(x => x.done && !x.gone).map(x => x.code), gone = b.pieces.filter(x => x.gone).map(x => x.code);
-    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
-      "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
-      i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
-      wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
-      done.length ? (finishing ? "📦 In Stock (" : "✅ Finished (") + done.length + "): " + esc(done.join(", ")) : false,
-      gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
-      "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
-      i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
-      i.note ? "📝 " + esc(clip(i.note, 300)) : false, "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
-  }
-  const kbMain = b => {
-    const n = pendingIdx(b).length;
-    if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to finishing", callback_data: "ws:n:" }]] };
-    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
-  };
-  const kbPick = b => {
-    const sel = new Set(b.sel || []), rows = []; let row = [];
-    b.pieces.forEach((x, i) => { if (x.done) return; row.push({ text: (sel.has(i) ? "☑️ " : "⬜ ") + x.code, callback_data: "ws:t:" + b.id + ":" + i }); if (row.length === 3) { rows.push(row); row = []; } });
-    if (row.length) rows.push(row);
-    const n = pendingIdx(b).length;
-    rows.push([{ text: sel.size >= n ? "⬜ Clear all" : "☑️ Select all", callback_data: "ws:a:" + b.id }]);
-    rows.push([{ text: "✅ Done" + (sel.size ? " (" + sel.size + ")" : ""), callback_data: "ws:k:" + b.id }, { text: "↩ Back", callback_data: "ws:x:" + b.id }]);
-    return { inline_keyboard: rows };
-  };
-  async function editBatchMsg(cb, b, withCaption) {
-    const chat = cb.message?.chat?.id, mid = cb.message?.message_id; if (!chat || !mid) return;
-    const markup = b.mode === "pick" ? kbPick(b) : kbMain(b);
-    try {
-      if (!withCaption) await tg("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: markup });
-      else if (cb.message.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
-      else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
-    } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
-  }
-  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity }) {
-    if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
-    const g = groupOf(actor), fg = finGroupOf(actor);
-    if (!g) return { ok: false, error: noGroup };
-    if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
-    qty = Math.max(1, Math.min(parseInt(qty, 10) || 1, 20));
-    const by = clip(actor?.name || "Admin", 60), measure = fmtSize(size) || c.size, custom = c.kind === "custom";
-    capacity = clip(capacity, 40) || (c.sizeCaps || {})[measure] || c.capacity || "";
-    let buf = null; try { buf = c.photo ? await R().wsPhotoBuf(c.photo) : null; } catch {}
-    const made = [];
-    try {
-      for (let i = 0; i < qty; i++) {
-        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color, capacity, material }, by);
-        made.push(p.id);
-      }
-    } catch (e) { if (made.length) R().wsRemove(made); return { ok: false, error: "Could not create the products: " + e.message }; }
-    const all = allProducts().filter(p => made.includes(p.id));
-    const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
-    const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
-    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
-    catch (e) { const err = botFriendly(e); delete db.batches[b.id]; R().wsRemove(made); for (const p of all) log(actor, "readymade", c.model, p.code, "", false, err); persist(); return { ok: false, error: err }; } // nothing reached the workshop → nothing is kept in Workflow
-    for (const p of all) {
-      db.jobs[p.id] = { cat: c.id, key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
-      db.psent[p.id] = { at: stamp(), ts: Date.now(), by, key: keyOf(actor), count: 1 };
-      R().wsSetStage(p.id, "workshop", by); R().wsMarkSent(p.id, by);
-      log(actor, "readymade", c.model, p.code, "", true, "");
-    }
-    persist();
-    return { ok: true, sent: all.length, error: "", codes: all.map(p => p.code) };
-  }
-  // Telegram buttons: "ws:f:<id>" (workshop → finishing group) and "ws:d:<id>" (finishing → Stock)
-  let cbChain = Promise.resolve(); // one button press at a time (two people can press the same post)
-  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
-  async function batchPress(cb, b, op, idx, answer, who) {
-    syncBatch(b);
-    const pend = pendingIdx(b), finishing = b.stage === "finishing";
-    if (!pend.length) { b.mode = "main"; b.sel = []; persist(); await editBatchMsg(cb, b, true); await answer("Everything in this post is already done."); return true; }
-    if (op === "f" || op === "d") {
-      if ((op === "d") !== finishing) { await answer("This button is old. Use the newest post.", true); return true; }
-      if (pend.length === 1) return completeBatch(cb, b, pend, who, answer); // one piece left → no choice needed
-      b.mode = "pick"; b.sel = []; persist(); await editBatchMsg(cb, b, false);
-      await answer("Select the pieces that are finished, then press ✅ Done."); return true;
-    }
-    if (op === "x") { b.mode = "main"; b.sel = []; persist(); await editBatchMsg(cb, b, true); await answer(""); return true; }
-    if (op === "t") {
-      b.mode = "pick"; const s = new Set((b.sel || []).filter(i => pend.includes(i)));
-      if (pend.includes(idx)) { if (s.has(idx)) s.delete(idx); else s.add(idx); }
-      b.sel = [...s]; persist(); await editBatchMsg(cb, b, false); await answer(""); return true;
-    }
-    if (op === "a") { b.mode = "pick"; const have = (b.sel || []).filter(i => pend.includes(i)).length; b.sel = have >= pend.length ? [] : pend.slice(); persist(); await editBatchMsg(cb, b, false); await answer(""); return true; }
-    if (op === "k") {
-      const sel = (b.sel || []).filter(i => pend.includes(i));
-      if (!sel.length) { await answer("Select at least one finished piece first.", true); return true; }
-      return completeBatch(cb, b, sel, who, answer);
-    }
-    await answer(""); return true;
-  }
-  async function completeBatch(cb, b, sel, who, answer) {
-    const chosen = sel.map(i => b.pieces[i]).filter(Boolean);
-    if (b.stage === "workshop") { // workshop → finishing group (the chosen pieces become one finishing post)
-      if (!b.fin) { await answer("The finishing group is not set for this post.", true); return true; }
-      const fb = newBatch({ stage: "finishing", info: b.info, pieces: chosen.map(x => ({ id: x.id, code: x.code })), parent: b.id, by: who, key: b.key });
-      let buf = null; try { buf = b.info?.photo && typeof R().wsPhotoBuf === "function" ? await R().wsPhotoBuf(b.info.photo) : null; } catch {}
-      try { await botPost(b.fin, buf, batchCaption(fb), kbMain(fb)); }
-      catch (e) { delete db.batches[fb.id]; await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
-      for (const x of chosen) { x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.finBy = who; j.finAt = stamp(); } R().wsSetStage(x.id, "finishing", who); }
-      b.mode = "main"; b.sel = []; persist();
-      await editBatchMsg(cb, b, true);
-      await answer("✅ " + chosen.length + " piece" + (chosen.length === 1 ? "" : "s") + " sent to the finishing group");
-      return true;
-    }
-    let ok = 0, err = ""; // finishing → Stock
-    for (const x of chosen) { const r = R().wsFinish(x.id, who); if (r.ok) { ok++; x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "done"; j.doneBy = who; j.doneAt = stamp(); } } else if (!err) err = r.error || "Could not finish."; }
-    b.mode = "main"; b.sel = []; persist();
-    await editBatchMsg(cb, b, true);
-    if (!ok) await answer(err || "Could not finish.", true); else await answer("✅ " + ok + " piece" + (ok === 1 ? "" : "s") + " finished — now in Stock" + (err ? " (some failed: " + err + ")" : ""));
-    return true;
-  }
-  async function handleCallbackNow(cb) {
-    const m = /^ws:([fdntakx]):([0-9a-f]{6,32})?(?::(\d{1,3}))?$/.exec(String(cb?.data || "")); if (!m) return false;
-    const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
-    if (m[1] === "n") { await answer(""); return true; }
-    const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Workshop", 60);
-    const batch = m[2] && db.batches[m[2]];
-    if (batch) return batchPress(cb, batch, m[1], m[3] === undefined ? -1 : parseInt(m[3], 10), answer, who);
-    if (m[1] !== "f" && m[1] !== "d") { await answer("This button is old. Use the newest post.", true); return true; }
-    // ── v188 posts (one product per post) keep working ──
-    const id = m[2], job = db.jobs[id], st = typeof R().wsStatus === "function" ? R().wsStatus(id) : null;
-    const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
-    const mark = text => { if (chat && mid) ctx.tgApi.call("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text, callback_data: "ws:n:" }]] } }).catch(() => {}); };
-    if (!job || !st) { await answer("This product was not found any more.", true); return true; }
-    if (st.status !== "workflow") { await answer("Already done — this product is in " + (st.status === "stock" ? "Stock" : "the " + st.status + " list") + ".", true); mark("✔ Already in Stock"); return true; }
-    if (m[1] === "f") {
-      if (job.stage === "finishing") { await answer("Already sent to the finishing group."); mark("✔ Sent to finishing"); return true; }
-      const p = allProducts().find(x => x.id === id); if (!p) { await answer("Product not found.", true); return true; }
-      try { await botPost(job.fin, await productPhotoBuf(p), jobCaption(p, "finishing", 1, 1, who), jobButton("finishing", id)); }
-      catch (e) { await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
-      job.stage = "finishing"; job.finBy = who; job.finAt = stamp(); persist();
-      R().wsSetStage(id, "finishing", who);
-      await answer("✅ Sent to the finishing group"); mark("✔ Finished product · sent to finishing (" + who + ")");
-      return true;
-    }
-    if (job.stage !== "finishing") { await answer("This product has not passed the workshop yet.", true); return true; }
-    const r = R().wsFinish(id, who);
-    if (!r.ok) { await answer(r.error || "Could not finish.", true); return true; }
-    job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist();
-    await answer("✅ Finished — now in Stock"); mark("✔ Finished · now in Stock (" + who + ")");
-    return true;
-  }
-
-  // ── compact views ───────────────────────────────────────────────────────────────────────────
-  const compactOrder = o => { const c = customerOfOrder(o); return { id: o.id, orderId: o.orderId || "", product: clip(o.product, 80), size: fmtSize(sizeOfOrder(o)), status: clip(o.status, 20), confirmed: o.status === "Confirmed", customerId: c?.id || clip(o.customerId, 20), customerName: clip(c?.name || o.customerName, 60), createdAt: o.createdAt || "", photo: o.photo || "", sent: o.workshopSent || null, sentTs: (o.workshopSent && o.workshopSent.ts) || 0 }; };
-  const stockList = () => (typeof R().wsStockView === "function" ? R().wsStockView() : []);
-  const compactProduct = p => ({ id: p.id, code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, handle: p.handle, photo: p.photo, status: p.status, capacity: p.capacity, material: p.material || "", note: p.note, custom: !!p.custom, color: p.color || "", stage: p.stage || "", sent: db.psent[p.id] || null });
-  const allProducts = () => (typeof R().wsProductsAll === "function" ? R().wsProductsAll() : []);
-  const senderInfo = actor => { const acc = accountOf(actor); return { ready: !!acc?.ready, label: clip(acc?.label, 60) }; };
-  const orderList = actor => (ctx.getOrders() || []).filter(o => mineOnly(actor, o)).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-  function view(actor) {
-    const g = groupOf(actor), owner = isOwnerA(actor);
-    return {
-      ok: true, me: { name: clip(actor?.name, 60), owner }, group: g, groupName: groupName(g), finGroup: finGroupOf(actor), finGroupName: groupName(finGroupOf(actor)), soldGroup: soldGroupOf(actor), soldGroupName: groupName(soldGroupOf(actor)), can: { catalog: canDo(actor, "workshop", "catalog"), order: canDo(actor, "workshop", "order"), groups: canDo(actor, "workshop", "groups"), sold: canDo(actor, "workshop", "sold") }, catalog: catalogOf(actor), sender: senderInfo(actor),
-      orders: orderList(actor).slice(0, 200).map(compactOrder),
-      sold: stockList().filter(p => p.status === "sold").slice(-80).reverse().map(compactProduct), // v184: Sold Out products (each has a ♻️ Restock button)
-      stock: allProducts().filter(p => (p.status === "workflow" || p.status === "stock") && p.wsSaved).map(compactProduct), // v187: the products prepared in Workshop (Standard / Custom), in Workflow or already in Stock
-      sentProducts: allProducts().filter(p => db.psent[p.id] && (owner || db.psent[p.id].key === keyOf(actor)) && Number(db.psent[p.id].ts || 0) >= sentFromOf(actor)).map(compactProduct).sort((a, b) => Number(b.sent.ts || 0) - Number(a.sent.ts || 0)).slice(0, 150),
-      workflow: (typeof R().inProgress === "function" ? R().inProgress() : []).filter(p => !/CUS|ORD/i.test(String(p.orderType || ""))).map(p => ({ id: p.id, code: p.code, model: p.model, desc: p.desc, ptype: p.ptype, photo: p.photo })),
-      ptypes: PTYPES, presets: presetsView(), nextIds: Object.fromEntries(PTYPES.map(t => [t, peekIds(1, t)[0] || ""])),
-      sentFrom: sentFromOf(actor),
-      sent: db.sent.filter(x => (owner || x.key === keyOf(actor)) && Number(x.ts || 0) >= sentFromOf(actor)).slice(-80).reverse()
-    };
-  }
-
-  // ── routes ──────────────────────────────────────────────────────────────────────────────────
-  const router = express.Router();
-  router.use(requireAccess);
-  router.use((req, res, next) => hasPerm(req.actor, "workshop") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section. Ask them to turn it on in Manage Admins." }));
-  router.use(express.json({ limit: "30mb" }));
-  // v191: what each route needs (the main admin turns these on/off per admin)
-  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
-  router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
-  router.get("/state", (req, res) => res.json(view(req.actor)));
-  router.get("/peek", (req, res) => res.json({ ok: true, codes: peekIds(parseInt(req.query.n, 10) || 1, clip(req.query.ptype, 40)) })); // the Product IDs the next pieces will get
-
-  // the customer-details button: one customer's orders + the stock, and whether the group is chosen
-  router.get("/customer/:id", (req, res) => {
-    const c = customerById(req.params.id); if (!c) return res.json({ ok: false, error: "Customer not found." });
-    const orders = orderList(req.actor).filter(o => { const oc = customerOfOrder(o); return oc ? String(oc.id) === String(c.id) : String(o.customerId || "") === String(c.id); }).slice(0, 60).map(compactOrder);
-    res.json({ ok: true, customer: { id: c.id, name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 120) }, group: groupName(groupOf(req.actor)), soldGroup: groupName(soldGroupOf(req.actor)), orders, stock: stockList().filter(p => p.status === "stock").map(compactProduct) });
-  });
-
-  // v201: the Telegram groups are chosen by the main admin and used for all admins
-  // v202: …or by an admin the main admin switched "Telegram groups" ON for — their choice is saved as the shared (main admin) group.
-  router.use(["/settings", "/settings/clear"], (req, res, next) => {
-    if (isOwnerA(req.actor)) return next();
-    if (!(req.actor?.perms || []).includes("tggroups") || req.actor?.viewer) return res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
-    req.actor = { ...req.actor, telegramId: String((ctx.ownerIds || [])[0] || "") }; next();
-  });
-  router.post("/settings", (req, res) => {
-    const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
-    const k = keyOf(req.actor), old = db.admins[k] || {};
-    if (req.body?.kind === "finish") { db.admins[k] = { ...old, finGroup: g, updatedAt: stamp() }; persist(); return res.json({ ...view(req.actor), message: "✅ Saved. Products finished in the workshop will be posted in " + groupName(g) + "." }); }
-    if (req.body?.kind === "sold") { db.admins[k] = { ...old, soldGroup: g, updatedAt: stamp() }; persist(); return res.json({ ...view(req.actor), message: "✅ Saved. Products found in stock and sold to a customer will be posted in " + groupName(g) + "." }); }
-    db.admins[k] = { ...old, group: g, updatedAt: stamp() }; persist();
-    res.json({ ...view(req.actor), message: "✅ Saved. Products will be sent to " + groupName(g) + "." });
-  });
-  router.post("/settings/clear", (req, res) => {
-    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind;
-    if (kind === "sold") delete old.soldGroup; else if (kind === "finish") delete old.finGroup; else delete old.group;
-    if (old.group || old.soldGroup || old.finGroup) db.admins[k] = old; else delete db.admins[k];
-    persist(); res.json({ ...view(req.actor), message: kind === "sold" ? "Sold Out group removed." : kind === "finish" ? "Finishing group removed." : "Workshop group removed." });
-  });
-
-  router.post("/dialogs", async (req, res) => {
-    const acc = accountOf(req.actor);
-    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected, so the group list cannot be shown. Paste the group link instead." });
-    try {
-      const ds = await acc.client.getDialogs({ limit: 400 });
-      const list = ds.filter(d => d.isGroup || d.isChannel).map(d => ({ chat: String(d.id), title: clip(d.title || d.name, 80), forum: !!d.entity?.forum })).filter(x => /^-\d+$/.test(x.chat)).sort((a, b) => Number(b.forum) - Number(a.forum) || a.title.localeCompare(b.title)).slice(0, 250);
-      res.json({ ok: true, groups: list });
-    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
-  });
-  async function topicsOf(acc, chat) {
-    const { Api } = require("telegram");
-    const entity = await resolveTarget(acc, { chat });
-    const title = clip(entity.title || entity.firstName || "", 80);
-    if (!entity.forum) return { forum: false, title, topics: [] };
-    const r = await acc.client.invoke(new Api.channels.GetForumTopics({ channel: entity, offsetDate: 0, offsetId: 0, offsetTopic: 0, limit: 100 }));
-    const topics = (r.topics || []).filter(t => t.className === "ForumTopic").map(t => ({ id: Number(t.id), title: clip(t.title, 60), closed: !!t.closed }));
-    if (!topics.some(t => t.id === 1)) topics.unshift({ id: 1, title: "General", closed: false });
-    return { forum: true, title, topics: topics.sort((a, b) => a.id - b.id) };
-  }
-  router.post("/topics", async (req, res) => {
-    const acc = accountOf(req.actor);
-    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Paste a link of the topic instead." });
-    const pl = parseTgLink(req.body?.chat); if (!pl) return res.json({ ok: false, error: "This group could not be read." });
-    try { res.json({ ok: true, chat: pl.chat, ...(await topicsOf(acc, pl.chat)) }); } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
-  });
-  router.post("/resolve", async (req, res) => { // a pasted link / @username / id → the real group (+ topic when the link has one)
-    const raw = String(req.body?.link || "").trim();
-    const m = raw.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").split(/[/?#]/).filter(Boolean);
-    if (m[0] === "joinchat" || /^\+/.test(m[0] || "")) return res.json({ ok: false, error: "An invite link (t.me/+…) cannot be used. Open the group, long-press any message → Copy link, and paste THAT link — or choose the group from the list." });
-    const pl = parseTgLink(raw); if (!pl) return res.json({ ok: false, error: "This is not a Telegram group link, @username or id." });
-    const acc = accountOf(req.actor);
-    if (!acc?.ready) return res.json({ ok: true, unchecked: true, chat: pl.chat, title: /^-?\d/.test(pl.chat) ? "" : "@" + pl.chat, topic: pl.nums.length >= 2 ? pl.nums[0] : 0, topicTitle: "", forum: null, topics: [] });
-    try {
-      const t = await topicsOf(acc, pl.chat); let topic = 0, topicTitle = "";
-      if (t.forum) { const hit = t.topics.find(x => x.id === (pl.nums[0] || 0)); if (hit) { topic = hit.id > 1 ? hit.id : 0; topicTitle = hit.title; } }
-      res.json({ ok: true, chat: pl.chat, title: t.title, topic, topicTitle, forum: t.forum, topics: t.topics });
-    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
-  });
-  router.post("/test", async (req, res) => {
-    const kind = req.body?.kind === "sold" ? "sold" : req.body?.kind === "finish" ? "finish" : "work";
-    const g = kind === "sold" ? soldGroupOf(req.actor) : kind === "finish" ? finGroupOf(req.actor) : groupOf(req.actor); if (!g) return res.json({ ok: false, error: kind === "sold" ? noSoldGroup : kind === "finish" ? "First choose the finishing group." : noGroup });
-    try { const via = await post(req.actor, g, null, `<b>AMBAR ${kind === "sold" ? "SOLD OUT" : kind === "finish" ? "FINISHING" : "WORKSHOP"} TEST</b>\nThis group receives products from ${esc(clip(req.actor?.name || "the admin", 60))}.`); res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
-    catch (e) { res.json({ ok: false, error: e.message }); }
-  });
-
-  router.post("/send-order", async (req, res) => {
-    const o = findOrder(req.body?.id);
-    if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
-    const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
-    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
-  });
-  router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
-  // ♻️ Restock: a Sold Out product returns to In Stock
-  router.post("/restock", (req, res) => {
-    const r = typeof R().wsRestock === "function" ? R().wsRestock(String(req.body?.id || ""), clip(req.actor?.name || "Admin", 60)) : { ok: false, error: "Reports is not ready." };
-    res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? "♻️ Restocked — the product is back In Stock." : undefined });
-  });
-  // Customer ID → Send to workshop, product IN STOCK: product info + customer info → the Sold Out group (and the product becomes Sold Out)
-  router.post("/send-sold", async (req, res) => {
-    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 30) : [];
-    const list = stockList().filter(p => ids.includes(p.id) && p.status === "stock");
-    if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product that is in stock." });
-    const r = await sendSold(list, req.actor, String(req.body?.customerId || ""), req.body?.note, req.body?.delivery);
-    res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.sent} product${r.sent === 1 ? "" : "s"} posted in the Sold Out group, marked Sold Out and written in the customer's info.` + (r.error ? " Not sent: " + r.error : "") : undefined });
-  });
-  // v188 catalog: save a Standard / Custom model (no sending here)
-  const sizesOf = b => { const raw = Array.isArray(b.sizes) ? b.sizes : [b.size]; const out = []; for (const x of raw) { const v = fmtSize(x); if (v && !out.includes(v)) out.push(v); } return out.slice(0, 12); };
-  async function savePhotos(list) { // data URLs → saved photo ids (max 6)
-    const ids = [];
-    for (const d of (Array.isArray(list) ? list : []).filter(Boolean).slice(0, 6)) {
-      const buf = photoFromDataUrl(d); const id = buf ? await R().wsSavePhoto(buf) : ""; if (id) ids.push(id);
-    }
-    return ids;
-  }
-  const canEditCat = (actor, c) => isOwnerA(actor) || c.key === keyOf(actor);
-  const sizeCapsOf = b => { const m = {}, src = b.sizeCaps && typeof b.sizeCaps === "object" ? b.sizeCaps : {}; const clean = {}; for (const k of Object.keys(src)) clean[fmtSize(k)] = clip(src[k], 40); for (const z of sizesOf(b)) if (clean[z]) m[z] = clean[z]; return m; };
-  function catFields(b) { return { ptype: clip(b.ptype, 40), size: sizesOf(b)[0] || "", sizes: sizesOf(b), material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), sizeCaps: sizeCapsOf(b), note: clip(b.note, 300) }; }
-  // v189: a saved model can have several photos and several measurements
-  router.post("/catalog/add", async (req, res) => {
-    const b = req.body || {}, kind = b.custom === true || b.custom === "true" ? "custom" : "standard", model = clip(b.model, 40);
-    if (!model) return res.json({ ok: false, error: kind === "custom" ? "Type the custom model name." : "Type the product model / name." });
-    if (!clip(b.ptype, 40)) return res.json({ ok: false, error: "Choose the product type." });
-    if (typeof R().wsSavePhoto !== "function") return res.json({ ok: false, error: "Reports is not ready." });
-    let photos = []; try { photos = await savePhotos(Array.isArray(b.photos) ? b.photos : [b.photo]); } catch (e) { return res.json({ ok: false, error: e.message }); }
-    db.catalog.unshift({ id: uid(), kind, model, ...catFields(b), photo: photos[0] || "", photos, at: stamp(), by: clip(req.actor?.name || "Admin", 60), key: keyOf(req.actor) });
-    if (db.catalog.length > 500) db.catalog.length = 500;
-    persist(); res.json({ ...view(req.actor), ok: true, message: `✅ ${kind === "custom" ? "Custom model" : "Standard product"} “${model}” saved. Select it to order.` });
-  });
-  router.post("/catalog/update", async (req, res) => {
-    const b = req.body || {}, c = db.catalog.find(x => x.id === String(b.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Not found." });
-    if (!canEditCat(req.actor, c)) return res.json({ ...view(req.actor), ok: false, error: "Only the one who saved it (or the main admin) can edit it." });
-    const model = clip(b.model, 40); if (!model) return res.json({ ...view(req.actor), ok: false, error: "Type the product model / name." });
-    if (!clip(b.ptype, 40)) return res.json({ ...view(req.actor), ok: false, error: "Choose the product type." });
-    const old = Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []);
-    const keep = (Array.isArray(b.keepPhotos) ? b.keepPhotos.map(String) : old).filter(x => old.includes(x));
-    let added = []; try { added = await savePhotos(b.newPhotos); } catch (e) { return res.json({ ...view(req.actor), ok: false, error: e.message }); }
-    const photos = [...keep, ...added].slice(0, 6);
-    for (const id of old.filter(x => !photos.includes(x))) { if (typeof R().wsDropPhoto === "function") { try { await R().wsDropPhoto(id); } catch {} } }
-    Object.assign(c, { model }, catFields(b), { photo: photos[0] || "", photos });
-    persist(); res.json({ ...view(req.actor), ok: true, message: `✅ “${model}” updated. Products already ordered keep their old info.` });
-  });
-  router.post("/catalog/delete", async (req, res) => {
-    const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Not found." });
-    if (!canEditCat(req.actor, c)) return res.json({ ...view(req.actor), ok: false, error: "Only the one who saved it (or the main admin) can delete it." });
-    db.catalog = db.catalog.filter(x => x !== c); persist();
-    for (const id of (Array.isArray(c.photos) && c.photos.length ? c.photos : [c.photo]).filter(Boolean)) { if (typeof R().wsDropPhoto === "function") { try { await R().wsDropPhoto(id); } catch {} } }
-    res.json({ ...view(req.actor), ok: true, message: "🗑 Deleted from the catalog (products already ordered stay)." });
-  });
-  // Custom → Standard (the model changes section)
-  router.post("/to-standard", (req, res) => {
-    const c = db.catalog.find(x => x.id === String(req.body?.id || "") && x.kind === "custom"); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Custom model not found." });
-    c.kind = "standard"; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ Moved to Standard." });
-  });
-  // select a saved model, type the quantity + measurement → products appear in Products → Workshop and are posted to the workshop group
-  // v189: choose one or several saved measurements (each with its own quantity) → one workshop post per measurement
-  router.post("/catalog/order", async (req, res) => {
-    const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Model not found." });
-    let items = Array.isArray(req.body?.items) ? req.body.items : [{ size: req.body?.size, qty: req.body?.qty }];
-    items = items.map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
-    if (!items.length) return res.json({ ...view(req.actor), ok: false, error: "Choose a measurement and type its quantity." });
-    if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
-    let sent = 0, err = ""; const codes = [];
-    for (const it of items) {
-      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity });
-      if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
-    }
-    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
-  });
-  router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
-  router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
-    const cust = customerById(req.body?.customerId); if (!cust) return res.json({ ...view(req.actor), ok: false, error: "First choose the customer this product is sold to." });
-    const by = clip(req.actor?.name, 60), id = String(req.body?.id || ""), p = allProducts().find(x => x.id === id);
-    const r = R().wsSoldOut(id, by, clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")");
-    if (r.ok && !r.already) applyDelivery([id], req.body?.delivery, by);
-    if (r.ok && !r.already && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, (p?.code || r.code) + (p?.model ? "-" + p.model : ""), by); } catch {} }
-    res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} marked Sold Out to ${clip(cust.name, 60)}.` : undefined });
-  });
-  router.post("/product/delete", async (req, res) => {
-    if (!isOwnerA(req.actor)) return res.json({ ...view(req.actor), ok: false, error: "Only the main admin can delete a product." });
-    const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
-    res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
-  });
-  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v191" }));
-
-  // v187 Products page (Home → beside Stock view): Workshop · Stock · Sold Out products with ALL their info.
-  // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
-  const productsView = () => {
-    const all = allProducts(), keep = st => all.filter(p => p.status === st).map(p => ({ ...compactProduct(p), ptype: p.ptype, category: p.category, location: p.location, priority: p.priority, orderType: p.orderType, orderRef: p.orderRef, salesName: p.salesName, deliveryDate: p.deliveryDate, added: p.added, finished: p.finished, stage: p.stage, soldInfo: p.sold }));
-    const w = keep("workflow"), st = keep("stock"), so = keep("sold");
-    return { ok: true, now: nowEth(), counts: { workshop: w.length, stock: st.length, sold: so.length }, workshop: w, stock: st, sold: so };
-  };
-  app.get("/api/products", requireAccess, (req, res) => res.json({ ...productsView(), can: { advance: canDo(req.actor, "products", "advance"), sold: canDo(req.actor, "products", "sold") } }));
-  app.post("/api/products/advance", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
-    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section. Ask them to turn it on in Manage Admins." });
-    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
-    if (!ids.length) return res.json({ ...productsView(), ok: false, error: "Choose at least one product." });
-    if (typeof R().wsAdvance !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
-    const by = clip(req.actor?.name || "Admin", 60), byId = new Map(allProducts().map(p => [p.id, p]));
-    // v191: moving to Stock needs "advance"; Sold / Restock needs "sold" (chosen per admin)
-    if (ids.some(id => byId.get(id)?.status === "workflow") && !canDo(req.actor, "products", "advance")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
-    if (ids.some(id => ["stock", "sold"].includes(byId.get(id)?.status)) && !canDo(req.actor, "products", "sold")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
-    // v189: Stock → Sold Out needs the customer first (the customer is attached to the product and the sale is written in the customer's info)
-    const selling = ids.filter(id => byId.get(id)?.status === "stock");
-    let cust = null, who = "";
-    if (selling.length) {
-      cust = customerById(req.body?.customerId);
-      if (!cust) return res.json({ ...productsView(), ok: false, error: "First choose the customer this product is sold to." });
-      who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")";
-    }
-    let done = 0, err = ""; const soldNames = [];
-    for (const id of ids) {
-      const wasStock = byId.get(id)?.status === "stock", r = R().wsAdvance(id, by, wasStock ? who : undefined);
-      if (r.ok && !r.already) { done++; if (wasStock) { const p = byId.get(id); soldNames.push((p.code || "") + (p.model ? "-" + p.model : "")); } } else if (!r.ok && !err) err = r.error || "Could not advance.";
-    }
-    if (cust && soldNames.length) { const nowSold = new Set(allProducts().filter(p => p.status === "sold").map(p => p.id)); applyDelivery(selling.filter(id => nowSold.has(id)), req.body?.delivery, by); } // v194
-    if (cust && soldNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, soldNames.join(", "), by); } catch (e) { console.warn("Products: customer info not updated:", e.message); } }
-    const word = { workshop: "now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
-    res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
-  });
-  // v189: 🗑 delete products from the Products page (main admin only)
-  app.post("/api/products/delete", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
-    if (!isOwnerA(req.actor)) return res.json({ ...productsView(), ok: false, error: "Only the main admin can delete a product." });
-    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
-    if (!ids.length) return res.json({ ...productsView(), ok: false, error: "Choose at least one product." });
-    let n = 0, err = "";
-    for (const id of ids) { const r = await R().wsOp("/product/delete", { id }, req.actor); if (r.ok) { n++; delete db.jobs[id]; delete db.psent[id]; } else if (!err) err = r.error || "Could not delete."; }
-    persist();
-    res.json({ ...productsView(), ok: n > 0, error: n ? "" : err, warning: n && err ? "Deleted " + n + ", but: " + err : "", message: n ? `🗑 ${n} product${n === 1 ? "" : "s"} deleted.` : undefined });
-  });
-  // v189: the customer list for "Sold → choose the customer"
-  app.get("/api/products/customers", requireAccess, (req, res) => {
-    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
-    const q = clip(req.query.q, 60).toLowerCase();
-    const list = customers().filter(c => !q || [c.id, c.name, c.phone, c.username, c.location].join(" ").toLowerCase().includes(q)).slice().sort((a, b) => Number(b.seq || 0) - Number(a.seq || 0)).slice(0, 40);
-    res.json({ ok: true, customers: list.map(c => ({ id: clip(c.id, 20), name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 80), username: clip(c.username, 40), status: clip(c.customerStatus, 30) })) });
-  });
-
-  // Home → Stock view: every in-stock product with all its info (any assigned admin may look)
-  app.get("/api/stock", requireAccess, (req, res) => {
-    const items = stockList().filter(p => p.status === "stock");
-    res.json({ ok: true, now: nowEth(), total: items.length, items });
-  });
-
-  app.use("/api/workshop", router);
-  // v191 START FROM ZERO / backup: the saved models, the sent list and the production jobs. The admins' Telegram groups stay connected.
-  const zeroSnapshot = () => JSON.parse(JSON.stringify({ catalog: db.catalog, sent: db.sent, psent: db.psent, jobs: db.jobs, batches: db.batches }));
-  async function zeroWipe() { const n = { models: db.catalog.length, sent: db.sent.length }; db.catalog = []; db.sent = []; db.psent = {}; db.jobs = {}; db.batches = {}; await persist(); return n; }
-  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.catalog = Array.isArray(snap.catalog) ? snap.catalog : []; db.sent = Array.isArray(snap.sent) ? snap.sent : []; db.psent = snap.psent && typeof snap.psent === "object" ? snap.psent : {}; db.jobs = snap.jobs && typeof snap.jobs === "object" ? snap.jobs : {}; db.batches = snap.batches && typeof snap.batches === "object" ? snap.batches : {}; await persist(); return true; }
-  // v192 MONTH END: only the Sent log is cleared. Saved models, production jobs and the Telegram groups stay for the next month.
-  const monthPreview = () => ({ sent: db.sent.length, models: db.catalog.length });
-  async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
-  // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
-  const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
-  return { load, handleCallback, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
+async function api(path,body){
+  try{const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    let d={};try{d=await r.json();}catch{}
+    if(r.status===401||r.status===403){gate(d.error||"No access.");}
+    return d;}catch(e){return{ok:false,error:"Could not reach the server. Try again."};}
 }
-module.exports = { register };
+function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
+function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textContent=text;m.scrollIntoView({block:"nearest"});if(kind!=="bad"&&kind!=="warn")setTimeout(()=>{if(m.textContent===text)m.className="msg";},6000);}
+function take(d,okMsg){ // apply a server answer (it carries a fresh state)
+  if(d&&d.orders)S=d;
+  if(d&&d.ok===false)say(d.error||"Something went wrong.","bad");
+  else{if(d&&d.warning)say(d.warning,"warn");else if(d&&(d.message||okMsg))say(d.message||okMsg,"ok");}
+  render();
+}
+function confirmBox(text,okLabel){return new Promise(res=>{open('<div class="hd"><b>Please confirm</b></div><p style="font-size:14.5px;line-height:1.6;white-space:pre-wrap">'+esc(text)+'</p><div class="btns"><button class="btn" id="cOk">'+esc(okLabel||"Yes, send")+'</button><button class="btn sec" id="cNo">Cancel</button></div>');$("cOk").onclick=()=>{close();res(true);};$("cNo").onclick=()=>{close();res(false);};});}
+function open(h){$("sheet").innerHTML=h;$("ov").classList.add("on");}
+function close(){$("ov").classList.remove("on");}
+$("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
+
+async function refresh(){const d=await api("/api/workshop/state");if(d&&d.ok){S=d;render();}else if(!S)$("out").innerHTML='<div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div>';}
+const when=v=>{const t=Date.parse(v||"");return Number.isFinite(t)?new Date(t).toLocaleDateString(undefined,{day:"2-digit",month:"short"})+" "+new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";};
+const thumb=u=>u?'<img class="th" loading="lazy" src="'+esc(u)+'" alt="" onerror="this.outerHTML=\'<div class=th>🛋</div>\'">':'<div class="th">🛋</div>';
+const pthumb=p=>p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>';
+
+function render(){
+  if(!S)return;
+  $("gName").textContent=S.group?S.groupName:"No group chosen yet";
+  $("gHint").textContent=S.group?"Ordered products are posted here by the AMBAR bot (it must be an admin of the group) with a “Finished product” button.":"Choose the Telegram group (and topic) of the workshop first.";
+  $("gTest").style.display=S.group?"":"none";
+  $("fgName").textContent=S.finGroup?S.finGroupName:"No finishing group chosen yet";
+  $("fgHint").textContent=S.finGroup?"When the workshop man presses “Finished product”, the product is posted here with a “Finished” button.":"Choose the Telegram group (and topic) of the finishing team.";
+  $("fgTest").style.display=S.finGroup?"":"none";
+  $("sgName").textContent=S.soldGroup?S.soldGroupName:"No Sold Out group chosen yet";
+  $("sgHint").textContent=S.soldGroup?"Products sold from stock (Customer ID → Move → Readymade, Products → Sold) are posted here with the customer info.":"Choose the Telegram group (and topic) that receives the sold products.";
+  $("sgTest").style.display=S.soldGroup?"":"none";
+  const CAN=S.can||{};$("sgCard").style.display=CAN.sold===false?"none":"";$("grTog").closest(".card").style.display=CAN.groups===false?"none":""; // v191: the main admin can switch the group choice off for an admin
+  $("grSum").textContent="· Workshop "+(S.group?"✓":"✗")+" · Finishing "+(S.finGroup?"✓":"✗")+(CAN.sold===false?"":" · Sold Out "+(S.soldGroup?"✓":"✗"));
+  document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",TAB==="ready"?b.dataset.t===RTAB:b.dataset.t===TAB));
+    if(TAB==="orders")drawOrders();else if(TAB==="ready")drawReady();else drawSent();
+}
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
+  if(t==="orders"){location.href="/callers.html"+location.hash;return;} // orders are sent from the customer data (Customer ID → Move)
+  if(t==="standard"||t==="custom"){TAB="ready";RTAB=t;try{localStorage.setItem("wsRTab",RTAB);}catch{}}else TAB=t;
+  SEL.clear();Q="";try{localStorage.setItem("wsTab",TAB);}catch{}render();});
+
+// ── ORDER PRODUCTS ──────────────────────────────────────────────────────────
+const orderRow=(o,again)=>'<div class="it">'+thumb(o.photo)+'<div class="mid"><div class="t">'+esc(o.product||"Order")+'</div><div class="m">'+esc(o.orderId)+' · 👤 '+esc(o.customerName||"—")+(o.customerId?' ('+esc(o.customerId)+')':'')+'<br>'+esc(when(o.createdAt))+' <span class="pill '+(o.status==="Confirmed"?"ok":"wait")+'">'+esc(o.status||"Pending")+'</span> '+(o.sent?'<span class="pill blue">Sent '+esc(o.sent.at||"")+'</span>':'')+'</div></div><div class="rt">'+(o.confirmed?'<button class="btn sm '+(again?"sec":"")+'" data-send="'+esc(o.id)+'">'+(again?"Send again":"🛠 Send")+'</button>':'<span class="pill wait2">⏳ Waiting customer confirmation</span>')+'</div></div>';
+// v177: only the NEWEST orders that are not sent yet (newest first). Sent orders are in the "Sent products" tab; rejected orders cannot be sent.
+const newOrders=()=>S.orders.filter(o=>!o.sent&&o.status!=="Rejected").slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+function drawOrders(){
+  const q=Q.toLowerCase(),all=newOrders(),L=all.filter(o=>!q||[o.orderId,o.product,o.customerName,o.customerId].join(" ").toLowerCase().includes(q)),done=S.orders.filter(o=>o.sent).length;
+  $("out").innerHTML='<div class="card"><h2>📋 Order products <span class="pill wait">'+all.length+' new</span></h2><div class="hint">The newest orders that are <b>not sent yet</b>, newest first. A product that is <b>not in stock</b> is sent to the workshop only <b>after the customer confirms</b> the order (⏳ until then). Tap <b>Send</b> to post the product photo, measurement, details <b>and the customer info</b> to the workshop group. Sent orders move to <b>Sent products</b>'+(done?' ('+done+')':'')+'.</div><input type="text" id="q" placeholder="Search order, product or customer…" value="'+esc(Q)+'" autocomplete="off">'+
+   (L.length?L.map((o,i)=>(i===0&&!q?'<div style="margin:10px 0 -4px"><span class="pill ok">🆕 Newest order</span></div>':'')+orderRow(o,false)).join(""):'<div class="empty">'+(all.length?"No order matches your search.":(done?"<b>All orders are sent.</b><br>Look in <b>Sent products</b> to see them.":"<b>No orders yet.</b><br>Orders you create in <b>Customer Order Confirmation</b> appear here."))+'</div>')+'</div>';
+  const qi=$("q");qi.addEventListener("input",()=>{Q=qi.value;const p=qi.selectionStart;drawOrders();const n=$("q");n.focus();try{n.setSelectionRange(p,p);}catch{}});
+}
+async function sendOrder(id,again){
+  const o=S.orders.find(x=>String(x.id)===String(id));if(!o||BUSY)return;
+  if(!S.group){say("First choose the workshop group.","bad");return;}
+  if(!await confirmBox((again?"Send AGAIN? ":"")+"Send “"+(o.product||"order")+"” ("+o.orderId+") with the info of "+(o.customerName||"the customer")+" to\n"+S.groupName+"?"))return;
+  BUSY=true;const d=await api("/api/workshop/send-order",{id:o.id,again:!!again});BUSY=false;take(d);
+}
+
+// ── READYMADE PRODUCTS ──────────────────────────────────────────────────────
+const sizesTxt=p=>(p.sizes&&p.sizes.length?p.sizes:(p.size?[p.size]:[])).map(z=>z+((p.sizeCaps||{})[z]?" ("+p.sizeCaps[z]+")":"")).join(" / ");
+const hasCaps=p=>!!(p.sizeCaps&&Object.keys(p.sizeCaps).length);
+const cMeta=p=>[p.ptype,sizesTxt(p)&&("📏 "+sizesTxt(p)),p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),!hasCaps(p)&&p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
+const cardBtns=(p,custom)=>'<button class="btn sm" data-order="'+esc(p.id)+'">🛠 Order</button><button class="btn sm sec" data-cedit="'+esc(p.id)+'">✏️</button>'+(custom?'<button class="btn sm sec" data-tostd="'+esc(p.id)+'">⬆️ Standard</button>':'')+'<button class="btn sm red" data-cdel="'+esc(p.id)+'">🗑</button>';
+const bigCard=(p,custom)=>'<div class="bigc" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div><div class="btns">'+cardBtns(p,custom)+'</div></div></div>';
+const prodRow=(p,custom)=>'<div class="it" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>')+'<div class="mid"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div></div><div class="rt">'+cardBtns(p,custom)+'</div></div>';
+const pMeta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
+const stState=p=>p.status==="stock"?'<span class="pill ok">📦 In stock</span>':p.status==="sold"?'<span class="pill bad">🔴 Sold</span>':p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>';
+function drawReady(){
+  const custom=RTAB==="custom",q=Q.toLowerCase(),base=(S.catalog||[]).filter(p=>(p.kind==="custom")===custom),L=base.filter(p=>!q||[p.model,p.ptype,p.size,p.handle,p.color,p.material,p.capacity].join(" ").toLowerCase().includes(q));
+  const ttl=custom?"Custom models":"Standard products",ic=custom?"🎨":"📦";
+  $("out").innerHTML='<div class="card pbar">'+
+   '<div class="pbar-top"><div class="pbar-t"><span class="pbar-ic">'+ic+'</span><span>'+ttl+'</span><span class="pbar-n">'+base.length+'</span></div>'+
+   '<div class="pbar-r"><span class="vt"><button data-view="list" title="List" class="'+(VIEW==="list"?"on":"")+'">☰</button><button data-view="large" title="Large" class="'+(VIEW==="large"?"on":"")+'">▦</button></span>'+
+   '<button class="pbar-add" id="addP" type="button">＋ New</button></div></div>'+
+   '<div class="pbar-s"><span>🔎</span><input type="text" id="q" placeholder="Search model, type…" value="'+esc(Q)+'" autocomplete="off"></div></div>'+
+   '<div class="card" style="padding:8px 12px">'+
+   (L.length?(VIEW==="large"?'<div class="bigGrid" style="margin-top:4px">'+L.map(p=>bigCard(p,custom)).join("")+'</div>':L.map(p=>prodRow(p,custom)).join("")):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>＋ New</b> to save one.")+'</div>')+'</div>';
+  const qi=$("q");qi.addEventListener("input",()=>{Q=qi.value;const p=qi.selectionStart;drawReady();const n=$("q");n.focus();try{n.setSelectionRange(p,p);}catch{}});
+}
+function orderSheet(id){
+  const c=(S.catalog||[]).find(x=>x.id===id);if(!c)return;
+  if(!S.group){say("First choose the workshop group.","bad");return;}
+  if(!S.finGroup){say("First choose the finishing group (📨 Telegram groups).","bad");return;}
+  const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom";
+  open('<div class="hd"><b>🛠 Order to the workshop</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
+   '<label>Measurements — choose what to send (quantity for each) <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="oRows"></div><datalist id="capList">'+S.presets.capacity.map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist>'+
+   '<div class="btns" style="margin-top:6px"><button class="btn sm sec" id="oAddRow" type="button">➕ Another measurement</button></div>'+
+   '<div class="hint keep" id="oIds" style="margin:8px 0 0"></div>'+
+   (std?chooseField("oMaterial","Material",S.presets.material,"e.g. MDF",c.material)+chooseField("oColor","Color",S.presets.color,"e.g. Walnut",c.color)+chooseField("oHandle","Handle",S.presets.handle,"e.g. Gold bar handle",c.handle):'')+
+   '<label>Note <em style="font-weight:500;color:var(--muted)">(optional)</em></label><textarea id="oNote"></textarea>'+
+   '<div class="btns"><button class="btn block" id="oGo" type="button">📤 Send to workshop</button></div>');
+  if(std){wireChoice("oMaterial");wireChoice("oColor");wireChoice("oHandle");}
+  const rows=$("oRows");
+  const shoeC=c.ptype==="Shoe Shelf";
+  const addRow=(size,qty,ro,cap)=>{const d=document.createElement("div");d.className="srow";d.style.cssText="display:flex;gap:6px;margin-top:6px;align-items:center";d.innerHTML=DG+'<input type="text" class="oS" value="'+esc(size||"")+'" placeholder="120*35*120" autocomplete="off" style="flex:1;min-width:0"'+(ro?' readonly':'')+'>'+(shoeC?'<input type="text" class="oC" list="capList" value="'+esc(cap||"")+'" placeholder="👟 pairs" autocomplete="off" style="width:88px;flex:none">':'')+'<input type="number" class="oQ" value="'+(qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity">'+(ro?'':'<button type="button" class="btn sm red oX">✕</button>');rows.appendChild(d);const x=d.querySelector(".oX");if(x)x.onclick=()=>{d.remove();idsPrev();};d.querySelector(".oQ").addEventListener("input",idsPrev);};
+  const total=()=>[...rows.querySelectorAll(".oQ")].reduce((n,i)=>n+Math.max(0,Math.min(parseInt(i.value,10)||0,20)),0);
+  const idsPrev=async()=>{const n=total();if(!n){$("oIds").innerHTML="";return;}const d=await api("/api/workshop/peek?n="+n+"&ptype="+encodeURIComponent(c.ptype||""));if(d&&d.ok&&$("oIds"))$("oIds").innerHTML="🆔 Product IDs prepared: <b>"+esc((d.codes||[]).join(", "))+"</b>";};
+  if(sz.length)sz.forEach((x,i)=>addRow(x,i===0?1:0,true,(c.sizeCaps||{})[x]||(!hasCaps(c)?c.capacity:"")));else addRow("",1,false,c.capacity);
+  makeSortable(rows);
+  $("oAddRow").onclick=()=>addRow("",0,false);
+  idsPrev();
+  $("oGo").onclick=async()=>{
+    const items=[...rows.children].map(r=>({size:r.querySelector(".oS").value.trim(),qty:parseInt(r.querySelector(".oQ").value,10)||0,capacity:r.querySelector(".oC")?r.querySelector(".oC").value.trim():""})).filter(x=>x.qty>0);
+    if(!items.length){fm("Type a quantity for at least one measurement.","bad");return;}
+    if(items.some(x=>!x.size)){fm("Type the measurement.","bad");return;}
+    $("oGo").disabled=true;$("oGo").textContent="Sending…";
+    const d=await api("/api/workshop/catalog/order",{id,items,note:$("oNote").value,...(std?{material:choiceVal("oMaterial"),color:choiceVal("oColor"),handle:choiceVal("oHandle")}:{})});
+    if(d&&d.ok!==false){close();take(d);}else{$("oGo").disabled=false;$("oGo").textContent="📤 Send to workshop";fm((d&&d.error)||"Could not send.","bad");}
+  };
+}
+// product detail (click a saved product): all the info + ✏️ Edit
+function detailSheet(id){
+  const c=(S.catalog||[]).find(x=>x.id===id);if(!c)return;
+  const ph=(c.photos&&c.photos.length?c.photos:(c.photo?[c.photo]:[]));
+  const r=(l,v)=>v?'<div><span>'+l+'</span><b>'+esc(v)+'</b></div>':"";
+  open('<div class="hd"><b>'+esc(c.model)+'</b><button class="x" type="button">✕</button></div>'+
+   (ph.length?'<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:8px">'+ph.map(x=>'<img src="/api/reports-photo/'+esc(x)+'.jpg" alt="" style="height:200px;max-width:100%;border-radius:14px;object-fit:cover;flex:none">').join("")+'</div>':"")+
+   '<div class="tg"><span class="pill '+(c.kind==="custom"?"blue":"ok")+'">'+(c.kind==="custom"?"🎨 Custom":"Standard")+'</span></div>'+
+   '<div class="dl" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0">'+r("Product type",c.ptype)+r("📏 Measurements",sizesTxt(c))+r("🧱 Material",c.material)+r("🎨 Color",c.color)+r("🔧 Handle",c.handle)+r("👟 Shoe capacity",hasCaps(c)?"":c.capacity)+r("📝 Note",c.note)+r("Saved",c.at+(c.by?" · "+c.by:""))+r("Ordered so far",c.ordered?String(c.ordered):"")+'</div>'+
+   '<div class="btns"><button class="btn" id="dOrder" type="button">🛠 Order</button><button class="btn gold" id="dEdit" type="button">✏️ Edit</button>'+(c.kind==="custom"?'<button class="btn sec" id="dStd" type="button">⬆️ Standard</button>':'')+'<button class="btn red" id="dDel" type="button">🗑</button></div>');
+  $("dOrder").onclick=()=>orderSheet(id);
+  $("dEdit").onclick=()=>itemForm(c.kind==="custom",c);
+  if($("dStd"))$("dStd").onclick=async()=>{close();if(await confirmBox("Move this custom model to Standard?","⬆️ Move"))take(await api("/api/workshop/to-standard",{id}));};
+  $("dDel").onclick=async()=>{close();if(await confirmBox("Delete this saved model from the catalog? Products already ordered stay.","Delete"))take(await api("/api/workshop/catalog/delete",{id}));};
+}
+$("out").addEventListener("click",async e=>{
+  const t=e.target.closest("button");
+  if(!t){const o=e.target.closest("[data-open]");if(o&&!e.target.closest("input,select,textarea,a,label"))detailSheet(o.dataset.open);return;}
+  const d=t.dataset;
+  if(d.cedit){const c=(S.catalog||[]).find(x=>x.id===d.cedit);if(c)itemForm(c.kind==="custom",c);return;}
+  if(d.send)return sendOrder(d.send,!!(S.orders.find(o=>String(o.id)===d.send)||{}).sent);
+  if(d.view){VIEW=d.view;try{localStorage.setItem("wsView",VIEW);}catch{}return render();}
+  if(d.tostd){if(await confirmBox("Move this custom model to Standard?","⬆️ Move"))take(await api("/api/workshop/to-standard",{id:d.tostd}));return;}
+  if(d.reset){if(await confirmBox("Hide everything sent before now? (Nothing is deleted.)","Start from now"))take(await api("/api/workshop/sent/reset",{}));return;}
+  if(d.order)return orderSheet(d.order);
+  if(d.cdel){if(await confirmBox("Delete this saved model from the catalog? Products already ordered stay.","Delete"))take(await api("/api/workshop/catalog/delete",{id:d.cdel}));return;}
+  if(d.r){RTAB=d.r;SEL.clear();Q="";try{localStorage.setItem("wsRTab",RTAB);}catch{}return render();}
+  if(t.id==="addP")return itemForm(RTAB==="custom",null);
+});
+
+// photo → small JPEG data URL
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{let w=im.width,h=im.height,m=1280;if(Math.max(w,h)>m){const k=m/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(u);let q=.85,out=c.toDataURL("image/jpeg",q);while(out.length>1.1e6&&q>.4){q-=.1;out=c.toDataURL("image/jpeg",q);}res(out);};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("This photo format is not supported. Choose a JPG or PNG photo."));};im.src=u;});}
+let NEWP=[],KEEP=[]; // new photos (data URLs) and the saved photo ids that stay
+// a prepared list (choose) + "Other" (last) to type something new
+function chooseField(id,label,opts,ph,cur){const has=cur&&opts.includes(cur),oth=cur&&!has;return '<label>'+label+'</label><select id="'+id+'S"><option value="">— Choose —</option>'+opts.map(o=>'<option'+(has&&o===cur?' selected':'')+'>'+esc(o)+'</option>').join("")+'<option value="__other"'+(oth?' selected':'')+'>✍️ Other (type it)</option></select><input type="text" id="'+id+'" value="'+(oth?esc(cur):"")+'" style="'+(oth?"":"display:none;")+'margin-top:6px" placeholder="'+esc(ph)+'" autocomplete="off">';}
+function wireChoice(id){const sel=$(id+"S");if(sel)sel.onchange=()=>{const o=sel.value==="__other";$(id).style.display=o?"block":"none";if(o)$(id).focus();};}
+function choiceVal(id){const sel=$(id+"S");if(!sel)return"";return sel.value==="__other"?$(id).value.trim():sel.value;}
+function drawPhotos(){
+  const h=KEEP.map((id,i)=>'<div style="position:relative"><img src="/api/reports-photo/'+esc(id)+'.jpg" style="width:72px;height:72px;border-radius:12px;object-fit:cover" alt=""><button type="button" data-pk="'+i+'" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#b3261e;color:#fff;font-weight:800">✕</button></div>').join("")+
+    NEWP.map((u,i)=>'<div style="position:relative"><img src="'+u+'" style="width:72px;height:72px;border-radius:12px;object-fit:cover" alt=""><button type="button" data-pn="'+i+'" style="position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#b3261e;color:#fff;font-weight:800">✕</button></div>').join("");
+  $("pvBox").innerHTML=h||'<div class="ph0">📷</div>';$("pvCount").textContent=(KEEP.length+NEWP.length)?(KEEP.length+NEWP.length)+" photo"+((KEEP.length+NEWP.length)===1?"":"s"):"No photo yet";
+  $("pvBox").querySelectorAll("[data-pk]").forEach(b=>b.onclick=()=>{KEEP.splice(+b.dataset.pk,1);drawPhotos();});
+  $("pvBox").querySelectorAll("[data-pn]").forEach(b=>b.onclick=()=>{NEWP.splice(+b.dataset.pn,1);drawPhotos();});
+}
+
+// hold the ⠿ handle and move to re-arrange rows (touch + mouse)
+function makeSortable(box){
+  let row=null,timer=null,on=false,sy=0;
+  const clear=()=>{clearTimeout(timer);if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";}row=null;on=false;};
+  box.addEventListener("pointerdown",e=>{
+    const h=e.target.closest(".dg");if(!h||!box.contains(h))return;
+    row=h.closest(".srow");sy=e.clientY;const id=e.pointerId;
+    timer=setTimeout(()=>{on=true;row.style.opacity=".85";row.style.boxShadow="0 6px 18px rgba(0,0,0,.18)";try{h.setPointerCapture(id);}catch{}if(navigator.vibrate)try{navigator.vibrate(15);}catch{}},220);
+  });
+  box.addEventListener("pointermove",e=>{
+    if(!row)return;
+    if(!on){if(Math.abs(e.clientY-sy)>8){clearTimeout(timer);row=null;}return;}
+    e.preventDefault();
+    const sibs=[...box.querySelectorAll(".srow")].filter(r=>r!==row);
+    for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY>b.top&&e.clientY<b.bottom){if(e.clientY<b.top+b.height/2)box.insertBefore(row,r);else box.insertBefore(row,r.nextSibling);break;}}
+    row.style.transform="translateY("+Math.max(-6,Math.min(6,e.clientY-(row.getBoundingClientRect().top+row.offsetHeight/2)))+"px)";
+  });
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>box.addEventListener(t,clear));
+  box.addEventListener("touchmove",e=>{if(on)e.preventDefault();},{passive:false});
+}
+const DG='<span class="dg" title="Hold and move">⠿</span>';
+// add (item=null) or edit (item=saved model) a Standard / Custom product
+function itemForm(custom,item){
+  NEWP=[];KEEP=item?(item.photos&&item.photos.length?item.photos.slice():(item.photo?[item.photo]:[])):[];
+  const it=item||{},isNew=!item,inList=it.ptype&&S.ptypes.includes(it.ptype),otherT=it.ptype&&!inList;
+  open('<div class="hd"><b>'+(isNew?(custom?"➕ New custom model":"➕ New standard product"):"✏️ Edit “"+esc(it.model)+"”")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<div class="pv"><div id="pvBox" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div></div><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button class="btn sm sec" id="pvPick" type="button">📷 Choose photos</button><input type="file" id="pvFile" accept="image/*" multiple style="display:none"><span id="pvCount" style="font-size:12.5px;color:var(--muted)"></span></div>'+
+   '<label>'+(custom?"Custom model name *":"Model / name *")+'</label><input type="text" id="fModel" value="'+esc(it.model||"")+'" placeholder="'+(custom?"e.g. Client shoe shelf":"e.g. LUNA")+'" autocomplete="off">'+
+   '<label>Product type *</label><select id="fTypeS"><option value="">— Choose the product type —</option>'+S.ptypes.map(x=>'<option'+(x===it.ptype||(otherT&&x==="Other")?" selected":"")+'>'+esc(x)+'</option>').join("")+'</select><input type="text" id="fTypeO" value="'+(otherT&&it.ptype!=="Other"?esc(it.ptype):"")+'" style="'+(otherT||it.ptype==="Other"?"":"display:none;")+'margin-top:6px" placeholder="Type the product type" autocomplete="off">'+
+   '<div class="hint keep" id="idPrev" style="margin:6px 0 0"></div>'+
+   '<label>Measurements (L*W*H) — add as many as you need <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="sizeRows"></div><datalist id="capList">'+S.presets.capacity.map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist><div class="btns" style="margin-top:6px"><button class="btn sm sec" id="addSize" type="button">➕ Add measurement</button></div>'+
+   (custom?chooseField("fMaterial","Material",S.presets.material,"e.g. MDF",it.material)+
+   chooseField("fColor","Color",S.presets.color,"e.g. Walnut",it.color)+
+   chooseField("fHandle","Handle",S.presets.handle,"e.g. Gold bar handle",it.handle):'')+
+   (custom?'<label>Note <em style="font-weight:500;color:var(--muted)">(optional)</em></label><textarea id="fNote">'+esc(it.note||"")+'</textarea>':'<div class="hint keep" style="margin:10px 0 0">Material, color, handle and note are chosen later, when you press <b>🛠 Order</b>.</div>')+
+   '<div class="btns"><button class="btn block" id="fGo" type="button">'+(isNew?"💾 Save":"💾 Save changes")+'</button></div>');
+  drawPhotos();
+  const sizeRows=$("sizeRows"),hint=()=>(S.presets.sizeHint&&S.presets.sizeHint[$("fTypeS").value])||"120*35*120";
+  const isShoe=()=>$("fTypeS").value==="Shoe Shelf";
+  const addSize=(v,cap)=>{const d=document.createElement("div");d.className="srow";d.style.cssText="display:flex;gap:6px;margin-top:6px;align-items:center";d.innerHTML=DG+'<input type="text" class="fS" value="'+esc(v||"")+'" placeholder="'+esc(hint())+'" autocomplete="off" style="flex:1;min-width:0"><input type="text" class="fC" list="capList" value="'+esc(cap||"")+'" placeholder="👟 pairs" autocomplete="off" style="width:96px;flex:none;'+(isShoe()?"":"display:none")+'"><button type="button" class="btn sm red">✕</button>';d.querySelector("button").onclick=()=>{if(sizeRows.children.length>1)d.remove();else{d.querySelector(".fS").value="";d.querySelector(".fC").value="";}};sizeRows.appendChild(d);};
+  makeSortable(sizeRows);
+  (it.sizes&&it.sizes.length?it.sizes:(it.size?[it.size]:[""])).forEach((v,i)=>addSize(v,(it.sizeCaps||{})[v]||(i===0&&!hasCaps(it)?it.capacity:"")||""));
+  $("addSize").onclick=()=>{if(sizeRows.children.length<12)addSize("");};
+  $("pvPick").onclick=()=>$("pvFile").click();
+  $("pvFile").onchange=async()=>{
+    const fs=[...$("pvFile").files];$("pvFile").value="";
+    for(const f of fs){if(KEEP.length+NEWP.length>=6){fm("Up to 6 photos.","bad");break;}try{NEWP.push(await shrink(f));}catch(e){fm(e.message,"bad");}}
+    drawPhotos();
+  };
+  if(custom){wireChoice("fMaterial");wireChoice("fColor");wireChoice("fHandle");}
+  const typeVal=()=>{const t=$("fTypeS").value;return t==="Other"?($("fTypeO").value.trim()||"Other"):t;};
+  const onType=()=>{
+    const t=$("fTypeS").value,shoe=t==="Shoe Shelf";
+    sizeRows.querySelectorAll(".fC").forEach(i=>i.style.display=shoe?"":"none");
+    $("fTypeO").style.display=t==="Other"?"block":"none";
+    sizeRows.querySelectorAll(".fS").forEach(i=>i.placeholder=hint());
+    $("idPrev").innerHTML=isNew&&t&&S.nextIds&&S.nextIds[t]?'🆔 Product ID is prepared automatically — the next one is <b>'+esc(S.nextIds[t])+'</b>.':"";
+  };
+  $("fTypeS").onchange=onType;onType();
+  $("fGo").onclick=async()=>{
+    const model=$("fModel").value.trim();if(!model){fm(custom?"Type the custom model name.":"Type the product model / name.","bad");return;}
+    if(!$("fTypeS").value){fm("Choose the product type.","bad");return;}
+    $("fGo").disabled=true;$("fGo").textContent="Saving…";
+    const rowsV=[...sizeRows.querySelectorAll(".srow")].map(r=>({s:r.querySelector(".fS").value.trim(),c:isShoe()?r.querySelector(".fC").value.trim():""})).filter(x=>x.s),sizeCaps={};rowsV.forEach(x=>{if(x.c)sizeCaps[x.s]=x.c;});
+    const body={model,ptype:typeVal(),sizes:rowsV.map(x=>x.s),sizeCaps,material:custom?choiceVal("fMaterial"):(it.material||""),color:custom?choiceVal("fColor"):(it.color||""),handle:custom?choiceVal("fHandle"):(it.handle||""),capacity:(rowsV.find(x=>x.c)||{}).c||"",note:custom?$("fNote").value:(it.note||"")};
+    const d=isNew?await api("/api/workshop/catalog/add",{...body,custom:!!custom,photos:NEWP}):await api("/api/workshop/catalog/update",{...body,id:it.id,keepPhotos:KEEP,newPhotos:NEWP});
+    if(d&&d.ok){close();take(d);}else{$("fGo").disabled=false;$("fGo").textContent=isNew?"💾 Save":"💾 Save changes";fm((d&&d.error)||"Could not save.","bad");}
+  };
+}
+function fm(t,k){const m=$("fMsg");if(m){m.className="msg "+k;m.textContent=t;}}
+
+// ── SENT LOG ────────────────────────────────────────────────────────────────
+function drawSent(){
+  const sp=S.sentProducts||[],so=S.orders.filter(o=>o.sent&&Number(o.sentTs||0)>=Number(S.sentFrom||0)).slice().sort((a,b)=>Number(b.sentTs||0)-Number(a.sentTs||0)),bad=S.sent.filter(x=>!x.ok).slice(0,10);
+  const sCard=p=>VIEW==="large"?'<div class="bigc">'+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.code+(p.model?"-"+p.model:""))+(p.custom?' <span class="pill blue">🎨 Custom</span>':'')+'</div><div class="m">'+esc(pMeta(p))+'</div><div style="margin-bottom:4px">'+stState(p)+'</div><div class="hint" style="margin:0">📤 '+esc(p.sent.at||"")+' · '+esc(p.sent.by||"")+'</div></div></div>'
+    :'<div class="it">'+pthumb(p)+'<div class="mid"><div class="t">'+esc(p.code+(p.model?"-"+p.model:""))+(p.custom?' <span class="pill blue">🎨 Custom</span>':'')+'</div><div class="m">'+esc(pMeta(p))+'<br>📤 '+esc(p.sent.at||"")+' · '+esc(p.sent.by||"")+'</div></div><div class="rt">'+stState(p)+'</div></div>';
+  $("out").innerHTML='<div class="card" style="padding:10px 15px"><div class="grp"><div style="font-size:12.5px;color:var(--muted)">Showing only what was sent <b>from now</b> on (since '+esc(S.sentFrom?new Date(S.sentFrom).toLocaleString():"the last reset")+').</div><button class="btn sm sec" data-reset="1">🔄 Start from now</button></div></div>'+
+   '<div class="card"><h2>📤 Sent products <span class="pill ok">'+sp.length+'</span><span class="vt"><button data-view="list" class="'+(VIEW==="list"?"on":"")+'">☰ List</button><button data-view="large" class="'+(VIEW==="large"?"on":"")+'">▦ Large</button></span></h2><div class="hint">Every product sent to the workshop group, with its photo, info and where it is now (workshop → finishing → stock).</div>'+
+   (sp.length?(VIEW==="large"?'<div class="bigGrid">'+sp.map(sCard).join("")+'</div>':sp.map(sCard).join("")):'<div class="empty"><b>No product sent yet.</b><br>Send a standard or custom product and it appears here.</div>')+'</div>'+
+   (so.length?'<div class="card"><h2>🛠 Sent orders <span class="pill ok">'+so.length+'</span></h2>'+so.map(o=>orderRow(o,true)).join("")+'</div>':'')+
+   (bad.length?'<div class="card"><h2>⚠️ Not delivered</h2><div class="hint">These tries failed — send the product again.</div>'+bad.map(x=>'<div class="it"><div class="th">⚠️</div><div class="mid"><div class="t">'+esc(x.title||"—")+'</div><div class="m">'+esc(x.at)+' · '+esc(x.by)+'<br><span style="color:var(--bad)">'+esc(x.error)+'</span></div></div></div>').join("")+'</div>':'');
+}
+
+// ── GROUP PICKER ────────────────────────────────────────────────────────────
+$("grTog").onclick=()=>{const b=$("grBody"),o=b.style.display==="none";b.style.display=o?"block":"none";$("grArrow").textContent=o?"▴":"▾";}; // closed until touched
+let PICK=null,GK="work";
+$("gPick").onclick=()=>groupSheet("work");$("fgPick").onclick=()=>groupSheet("finish");$("sgPick").onclick=()=>groupSheet("sold");
+const GKN={work:["📨 Workshop group","workshop"],finish:["🎨 Finishing group","finishing"],sold:["🔴 Sold Out group","Sold Out"]},curOf=k=>k==="finish"?S.finGroup:k==="sold"?S.soldGroup:S.group;
+function groupSheet(k){
+  GK=k||"work";const cur=curOf(GK);PICK=cur?{...cur}:null;
+  open('<div class="hd"><b>'+GKN[GK][0]+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div id="gBody"></div>');
+  gDraw();
+}
+function gDraw(extra){
+  $("gBody").innerHTML='<div class="hint">Current choice: <b>'+esc(PICK?((PICK.title||PICK.chat)+(PICK.topic?" › "+(PICK.topicTitle||"topic "+PICK.topic):"")):"none")+'</b></div>'+
+   '<div class="btns"><button class="btn sm" id="gList">📂 Choose from my groups</button></div>'+
+   '<label>…or paste a group / topic link, @username or id</label><input type="text" id="gLink" placeholder="https://t.me/c/123456789/2" autocomplete="off"><div class="btns"><button class="btn sm sec" id="gCheck">Check link</button></div>'+
+   '<div id="gExtra">'+(extra||"")+'</div>'+
+   '<div class="btns"><button class="btn block" id="gSave" '+(PICK?"":"disabled")+'>💾 Save '+GKN[GK][1]+' group</button>'+(curOf(GK)?'<button class="btn sm red" id="gClear">Remove</button>':'')+'</div>'+
+   '<p class="hint">The group must contain your Telegram account (or the AMBAR bot as admin) so it can post.</p>';
+  $("gList").onclick=async()=>{$("gList").disabled=true;$("gList").textContent="Loading…";const d=await api("/api/workshop/dialogs",{});$("gList").disabled=false;$("gList").textContent="📂 Choose from my groups";
+    if(!d.ok){fm(d.error,"bad");return;}
+    $("gExtra").innerHTML=d.groups.length?d.groups.map(g=>'<div class="opt" data-g="'+esc(g.chat)+'" data-t="'+esc(g.title)+'" data-f="'+(g.forum?1:0)+'">'+(g.forum?"🗂":"👥")+'<span>'+esc(g.title)+(g.forum?"<small>has topics</small>":"")+'</span></div>').join(""):'<div class="empty">No groups found.</div>';};
+  $("gCheck").onclick=async()=>{const v=$("gLink").value.trim();if(!v)return;const d=await api("/api/workshop/resolve",{link:v});if(!d.ok){fm(d.error,"bad");return;}
+    PICK={chat:d.chat,title:d.title||"",topic:d.topic||0,topicTitle:d.topicTitle||""};
+    if(d.forum&&!d.topic&&d.topics&&d.topics.length)return gDraw(topicsHtml(d.topics));gDraw();};
+  $("gSave").onclick=async()=>{const d=await api("/api/workshop/settings",{group:PICK,kind:GK});if(d&&d.ok!==false){close();take(d);}else fm((d&&d.error)||"Could not save.","bad");};
+  if($("gClear"))$("gClear").onclick=async()=>{close();take(await api("/api/workshop/settings/clear",{kind:GK}));};
+}
+const topicsHtml=T=>'<div class="hint" style="margin-top:10px">Choose the topic:</div>'+T.filter(t=>!t.closed).map(t=>'<div class="opt" data-tp="'+t.id+'" data-tt="'+esc(t.title)+'">🧵 <span>'+esc(t.title)+'</span></div>').join("");
+$("sheet").addEventListener("click",async e=>{
+  const g=e.target.closest("[data-g]"),tp=e.target.closest("[data-tp]");
+  if(g){PICK={chat:g.dataset.g,title:g.dataset.t,topic:0,topicTitle:""};
+    if(g.dataset.f==="1"){const d=await api("/api/workshop/topics",{chat:g.dataset.g});if(d.ok&&d.forum){gDraw(topicsHtml(d.topics));return;}if(!d.ok)fm(d.error,"bad");}
+    gDraw();}
+  if(tp){PICK.topic=Number(tp.dataset.tp)>1?Number(tp.dataset.tp):0;PICK.topicTitle=tp.dataset.tt;gDraw();}
+});
+$("gTest").onclick=async()=>{$("gTest").disabled=true;const d=await api("/api/workshop/test",{kind:"work"});$("gTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
+$("fgTest").onclick=async()=>{$("fgTest").disabled=true;const d=await api("/api/workshop/test",{kind:"finish"});$("fgTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
+$("sgTest").onclick=async()=>{$("sgTest").disabled=true;const d=await api("/api/workshop/test",{kind:"sold"});$("sgTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
+
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!$("ov").classList.contains("on")&&!BUSY)refresh();});
+refresh();
+</script>
+<!-- v203 MONTH END lives in the ⚙️ settings icon (main admins only) -->
+<script>
+(function(){
+  var gear=document.getElementById("gearBtn");
+  function say(m){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showAlert){try{w.showAlert(m);return;}catch(e){}}alert(m);}
+  function ask(m,cb){var w=window.Telegram&&Telegram.WebApp;if(w&&w.showConfirm){try{w.showConfirm(m,function(ok){if(ok)cb();});return;}catch(e){}}if(confirm(m))cb();}
+  async function j(p,b){var r=await fetch(p,b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});try{return await r.json();}catch(e){return {ok:false,error:"Server error ("+r.status+")."};}}
+  (async function(){try{var me=await j("/api/me");if(me&&me.role==="owner")gear.style.display="inline-flex";}catch(e){}})();
+  gear.addEventListener("click",function(){
+    var sh=document.getElementById("sheet"),ov=document.getElementById("ov");
+    sh.innerHTML='<div class="hd"><b>⚙️ Settings</b><button class="x" type="button">✕</button></div>'+
+     '<div style="border:1.5px solid #e6c9c6;border-radius:16px;padding:14px 15px;background:#fffafa;margin-top:6px">'+
+     '<div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Start from ZERO</div>'+
+     '<div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). Only the finished month is cleared: sold products, material movements, decided requests and the Workshop sent list. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>'+
+     '<button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Start new month from ZERO</button></div>';
+    ov.classList.add("on");
+    var btn=document.getElementById("mEndBtn");
+    btn.addEventListener("click",async function(){
+      var pv=await j("/api/month/preview");if(!pv.ok){say(pv.error||"Could not read the month.");return;}
+      ask("MONTH END · START FROM ZERO?\n\nA backup is saved first.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s).\nCLEARED: "+pv.sold+" sold product(s), "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
+        ask("Are you really sure? Do this only after the month is balanced.",async function(){
+          btn.disabled=true;btn.textContent="Working…";
+          var d=await j("/api/month/close",{confirm:"MONTH"});
+          btn.disabled=false;btn.textContent="🗓 Start new month from ZERO";
+          say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+        });
+      });
+    });
+  });
+})();
+</script>
+<script src="/emoji.js?v=197" defer></script>
+</body>
+</html>
