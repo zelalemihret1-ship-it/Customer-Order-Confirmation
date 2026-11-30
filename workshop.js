@@ -29,7 +29,7 @@ function register(app, ctx) {
   // v191: per-admin action rights chosen by the main admin (Manage Admins → Section access). Owner = everything; no choice saved = allowed.
   const canDo = (actor, part, act) => typeof ctx.canDo === "function" ? ctx.canDo(actor, part, act) : true;
   const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
-  let db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, savedAt: "" };
+  let db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, porder: [], savedAt: "" };
 
   // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
   let chain = Promise.resolve();
@@ -46,6 +46,7 @@ function register(app, ctx) {
     if (!db.admins || typeof db.admins !== "object" || Array.isArray(db.admins)) db.admins = {};
     if (!Array.isArray(db.sent)) db.sent = [];
     if (!Array.isArray(db.catalog)) db.catalog = [];
+    if (!Array.isArray(db.porder)) db.porder = [];
     if (!db.jobs || typeof db.jobs !== "object" || Array.isArray(db.jobs)) db.jobs = {};
     if (!db.psent || typeof db.psent !== "object" || Array.isArray(db.psent)) db.psent = {};
     if (!db.batches || typeof db.batches !== "object" || Array.isArray(db.batches)) db.batches = {};
@@ -681,7 +682,8 @@ function register(app, ctx) {
   // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
   const productsView = () => {
     const all = allProducts(), keep = st => all.filter(p => p.status === st).map(p => ({ ...compactProduct(p), ptype: p.ptype, category: p.category, location: p.location, priority: p.priority, orderType: p.orderType, orderRef: p.orderRef, salesName: p.salesName, deliveryDate: p.deliveryDate, added: p.added, finished: p.finished, stage: p.stage, soldInfo: p.sold }));
-    const w = keep("workflow"), st = keep("stock"), so = keep("sold");
+    const rk = new Map(db.porder.map((id, i) => [id, i])), rank = a => a.map(p => rk.has(p.id) ? { ...p, rank: rk.get(p.id) } : p).sort((a, b) => (a.rank === undefined ? 1e9 : a.rank) - (b.rank === undefined ? 1e9 : b.rank));
+    const w = rank(keep("workflow")), st = rank(keep("stock")), so = rank(keep("sold"));
     return { ok: true, now: nowEth(), counts: { workshop: w.length, stock: st.length, sold: so.length }, workshop: w, stock: st, sold: so };
   };
   app.get("/api/products", requireAccess, (req, res) => res.json({ ...productsView(), can: { advance: canDo(req.actor, "products", "advance"), sold: canDo(req.actor, "products", "sold") } }));
@@ -713,6 +715,13 @@ function register(app, ctx) {
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
   });
   // v189: 🗑 delete products from the Products page (main admin only)
+  // v209: hold & move on the Products page — the order is saved for everyone
+  app.post("/api/products/reorder", requireAccess, express.json({ limit: "1mb" }), (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => String(x || "")).filter(Boolean).slice(0, 1500), set = new Set(ids);
+    db.porder = [...ids, ...db.porder.filter(id => !set.has(id))].slice(0, 3000);
+    persist(); res.json({ ok: true });
+  });
   app.post("/api/products/delete", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
     if (!isOwnerA(req.actor)) return res.json({ ...productsView(), ok: false, error: "Only the main admin can delete a product." });
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
