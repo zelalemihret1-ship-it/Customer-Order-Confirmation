@@ -268,3 +268,12 @@ Version checks: `/api/workshop-version`, `/api/material-version`.
 - **Month end says "nothing was cleared"** — the backup or the Google Sheet archive failed; fix the reason shown and press it again.
 - **Data lost after redeploy** — use a persistent disk or Supabase.
 - **Hidden buttons for an admin** — check their section switches in Manage Admins.
+
+
+## 🚚 Driver (v194)
+Home → **Driver**. Holds finished order products (Delivery Type "By Ambar Delivery") and Sold Out products set to By Ambar Delivery, divided into Express / Economy.
+1. Open the page → **Telegram groups**: choose the **Driver group** (topic) and the **Delivered topic** (they must be different places). Add the AMBAR bot to the driver group as admin.
+2. Tap **🚚 Send to driver** on a product → it is posted in the driver group with a **✅ Delivered** button.
+3. The driver presses **✅ Delivered** → the product leaves the section and is posted in the Delivered topic.
+4. Sold Out products: choose *By Ambar Delivery* when marking them sold (or ✏️ Delivery on the Driver page).
+Main admin: turn on **Driver** for assigned admins in Manage Admins.
