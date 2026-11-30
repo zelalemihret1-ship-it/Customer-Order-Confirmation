@@ -228,7 +228,7 @@ function register(app, ctx) {
   const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
   // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
   // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
-  const orderModel = o => clip(o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
+  const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
     const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
