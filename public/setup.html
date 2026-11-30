@@ -18,24 +18,28 @@
 <div style="font-size:14px">Choose where the AMBAR bot posts. While a group is assigned, nothing of that kind is sent to the admins' private chats with the bot. Add the AMBAR bot to the group and make it an admin first. Only the main admin sees this.</div>
 <h3>🧾 Customer order confirmation group</h3>
 <div style="font-size:14px">Order cards (cross-check copy with the 💰 Paid in full button), customer answers, comments, edits.</div>
-<div id="gOrder" style="font-weight:700;margin:6px 0">—</div>
+<div id="gOrder" style="font-weight:700;margin:6px 0">—</div><div id="cOrder" class="cspot">⚪ Checking…</div>
 <input id="gOrderLink" placeholder="Group link, @username or id (-100…)"><input id="gOrderTopic" inputmode="numeric" placeholder="Topic number (optional, only for groups with topics)">
 <button onclick="gSet('order')">Save order group</button><button onclick="gTest('order')" style="background:#555">Send test</button><button onclick="gClear('order')" style="background:#c62828">Remove</button>
 <h3>⭐ Customer rating group</h3>
 <div style="font-size:14px">Every new customer rating (stars + comment).</div>
-<div id="gRate" style="font-weight:700;margin:6px 0">—</div>
+<div id="gRate" style="font-weight:700;margin:6px 0">—</div><div id="cRate" class="cspot">⚪ Checking…</div>
 <input id="gRateLink" placeholder="Group link, @username or id (-100…)"><input id="gRateTopic" inputmode="numeric" placeholder="Topic number (optional, only for groups with topics)">
 <button onclick="gSet('rate')">Save rating group</button><button onclick="gTest('rate')" style="background:#555">Send test</button><button onclick="gClear('rate')" style="background:#c62828">Remove</button>
 
+<button onclick="gCheck()" style="background:#1a7f5a">🔄 Check connections</button>
 <pre id="out"></pre>
 <script>
 const gCap=k=>k==="order"?"Order":"Rate";
 async function gApi(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});return r.json();}
 function gShow(d){if(!d||!d.ok)return;$("gOrder").textContent=d.orderName?"✅ "+d.orderName:"⚠ Not assigned yet — order confirmations are NOT sent until you assign a group";$("gRate").textContent=d.rateName?"✅ "+d.rateName:"⚠ Not assigned yet — ratings are NOT sent until you assign a group";}
-async function gLoad(){try{const d=await gApi("/api/notify-groups");if(d.ok)gShow(d);else{$("gOrder").textContent=$("gRate").textContent=d.error||"Only the main admin can assign groups.";}}catch(e){}}
-async function gSet(k){const d=await gApi("/api/notify-groups/set",{kind:k,link:$("g"+gCap(k)+"Link").value,topic:$("g"+gCap(k)+"Topic").value});gShow(d);show(d);}
+const cIcon={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"};
+function cShow(id,c){const el=$(id);if(!el)return;el.textContent=(cIcon[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");el.style.color=c.state==="ok"?"#1a7f5a":c.state==="bad"?"#c62828":c.state==="warn"?"#b26a00":"#777";}
+async function gCheck(){$("cOrder").textContent=$("cRate").textContent="⚪ Checking…";try{const d=await gApi("/api/notify-groups/status");if(d.ok){cShow("cOrder",d.order);cShow("cRate",d.rate);}}catch(e){$("cOrder").textContent=$("cRate").textContent="🔴 Could not check";}}
+async function gLoad(){gCheck();try{const d=await gApi("/api/notify-groups");if(d.ok)gShow(d);else{$("gOrder").textContent=$("gRate").textContent=d.error||"Only the main admin can assign groups.";}}catch(e){}}
+async function gSet(k){const d=await gApi("/api/notify-groups/set",{kind:k,link:$("g"+gCap(k)+"Link").value,topic:$("g"+gCap(k)+"Topic").value});gShow(d);show(d);gCheck();}
 async function gTest(k){show(await gApi("/api/notify-groups/test",{kind:k}));}
-async function gClear(k){if(!confirm("Remove this group? Nothing will be sent until you assign a group again."))return;const d=await gApi("/api/notify-groups/clear",{kind:k});gShow(d);show(d);}
+async function gClear(k){if(!confirm("Remove this group? Nothing will be sent until you assign a group again."))return;const d=await gApi("/api/notify-groups/clear",{kind:k});gShow(d);show(d);gCheck();}
 const $=i=>document.getElementById(i);
 async function call(path,body){const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify({key:$("key").value,...body}):undefined});return r.json()}
 const show=d=>{$("out").className=d.ok?"ok":"bad";$("out").textContent=(d.message||d.error||JSON.stringify(d))};
