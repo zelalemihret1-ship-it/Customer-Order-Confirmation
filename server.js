@@ -832,7 +832,7 @@ function saveQrLabels(list){fs.mkdirSync(path.dirname(QR_LABELS_FILE),{recursive
 function qrMainOnly(req,res,next){if(req.actor?.role==="owner"||req.actor?.role==="open")return next();return res.status(403).json({ok:false,error:"Only a Main Admin can access QR Product IDs."});}
 app.get("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>res.json({ok:true,items:readQrLabels()}));
 app.post("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>{
- const body=req.body||{},type=body.type==="order"?"order":"ready"; const fields=["customerName","customerId","orderId","productId","model","description","material","color","size","phone","location"];
+ const body=req.body||{},type=body.type==="order"?"order":"ready"; const fields=["customerName","customerId","orderId","productId","model","description","material","color","size","phone","location","photo"];
  const record={id:crypto.randomBytes(16).toString("hex"),token:crypto.randomBytes(24).toString("hex"),type,createdAt:new Date().toISOString()};
  fields.forEach(k=>record[k]=String(body[k]||"").trim());
  if(!record.productId||!record.model||(type==="order"&&(!record.customerName||!record.customerId||!record.orderId)))return res.status(400).json({ok:false,error:"Please fill in the required IDs, model, and customer details for orders."});
