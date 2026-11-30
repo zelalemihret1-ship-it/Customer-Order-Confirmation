@@ -71,13 +71,13 @@ function register(app, ctx) {
     if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
     return acc;
   }
-  // v198: an admin who has not chosen a group of their own uses the group the MAIN admin assigned (own choice always wins).
+  // v198: the group the MAIN admin assigned is used for all admins (an admin's own choice only counts while the main admin has none).
   const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
-  const groupOf = actor => (db.admins[keyOf(actor)] || {}).group || sharedGroup("group");
+  const groupOf = actor => sharedGroup("group") || (db.admins[keyOf(actor)] || {}).group || null; // v201: the main admin's group is used for ALL admins
   // v185: the Sent tab starts from the moment the admin last pressed "Start from now" (first start of this version = now)
   const sentFromOf = actor => { const k = keyOf(actor), a = db.admins[k] || {}; if (a.sentFrom === undefined) { db.admins[k] = { ...a, sentFrom: Date.now() }; persist(); return db.admins[k].sentFrom; } return Number(a.sentFrom) || 0; };
-  const finGroupOf = actor => (db.admins[keyOf(actor)] || {}).finGroup || sharedGroup("finGroup");
-  const soldGroupOf = actor => (db.admins[keyOf(actor)] || {}).soldGroup || sharedGroup("soldGroup");
+  const finGroupOf = actor => sharedGroup("finGroup") || (db.admins[keyOf(actor)] || {}).finGroup || null;
+  const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
   const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
@@ -499,6 +499,8 @@ function register(app, ctx) {
     res.json({ ok: true, customer: { id: c.id, name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 120) }, group: groupName(groupOf(req.actor)), soldGroup: groupName(soldGroupOf(req.actor)), orders, stock: stockList().filter(p => p.status === "stock").map(compactProduct) });
   });
 
+  // v201: the Telegram groups are chosen by the main admin and used for all admins
+  router.use(["/settings", "/settings/clear"], (req, res, next) => isOwnerA(req.actor) ? next() : res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin and used for all admins." }));
   router.post("/settings", (req, res) => {
     const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
     const k = keyOf(req.actor), old = db.admins[k] || {};
