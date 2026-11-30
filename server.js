@@ -1646,8 +1646,9 @@ function identify(req) {
 const isPrimaryOwner = a => a?.role === "owner" && (!a.telegramId || a.primary === true);
 const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a);
 // v193e: "Telegram groups" (order confirmation + rating groups): the original main admin, or an assigned admin the main admin switched it on for (default OFF, never view-only)
-const canTgGroups = a => canAdminSettings(a) || (a?.role === "admin" && !a.viewer && (a.perms || []).includes("tggroups"));
-const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 Telegram groups are only for the main admin." });
+// v195: EVERY admin (main admins and assigned admins, not view-only) assigns their OWN order-confirmation + rating Telegram groups.
+const canTgGroups = a => canAdminSettings(a) || ((a?.role === "admin" || a?.role === "owner") && !a.viewer);
+const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 View-only admins cannot change Telegram groups." });
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
@@ -1673,7 +1674,7 @@ function cleanPerms(v) { const arr = Array.isArray(v) ? v : String(v || "").spli
 // which section an API path belongs to (null = open to every assigned admin)
 function permNeeded(url) {
   const p = String(url || "").split("?")[0];
-  if (p.startsWith("/api/notify-groups")) return ["tggroups"];
+  if (p.startsWith("/api/notify-groups")) return null; // v195: open to every admin (each one has own groups)
   if (p.startsWith("/api/reports")) return ["reports"];
   if (p === "/api/stock") return ["stockview", "reports", "workshop"]; // v184 Stock view
   if (p.startsWith("/api/products")) return ["products"]; // v191: the Products page is its own switch (Move / Sold / Restock are per-admin rights)
@@ -1893,7 +1894,13 @@ function allAdminChatIds(order) {
 //   rate  = every new customer rating goes to this group
 // While a group is assigned NOTHING of that kind is sent to the admins' private chats with the bot. Not assigned yet = the old behaviour.
 const NOTIFY_GROUPS_FILE = path.join(__dirname, "data", "notify-groups.json");
-let notifyGroups = { order: null, rate: null };
+// v195: notifyGroups.order / .rate = the MAIN admin's groups (also the fallback); notifyGroups.byAdmin[telegramId] = { order, rate } = an assigned admin's OWN groups.
+let notifyGroups = { order: null, rate: null, byAdmin: {} };
+const groupScope = a => (a && a.telegramId && !isPrimaryOwner(a)) ? String(a.telegramId) : ""; // "" = main admin / open mode
+const groupsOf = a => { const k = groupScope(a); return k ? (notifyGroups.byAdmin[k] || { order: null, rate: null }) : notifyGroups; };
+// which group an order's message goes to: the group of the admin who created the order, else the main admin's group
+const groupFor = (order, kind) => { const id = String(order?.createdByTelegramId || ""); return (id && notifyGroups.byAdmin[id]?.[kind]) || notifyGroups[kind] || null; };
+const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), scope: groupScope(a) ? "own" : "main" }; };
 function parseGroupRef(x) {
   let t = String(x || "").trim(); if (!t) return null;
   t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
@@ -1918,7 +1925,8 @@ async function loadNotifyGroups() {
   let v = null;
   if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "notify_groups").maybeSingle(); if (data?.value && typeof data.value === "object") v = data.value; } catch {} }
   if (!v) { try { v = JSON.parse(fs.readFileSync(NOTIFY_GROUPS_FILE, "utf8")); } catch {} }
-  notifyGroups = { order: cleanNotifyGroup(v?.order), rate: cleanNotifyGroup(v?.rate) };
+  notifyGroups = { order: cleanNotifyGroup(v?.order), rate: cleanNotifyGroup(v?.rate), byAdmin: {} };
+  for (const [id, g] of Object.entries(v?.byAdmin || {})) { const o = cleanNotifyGroup(g?.order), r = cleanNotifyGroup(g?.rate); if (/^\d+$/.test(id) && (o || r)) notifyGroups.byAdmin[id] = { order: o, rate: r }; }
 }
 async function saveNotifyGroups() {
   try { fs.mkdirSync(path.dirname(NOTIFY_GROUPS_FILE), { recursive: true }); fs.writeFileSync(NOTIFY_GROUPS_FILE, JSON.stringify(notifyGroups)); } catch {}
@@ -1940,18 +1948,21 @@ function notifyAdminsPrivate(order, text) {
   return Promise.all([...targets].map(to => safely("Admin notification", () => telegram("sendMessage", { chat_id: to, text, parse_mode: "HTML" }))));
 }
 function notifyAdminsText(order, text) { // order confirmation messages → the assigned ORDER group (not the bot's private chats)
-  if (notifyGroups.order) return safely("Order group notification", () => postToGroup(notifyGroups.order, text));
-  console.warn("Order confirmation message NOT sent: no order confirmation group is assigned (Setup & Checks → Assigned Telegram groups)."); // v193: never the admins' private bot chats
+  const g = groupFor(order, "order");
+  if (g) return safely("Order group notification", () => postToGroup(g, text));
+  console.warn("Order confirmation message NOT sent: no order confirmation group is assigned (Home → Telegram groups)."); // v193: never the admins' private bot chats
   return Promise.resolve();
 }
 function notifyRatingText(order, text) { // customer ratings → the assigned RATING group
-  if (notifyGroups.rate) return safely("Rating group notification", () => postToGroup(notifyGroups.rate, text));
-  console.warn("Rating message NOT sent: no rating group is assigned (Setup & Checks → Assigned Telegram groups)."); // v193: never the admins' private bot chats
+  const g = groupFor(order, "rate");
+  if (g) return safely("Rating group notification", () => postToGroup(g, text));
+  console.warn("Rating message NOT sent: no rating group is assigned (Home → Telegram groups)."); // v193: never the admins' private bot chats
   return Promise.resolve();
 }
 // ── Cross-check copies: every card an admin sends is ALSO posted by the bot to the admin chat(s) ──
 function auditTargets(order) {
-  return notifyGroups.order ? [groupKey(notifyGroups.order)] : []; // v193: group only — never the admins' private bot chats
+  const g = groupFor(order, "order");
+  return g ? [groupKey(g)] : []; // v193: group only — never the admins' private bot chats
 }
 function auditCaptionHtml(order) {
   const st = order.status === "Confirmed" ? "✅ CONFIRMED" : order.status === "Rejected" ? "❌ REJECTED" : "⏳ Pending";
@@ -1968,7 +1979,8 @@ async function sendAuditCopies(order, filePath) {
       const sent = await tgApi.sendForm("sendPhoto", () => {
         const body = new FormData();
         body.append("chat_id", target);
-        if (isGroupChatId(target) && notifyGroups.order?.topic > 1) body.append("message_thread_id", String(notifyGroups.order.topic));
+        const og = groupFor(order, "order");
+        if (isGroupChatId(target) && og?.topic > 1) body.append("message_thread_id", String(og.topic));
         body.append("photo", new Blob([bytes], { type: "image/png" }), "order-card.png");
         body.append("caption", auditCaptionHtml(order));
         body.append("parse_mode", "HTML");
@@ -2397,7 +2409,7 @@ function telegramLoginError(error) {
   return raw;
 }
 app.use("/api/notify-groups", requireAccess, groupsOnly);
-app.get("/api/notify-groups", (req, res) => res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate) }));
+app.get("/api/notify-groups", (req, res) => res.json({ ok: true, ...groupsReply(req.actor) }));
 app.post("/api/notify-groups/set", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
   const pick = req.body?.group && typeof req.body.group === "object" ? req.body.group : null;
@@ -2405,10 +2417,11 @@ app.post("/api/notify-groups/set", async (req, res) => {
   const typed = pick ? Number(pick.topic) : Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic
   const topic = typed > 1 ? typed : (pl.nums.length ? pl.nums[0] : 0);
   let title = ""; try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return res.json({ ok: false, error: groupError(e) }); }
-  notifyGroups[kind] = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle });
+  const scope = groupScope(req.actor), saved = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle });
+  if (scope) { notifyGroups.byAdmin[scope] = { ...(notifyGroups.byAdmin[scope] || { order: null, rate: null }), [kind]: saved }; } else notifyGroups[kind] = saved;
   await saveNotifyGroups();
-  sheets.log(kind === "order" ? "Order confirmation group set" : "Rating group set", groupLabel(notifyGroups[kind]), identify(req).name || "Owner");
-  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: `✅ ${kind === "order" ? "Order confirmation" : "Rating"} group saved: ${groupLabel(notifyGroups[kind])}` });
+  sheets.log(kind === "order" ? "Order confirmation group set" : "Rating group set", groupLabel(saved), identify(req).name || "Owner");
+  res.json({ ok: true, ...groupsReply(req.actor), message: `✅ ${kind === "order" ? "Order confirmation" : "Rating"} group saved: ${groupLabel(saved)}` });
 });
 // v193e: the same group picker as the Workshop page — "Choose from my groups" / topics / paste a link (uses the admin's own connected Telegram account)
 function tgAccountOfActor(actor) { try { return accountFor(actor); } catch { return null; } }
@@ -2453,7 +2466,7 @@ app.post("/api/notify-groups/resolve", async (req, res) => {
   } catch (e) { res.json({ ok: false, error: tgPickError(e) }); }
 });
 app.post("/api/notify-groups/test", async (req, res) => {
-  const g = notifyGroups[String(req.body?.kind || "")]; if (!g) return res.json({ ok: false, error: "Choose the group first." });
+  const g = groupsOf(req.actor)[String(req.body?.kind || "") === "rate" ? "rate" : "order"]; if (!g) return res.json({ ok: false, error: "Choose the group first." });
   try { await postToGroup(g, `✅ <b>AMBAR Furniture</b> — this group is connected for ${req.body.kind === "order" ? "Customer Order Confirmation" : "Customer Rating"} messages.`); res.json({ ok: true, message: "✅ Test message sent to " + groupLabel(g) }); }
   catch (e) { res.json({ ok: false, error: groupError(e) }); }
 });
@@ -2472,13 +2485,16 @@ async function groupConnection(g) {
   } catch (e) { return { state: "bad", text: groupError(e) }; }
 }
 app.get("/api/notify-groups/status", async (req, res) => {
-  const [order, rate] = await Promise.all([groupConnection(notifyGroups.order), groupConnection(notifyGroups.rate)]);
+  const mine = groupsOf(req.actor);
+  const [order, rate] = await Promise.all([groupConnection(mine.order), groupConnection(mine.rate)]);
   res.json({ ok: true, order, rate, at: new Date().toISOString() });
 });
 app.post("/api/notify-groups/clear", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
-  notifyGroups[kind] = null; await saveNotifyGroups();
-  res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: "Group removed. Nothing is sent until a group is assigned again." });
+  const scope = groupScope(req.actor);
+  if (scope) { if (notifyGroups.byAdmin[scope]) notifyGroups.byAdmin[scope][kind] = null; } else notifyGroups[kind] = null;
+  await saveNotifyGroups();
+  res.json({ ok: true, ...groupsReply(req.actor), message: scope ? "Your group was removed. Your messages now go to the main admin's group (if one is assigned)." : "Group removed. Nothing is sent until a group is assigned again." });
 });
 app.get("/api/setup/status", async (req, res) => {
   if (!setupAuth(req, res)) return;
@@ -3044,9 +3060,10 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     order.customerDelivered = !!order.sent;
     order.deliveryNote = order.sent ? "" : failure;
     const audit = await sendAuditCopies(order, cardImage.path).catch(e => ({ delivered: 0, failed: ["all"], error: e.message }));
-    const auditNote = notifyGroups.order
-      ? (audit.delivered ? ` Order confirmation posted to the assigned order group (${groupLabel(notifyGroups.order)}).` : ` Order confirmation NOT posted to the assigned order group: ${order.auditError || "check the group in Setup & Checks → Assigned Telegram groups"}.`)
-      : " ⚠ Cross-check copy NOT posted: no order confirmation group is assigned. The main admin must assign it in Setup & Checks → Assigned Telegram groups.";
+    const ordGroup = groupFor(order, "order");
+    const auditNote = ordGroup
+      ? (audit.delivered ? ` Order confirmation posted to the assigned order group (${groupLabel(ordGroup)}).` : ` Order confirmation NOT posted to the assigned order group: ${order.auditError || "check the group in Home → Telegram groups"}.`)
+      : " ⚠ Cross-check copy NOT posted: no order confirmation group is assigned. Choose your group in Home → Telegram groups.";
     await saveOrderRecord(order);
     if (order.sent) {
       const toAdmin = allAdminChatIds(order).includes(String(order.telegramChatId || ""));
