@@ -175,7 +175,7 @@ function register(app, ctx) {
       if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
       else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
       if (it?.state === "delivered") { delivered.push({ ...b, deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "" }); continue; }
-      ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "" });
+      ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "" });
     }
     return { ready, chooser, delivered };
   }
@@ -202,8 +202,8 @@ function register(app, ctx) {
       "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false, "Measurement: " + esc(b.desc || "—"),
       line("🧱", "Material", b.material), line("🎨", "Color", b.color), line("🔧", "Handle", b.handle),
       "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
-      b.balance > 0 || b.fee > 0 || b.deliveryDate ? "" : false,
-      b.balance > 0 ? "💰 Balance to collect: " + esc(String(b.balance)) + " Birr" : false, b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false, b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) : false,
+      b.balance > 0 || b.fee > 0 || b.deliveryDate || b.deliveryTime ? "" : false,
+      b.balance > 0 ? "💰 Balance to collect: " + esc(String(b.balance)) + " Birr" : false, b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false, b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) : false, b.deliveryTime ? "🕒 Delivery time: " + esc(b.deliveryTime) : false,
       clip(note, 300) ? "" : false, clip(note, 300) ? "📝 " + esc(clip(note, 300)) : false, "", "Sent by " + esc(clip(by, 60))
     ], max || 1000);
   }
@@ -216,9 +216,19 @@ function register(app, ctx) {
   const deliveredButton = id => ({ inline_keyboard: [[{ text: "✅ Delivered", callback_data: "dr:d:" + id }]] });
 
   // ── sending to the driver ───────────────────────────────────────────────────────────────────
-  async function sendToDriver(p, actor, note) {
+  // v197: the admin FILLS the delivery date + time when pressing "Send to driver"; both go into the driver-group post.
+  const cleanWhen = w => {
+    const d = String(w?.date || "").trim(), t = String(w?.time || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) return null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
+    let eth = ""; try { eth = helpers.ethDate(d) || ""; } catch {}
+    return { date: d, time: t, shown: d + (eth ? " (Ethiopian " + eth + ")" : "") };
+  };
+  async function sendToDriver(p, actor, note, when) {
     const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
+    const w = cleanWhen(when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
     const b = build(p); if (b.type !== AMBAR) return { ok: false, error: "This product is not set to By Ambar Delivery." };
+    b.deliveryDate = w.shown; b.deliveryTime = w.time;
     const by = clip(actor?.name || "Admin", 60), buf = await photoBuf(p, orderOfProduct(p)), acc = accountOf(actor);
     let via = "", btnMsg = null, capHtml = "", err = "";
     if (acc?.ready) { // the product from the admin's own account, the ✅ Delivered button right under it from the bot
@@ -236,7 +246,7 @@ function register(app, ctx) {
       try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
       catch (e) { return { ok: false, error: (err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")) }; }
     }
-    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), count: ((itemOf(p) || {}).count || 0) + 1 };
+    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), whenDate: w.date, whenTime: w.time, count: ((itemOf(p) || {}).count || 0) + 1 };
     persist();
     return { ok: true, via, warning: err };
   }
@@ -309,7 +319,7 @@ function register(app, ctx) {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
     if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
-    const r = await sendToDriver(p, req.actor, req.body?.note);
+    const r = await sendToDriver(p, req.actor, req.body?.note, { date: req.body?.deliveryDate, time: req.body?.deliveryTime });
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
   });
   router.post("/delivered", async (req, res) => {
