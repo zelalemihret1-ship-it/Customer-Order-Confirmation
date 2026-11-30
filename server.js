@@ -1710,6 +1710,26 @@ function inlineId_ref(callback, connectionId, chatId) {
   return { chat_id: String(chatId), message_id: callback.message?.message_id, ...(connectionId ? { business_connection_id: String(connectionId) } : {}) };
 }
 // After the customer has answered ONCE (Confirm, Reject, or one comment) the buttons are closed everywhere.
+// v193u: 💬 Comment → the customer picks ✅ Confirm Order & send comment  or  ❌ Reject Order & send comment, then types the comment.
+function commentChoiceKeyboard(id, pending = "") {
+  return { inline_keyboard: [
+    [{ text: (pending === "Confirmed" ? "☑️ " : "✅ ") + "Confirm Order & send comment", callback_data: `cc:${id}` }],
+    [{ text: (pending === "Rejected" ? "☑️ " : "❌ ") + "Reject Order & send comment", callback_data: `cr:${id}` }],
+    [{ text: "↩ Back", callback_data: `cb:${id}` }]
+  ] };
+}
+// Saves the customer's typed comment; if they chose Confirm/Reject first, that decision is applied together with the comment.
+async function saveCustomerComment(order, text, from) {
+  const decision = order.pendingDecision === "Confirmed" || order.pendingDecision === "Rejected" ? order.pendingDecision : "";
+  order.awaitingCommentFrom = ""; order.pendingDecision = "";
+  order.comments = order.comments || [];
+  order.comments.push({ comment: text, at: new Date().toISOString(), from, ...(decision ? { decision: decision === "Confirmed" ? "Confirmed" : "Rejected" } : {}) });
+  if (decision) order.status = decision;
+  await saveOrderRecord(order);
+  await updateAuditCopies(order); await closeOrderButtons(order);
+  const head = decision === "Confirmed" ? "✅ <b>CONFIRMED + comment</b>" : decision === "Rejected" ? "❌ <b>REJECTED + comment</b>" : "💬 <b>Comment</b>";
+  await notifyAdminsText(order, `${head} on <b>${esc(order.orderId)}</b> from the customer (${esc(order.customerName || "customer")}):\n${esc(text)}`);
+}
 async function closeOrderButtons(order) {
   order.closed = true;
   try { await saveOrderRecord(order); } catch {}
@@ -2084,10 +2104,7 @@ async function startAdmin(record) {
         if (!order) return;
         // No automatic replies to customer texts. A text is saved only as the answer to a 💬 Comment tap.
         if (order.closed || String(order.awaitingCommentFrom || "") !== senderId) return;
-        order.awaitingCommentFrom = ""; order.comments = order.comments || []; order.comments.push({ comment: text, at: new Date().toISOString(), from: senderId });
-        await saveOrderRecord(order);
-        await updateAuditCopies(order); await closeOrderButtons(order);
-        await notifyAdminsText(order, `💬 <b>Comment on ${esc(order.orderId)}</b> from the customer (${esc(order.customerName || "customer")}):\n${esc(text)}`);
+        await saveCustomerComment(order, text, senderId);
       } catch (error) { console.warn("Admin message handler failed:", error.message); }
     }, new NewMessage({ incoming: true }));
     // Customer tapped Confirm / Reject on the poll.
@@ -2316,7 +2333,7 @@ async function adminForOrder(order) {
 async function sendPlainCardViaUserAccount(order, filePath) {
   const admin = await adminForOrder(order);
   const entity = await resolveUserEntity(admin.client, order);
-  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}`;
+  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}${answerLink(order) ? `\n\n🔗 <a href="${answerLink(order)}">መልስ ለመስጠት ክፈት</a>` : ""}`;
   const photoPath = filePath + ".jpg";
   await fs.promises.copyFile(filePath, photoPath);
   let sent;
@@ -3286,12 +3303,7 @@ app.post("/api/telegram/webhook", async (req, res) => {
       const chatKey = String(botMessage.chat.id);
       const pending = orders.filter(item => !item.closed && String(item.awaitingCommentFrom || "") === chatKey).pop();
       if (pending) {
-        pending.comments = pending.comments || [];
-        pending.comments.push({ comment: botMessage.text, at: new Date().toISOString(), from: chatKey });
-        pending.awaitingCommentFrom = "";
-        await saveOrderRecord(pending);
-        await updateAuditCopies(pending); await closeOrderButtons(pending);
-        await notifyAdminsText(pending, `💬 <b>Comment on ${esc(pending.orderId)}</b> from the customer (${esc(pending.customerName || "customer")}):\n${esc(botMessage.text)}`);
+        await saveCustomerComment(pending, botMessage.text, chatKey);
       }
     }
 
@@ -3326,9 +3338,9 @@ app.post("/api/telegram/webhook", async (req, res) => {
       const found = !foundA && m && orders.find(item => String(item.id) === m[1]);
       const cardUrl = found && PUBLIC_BASE_URL && /^https:/i.test(PUBLIC_BASE_URL) ? `${PUBLIC_BASE_URL}/cards/${found.id}.jpg` : "";
       const results = found && cardUrl ? [{ type: "photo", id: `p${found.id}`, photo_url: cardUrl, thumbnail_url: cardUrl, photo_width: 1080, photo_height: 1920,
-        caption: cardCaptionHtml(found, "", "", { noLink: true }), parse_mode: "HTML", reply_markup: keyboard(found.id, found) }]
+        caption: cardCaptionHtml(found, "", ""), parse_mode: "HTML", reply_markup: keyboard(found.id, found) }]
         : found ? [{ type: "article", id: `o${found.id}`, title: `Order ${found.orderId}`, description: "Confirm / Reject / Comment",
-        input_message_content: { message_text: cardCaptionHtml(found, "", "Please choose an option below 👇", { noLink: true }), parse_mode: "HTML" }, reply_markup: keyboard(found.id, found) }] : [];
+        input_message_content: { message_text: cardCaptionHtml(found, "", "Please choose an option below 👇"), parse_mode: "HTML" }, reply_markup: keyboard(found.id, found) }] : [];
       if (!foundA) await safely("answerInlineQuery", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results, cache_time: 0, is_personal: true }));
     }
 
@@ -3413,18 +3425,29 @@ app.post("/api/telegram/webhook", async (req, res) => {
             // 3) tell the admins
             await notifyAdminsText(order, `📩 <b>${esc(order.orderId)}</b> was <b>${esc(order.status)}</b> by the customer (${esc(order.customerName || "customer")}).`);
           }
-        } else if (action === "comment") {
+        } else if (action === "comment" || action === "cb") {
+          // 💬 Comment: show the two choices (Confirm / Reject + send comment) under the card; "Back" returns to the 3 buttons.
+          if (action === "cb") { order.awaitingCommentFrom = ""; order.pendingDecision = ""; await saveOrderRecord(order); }
+          await answer(action === "cb" ? "Back." : "Choose: Confirm or Reject, then send your comment.");
+          const kb = action === "cb" ? keyboard(order.id, order) : commentChoiceKeyboard(order.id);
+          await safely("comment choices", () => inlineId
+            ? telegram("editMessageReplyMarkup", { inline_message_id: inlineId, reply_markup: kb })
+            : telegram("editMessageReplyMarkup", { ...biz, chat_id: chatId, message_id: callback.message.message_id, reply_markup: kb }));
+        } else if (action === "cc" || action === "cr") {
+          order.pendingDecision = action === "cc" ? "Confirmed" : "Rejected";
           order.awaitingCommentFrom = String(chatId);
           await saveOrderRecord(order);
+          const label = action === "cc" ? "Confirm Order" : "Reject Order";
+          await safely("comment choices", () => inlineId
+            ? telegram("editMessageReplyMarkup", { inline_message_id: inlineId, reply_markup: commentChoiceKeyboard(order.id, order.pendingDecision) })
+            : telegram("editMessageReplyMarkup", { ...biz, chat_id: chatId, message_id: callback.message.message_id, reply_markup: commentChoiceKeyboard(order.id, order.pendingDecision) }));
           if (inlineId) {
-            // No chat access for the bot here: ask the customer to type in this same chat; the admin account saves it as the comment.
-            await safely("comment alert", () => telegram("answerCallbackQuery", { callback_query_id: callback.id, show_alert: true, text: `Please type your comment for ${order.orderId} in this chat and send it.` }));
-            await tellCustomer(`💬 Type your comment for Order ${order.orderId} below and send it.`);
+            await safely("comment alert", () => telegram("answerCallbackQuery", { callback_query_id: callback.id, show_alert: true, text: `${label} — now type your comment for ${order.orderId} in this chat and send it.` }));
+            await tellCustomer(`💬 Type your comment for Order ${order.orderId} below and send it. (${label})`);
             return;
           }
-          await answer("Type your comment and send it.");
-          const prompt = { ...biz, chat_id: chatId, text: `💬 Type your comment for <b>Order ${esc(order.orderId)}</b> below and send it.`, parse_mode: "HTML" };
-          // force_reply opens the typing box for the customer; fall back to plain text if Telegram refuses it here.
+          await answer(`${label} — type your comment and send it.`);
+          const prompt = { ...biz, chat_id: chatId, text: `💬 Type your comment for <b>Order ${esc(order.orderId)}</b> below and send it. (${label})`, parse_mode: "HTML" };
           const ok = await safely("comment prompt", () => telegram("sendMessage", { ...prompt, reply_markup: { force_reply: true, input_field_placeholder: "Type your comment…" } }));
           if (!ok) await safely("comment prompt (plain)", () => telegram("sendMessage", prompt));
         }
@@ -3459,13 +3482,7 @@ app.post("/api/telegram/webhook", async (req, res) => {
         const list = orders.filter(item => String(item.telegramChatId).trim() === String(chatId));
         const order = list[list.length - 1];
         if (order && !order.closed && String(order.awaitingCommentFrom || "") === String(chatId)) {
-          const wasAsked = true;
-          order.comments = order.comments || [];
-          order.comments.push({ comment: businessMessage.text, at: new Date().toISOString(), from: chatId });
-          if (wasAsked) order.awaitingCommentFrom = "";
-          await saveOrderRecord(order);
-          await updateAuditCopies(order); await closeOrderButtons(order);
-          await notifyAdminsText(order, `💬 <b>Comment on ${esc(order.orderId)}</b> from the customer (${esc(order.customerName || "customer")}):\n${esc(businessMessage.text)}`);
+          await saveCustomerComment(order, businessMessage.text, chatId);
         }
       }
     }
