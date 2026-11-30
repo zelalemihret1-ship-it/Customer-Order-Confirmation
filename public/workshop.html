@@ -59,6 +59,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .pbar-s{display:flex;align-items:center;gap:8px;margin-top:10px;background:#f3f5f8;border:1px solid #e6e9ee;border-radius:12px;padding:0 11px}.pbar-s span{font-size:13px;opacity:.6}
 .pbar-s input{border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 0!important;font-size:14px!important}
 .dg{flex:none;width:28px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.srow{background:#fff;border-radius:12px;transition:box-shadow .15s}
+.bigc .dgc{position:absolute;top:6px;left:6px;z-index:2;width:34px;height:34px;background:rgba(255,255,255,.92);border-radius:11px;box-shadow:0 2px 8px rgba(0,0,0,.18)}.it.srow{align-items:center}
 .gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
 </style>
 </head>
@@ -167,8 +168,8 @@ const sizesTxt=p=>(p.sizes&&p.sizes.length?p.sizes:(p.size?[p.size]:[])).map(z=>
 const hasCaps=p=>!!(p.sizeCaps&&Object.keys(p.sizeCaps).length);
 const cMeta=p=>[p.ptype,sizesTxt(p)&&("📏 "+sizesTxt(p)),p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),!hasCaps(p)&&p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
 const cardBtns=(p,custom)=>'<button class="btn sm" data-order="'+esc(p.id)+'">🛠 Order</button><button class="btn sm sec" data-cedit="'+esc(p.id)+'">✏️</button>'+(custom?'<button class="btn sm sec" data-tostd="'+esc(p.id)+'">⬆️ Standard</button>':'')+'<button class="btn sm red" data-cdel="'+esc(p.id)+'">🗑</button>';
-const bigCard=(p,custom)=>'<div class="bigc" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div><div class="btns">'+cardBtns(p,custom)+'</div></div></div>';
-const prodRow=(p,custom)=>'<div class="it" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>')+'<div class="mid"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div></div><div class="rt">'+cardBtns(p,custom)+'</div></div>';
+const bigCard=(p,custom,sort)=>'<div class="bigc'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg dgc" title="Hold and move">⠿</span>':'')+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div><div class="btns">'+cardBtns(p,custom)+'</div></div></div>';
+const prodRow=(p,custom,sort)=>'<div class="it'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg" title="Hold and move">⠿</span>':'')+(p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>')+'<div class="mid"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div></div><div class="rt">'+cardBtns(p,custom)+'</div></div>';
 const pMeta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
 const stState=p=>p.status==="stock"?'<span class="pill ok">📦 In stock</span>':p.status==="sold"?'<span class="pill bad">🔴 Sold</span>':p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>';
 function drawReady(){
@@ -180,7 +181,8 @@ function drawReady(){
    '<button class="pbar-add" id="addP" type="button">＋ New</button></div></div>'+
    '<div class="pbar-s"><span>🔎</span><input type="text" id="q" placeholder="Search model, type…" value="'+esc(Q)+'" autocomplete="off"></div></div>'+
    '<div class="card" style="padding:8px 12px">'+
-   (L.length?(VIEW==="large"?'<div class="bigGrid" style="margin-top:4px">'+L.map(p=>bigCard(p,custom)).join("")+'</div>':L.map(p=>prodRow(p,custom)).join("")):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>＋ New</b> to save one.")+'</div>')+'</div>';
+   (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1" style="margin-top:4px">'+L.map(p=>bigCard(p,custom,!q)).join("")+'</div>':'<div id="pList">'+L.map(p=>prodRow(p,custom,!q)).join("")+'</div>'):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>＋ New</b> to save one.")+'</div>')+'</div>';
+  const pl=$("pList");if(pl&&!q)makeSortable(pl,async()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);const d=await api("/api/workshop/catalog/reorder",{ids,custom});if(d&&d.orders)S=d;else if(d&&d.ok===false)say(d.error||"Could not save the order.","bad");});
   const qi=$("q");qi.addEventListener("input",()=>{Q=qi.value;const p=qi.selectionStart;drawReady();const n=$("q");n.focus();try{n.setSelectionRange(p,p);}catch{}});
 }
 function orderSheet(id){
@@ -232,7 +234,7 @@ function detailSheet(id){
 }
 $("out").addEventListener("click",async e=>{
   const t=e.target.closest("button");
-  if(!t){const o=e.target.closest("[data-open]");if(o&&!e.target.closest("input,select,textarea,a,label"))detailSheet(o.dataset.open);return;}
+  if(!t){const o=e.target.closest("[data-open]");if(o&&!e.target.closest("input,select,textarea,a,label,.dg"))detailSheet(o.dataset.open);return;}
   const d=t.dataset;
   if(d.cedit){const c=(S.catalog||[]).find(x=>x.id===d.cedit);if(c)itemForm(c.kind==="custom",c);return;}
   if(d.send)return sendOrder(d.send,!!(S.orders.find(o=>String(o.id)===d.send)||{}).sent);
@@ -261,9 +263,9 @@ function drawPhotos(){
 }
 
 // hold the ⠿ handle and move to re-arrange rows (touch + mouse)
-function makeSortable(box){
+function makeSortable(box,onDrop){
   let row=null,timer=null,on=false,sy=0;
-  const clear=()=>{clearTimeout(timer);if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";}row=null;on=false;};
+  const clear=()=>{clearTimeout(timer);const was=on&&row;if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";}row=null;on=false;if(was&&onDrop)onDrop();};
   box.addEventListener("pointerdown",e=>{
     const h=e.target.closest(".dg");if(!h||!box.contains(h))return;
     row=h.closest(".srow");sy=e.clientY;const id=e.pointerId;
@@ -274,7 +276,7 @@ function makeSortable(box){
     if(!on){if(Math.abs(e.clientY-sy)>8){clearTimeout(timer);row=null;}return;}
     e.preventDefault();
     const sibs=[...box.querySelectorAll(".srow")].filter(r=>r!==row);
-    for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY>b.top&&e.clientY<b.bottom){if(e.clientY<b.top+b.height/2)box.insertBefore(row,r);else box.insertBefore(row,r.nextSibling);break;}}
+    const grid=!!box.dataset.grid;for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY>b.top&&e.clientY<b.bottom&&(!grid||(e.clientX>b.left&&e.clientX<b.right))){const first=grid?e.clientX<b.left+b.width/2:e.clientY<b.top+b.height/2;if(first)box.insertBefore(row,r);else box.insertBefore(row,r.nextSibling);break;}}
     row.style.transform="translateY("+Math.max(-6,Math.min(6,e.clientY-(row.getBoundingClientRect().top+row.offsetHeight/2)))+"px)";
   });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>box.addEventListener(t,clear));
