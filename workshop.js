@@ -624,6 +624,16 @@ function register(app, ctx) {
     Object.assign(c, { model }, catFields(b), { photo: photos[0] || "", photos });
     persist(); res.json({ ...view(req.actor), ok: true, message: `✅ “${model}” updated. Products already ordered keep their old info.` });
   });
+  // v206: hold & move — save the order of the Standard / Custom list (the shown ones take the slots they already had)
+  router.post("/catalog/reorder", (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [], custom = req.body?.custom === true || req.body?.custom === "true";
+    const kind = custom ? "custom" : "standard", slots = [], items = [];
+    db.catalog.forEach((c, i) => { if (c.kind === kind) { slots.push(i); items.push(c); } });
+    const byId = new Map(items.map(c => [c.id, c])), first = ids.map(i => byId.get(i)).filter(Boolean), seen = new Set(first.map(c => c.id));
+    const ordered = [...first, ...items.filter(c => !seen.has(c.id))];
+    slots.forEach((slot, n) => { db.catalog[slot] = ordered[n]; });
+    persist(); res.json({ ...view(req.actor), ok: true });
+  });
   router.post("/catalog/delete", async (req, res) => {
     const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Not found." });
     if (!canEditCat(req.actor, c)) return res.json({ ...view(req.actor), ok: false, error: "Only the one who saved it (or the main admin) can delete it." });
