@@ -3236,7 +3236,7 @@ app.get("/api/orders", async (req, res) => {
   try {
     await supabaseReady;
     if (supabase) await loadOrders();
-    res.json(req.actor?.role === "admin" && !req.actor?.viewer ? orders.filter(o => String(o.createdByTelegramId || "") === req.actor.telegramId) : orders);
+    res.json(orders); // v193j: every admin sees ALL admins' orders (each order still shows who sent it)
   } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
 });
 app.post("/api/orders/:id/comment", async (req, res) => {
