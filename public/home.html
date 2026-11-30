@@ -192,6 +192,11 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
     <a class="row" href="/products.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-sheet"/></svg><div><b>Products</b><span class="d" id="prSub">Workshop · Stock · Sold — list or large, advance &amp; restock</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
   </div></div>
 
+  <div class="hide" data-perm="driver"><div class="sec">Driver</div>
+  <div class="list">
+    <a class="row" href="/driver.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Driver</b><span class="d" id="drSub">Finished orders &amp; sold out products going by Ambar Delivery</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
+  </div></div>
+
   <div class="sec">Customers &amp; Marketing</div>
   <div class="list">
     <a class="row" data-perm="greeting" href="/greeting.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-chat"/></svg><div><b>First Greeting</b><span class="d">Automatic first message to new customers</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
@@ -304,6 +309,13 @@ async function pullMat(){
       else if(d.me.owner){al.className="matAlert own";al.innerHTML="🔔 "+n+" material request"+(n===1?"":"s")+" need"+(n===1?"s":"")+" your confirmation<small>Tap to approve or reject →</small>";}
       else{al.className="matAlert snd";al.innerHTML="⏳ Waiting confirmation — "+n+" material request"+(n===1?"":"s")+"<small>The main admin has not decided yet.</small>";}}}catch(e){}
 }
+async function pullDriver(){ // v194: Driver row → waiting / on the way
+  if(document.visibilityState==="hidden"||!$("drSub"))return;
+  const box=$("drSub").closest("[data-perm]");if(box&&box.classList.contains("hide"))return;
+  try{const d=await (await fetch("/api/driver-badge")).json();
+    if(d&&d.ok)$("drSub").textContent=(d.waiting||d.onTheWay)?"⏳ "+d.waiting+" to send · 🚚 "+d.onTheWay+" on the way":"Finished orders & sold out products going by Ambar Delivery";}catch(e){}
+}
+pullDriver();setInterval(pullDriver,15000);
 pullMat();setInterval(pullMat,12000);
 pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitychange",pullStock);
 (async()=>{
