@@ -325,7 +325,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
     const allowed=m.role==="owner"||m.role==="admin"||m.enforced===false;
     if(allowed){
       $("hello").textContent="Hello"+(m.name?", "+m.name:"")+" 👋";
-      if(m.groupsAccess===true){const tb=document.getElementById("tgBlock");if(tb)tb.classList.remove("hide");} // v193e: Telegram groups = main admin (or an admin the main admin switched it on for)
+      if(m.groupsAccess===true){const tb=document.getElementById("tgBlock");if(tb)tb.classList.remove("hide");} // v195: Telegram groups = every admin (each admin has their own groups)
        if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
