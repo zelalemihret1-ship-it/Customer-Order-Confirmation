@@ -71,11 +71,13 @@ function register(app, ctx) {
     if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
     return acc;
   }
-  const groupOf = actor => (db.admins[keyOf(actor)] || {}).group || null;
+  // v198: an admin who has not chosen a group of their own uses the group the MAIN admin assigned (own choice always wins).
+  const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
+  const groupOf = actor => (db.admins[keyOf(actor)] || {}).group || sharedGroup("group");
   // v185: the Sent tab starts from the moment the admin last pressed "Start from now" (first start of this version = now)
   const sentFromOf = actor => { const k = keyOf(actor), a = db.admins[k] || {}; if (a.sentFrom === undefined) { db.admins[k] = { ...a, sentFrom: Date.now() }; persist(); return db.admins[k].sentFrom; } return Number(a.sentFrom) || 0; };
-  const finGroupOf = actor => (db.admins[keyOf(actor)] || {}).finGroup || null;
-  const soldGroupOf = actor => (db.admins[keyOf(actor)] || {}).soldGroup || null;
+  const finGroupOf = actor => (db.admins[keyOf(actor)] || {}).finGroup || sharedGroup("finGroup");
+  const soldGroupOf = actor => (db.admins[keyOf(actor)] || {}).soldGroup || sharedGroup("soldGroup");
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
   const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
