@@ -228,7 +228,7 @@ function register(app, ctx) {
   const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
   // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
   // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
-  const orderModel = o => clip(o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
+  const orderModel = o => clip(o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
     const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
@@ -247,7 +247,7 @@ function register(app, ctx) {
       } catch (e) { return { ok: false, error: "Could not create the product: " + e.message }; }
       all = allProducts().filter(p => created.includes(p.id));
     }
-    const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), cust: cust ? { name: cust.name, id: cust.id, phone: cust.phone, location: cust.location } : { name: o.customerName, phone: o.phone || o.telegramPhone, location: o.location }, photo: all[0]?.photo || "" };
+    const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), photo: all[0]?.photo || "" };
     const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
     try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
     catch (e) {
@@ -321,7 +321,7 @@ function register(app, ctx) {
       gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
       "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
       i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
-      i.note ? "📝 " + esc(clip(i.note, 300)) : false, ...(i.order && i.cust && (i.cust.name || i.cust.phone || i.cust.location) ? ["", "👤 " + esc(clip(i.cust.name, 60)) + (i.cust.id ? " (ID " + esc(clip(i.cust.id, 20)) + ")" : ""), i.cust.phone ? "📞 " + esc(clip(i.cust.phone, 30)) : false, i.cust.location ? "📍 " + esc(clip(i.cust.location, 100)) : false] : []), "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
+      i.note ? "📝 " + esc(clip(i.note, 300)) : false, "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
   }
   const kbMain = b => {
     const n = pendingIdx(b).length;
