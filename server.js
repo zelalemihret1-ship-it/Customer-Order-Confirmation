@@ -1638,13 +1638,17 @@ function identify(req) {
   const id = String(user.id), name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || id;
   const a = appAdmins.find(x => String(x.telegramId) === id);
   if (OWNER_IDS.includes(id)) return { role: "owner", name: (a && a.name) || name, telegramId: id, accountId: (a && a.accountId) || "", primary: ENV_OWNER_IDS.includes(id) };
-  return a ? { role: "admin", viewer: !!a.viewer, name: a.name || name, telegramId: id, accountId: a.accountId || "", perms: a.viewer ? ALL_PERMS.slice() : permsOf(a), rights: a.rights || {} } : { telegramId: id, name };
+  return a ? { role: "admin", viewer: !!a.viewer, name: a.name || name, telegramId: id, accountId: a.accountId || "", perms: a.viewer ? ALL_PERMS.slice() : permsOf(a), rights: a.rights || {}, adminAccess: !a.viewer && permsOf(a).includes("administration") } : { telegramId: id, name };
 }
 // ── v192 ADMIN SETTINGS: only the ORIGINAL main admin (Render env / setup key) sees and may use them ──
 // Assigned main admins keep full control of the daily work, but never the admin settings (Manage Admins, Setup & Checks,
 // Google Sheet connection, Start from ZERO / backups, assigned Telegram groups). View-only admins never see them either.
 const isPrimaryOwner = a => a?.role === "owner" && (!a.telegramId || a.primary === true);
-const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a);
+// v199: an assigned admin the main admin switched "🛡 Administration" ON for (Manage Admins → Section access) gets the Administration section too.
+const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a) || (a?.role === "admin" && !a.viewer && a.adminAccess === true);
+// only the original main admin may hand out / take back the Administration permission (no self-promotion)
+const canGrantAdmin = req => { const a = identify(req); return a.role === "open" || isPrimaryOwner(a); };
+const guardAdminPerm = (req, wanted, before) => { if (canGrantAdmin(req)) return wanted; const out = wanted.filter(p => p !== "administration"); if ((before || []).includes("administration")) out.push("administration"); return out; };
 // v193e: "Telegram groups" (order confirmation + rating groups): the original main admin, or an assigned admin the main admin switched it on for (default OFF, never view-only)
 // v195: EVERY admin (main admins and assigned admins, not view-only) assigns their OWN order-confirmation + rating Telegram groups.
 const canTgGroups = a => canAdminSettings(a) || ((a?.role === "admin" || a?.role === "owner") && !a.viewer);
@@ -1652,7 +1656,7 @@ const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.sta
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
-const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet", "tggroups", "driver"];
+const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet", "tggroups", "driver", "administration"];
 const DEFAULT_PERMS = ["orders", "customers", "greeting", "rating", "stories", "products", "stockview", "sheet"];
 function permsOf(rec) { // v184: "stockview" + "sheet" are new; admins saved before keep them until the main admin saves their access again
   if (!Array.isArray(rec?.perms)) return DEFAULT_PERMS.slice();
@@ -2396,7 +2400,7 @@ function accountFor(actor) {
 function setupAuth(req, res) {
   // The owner (setup key header, or an owner Telegram ID from the Mini App) may manage admins from inside the app.
   const me = identify(req);
-  if (me.role === "owner") {
+  if (me.role === "owner" || canAdminSettings(me)) {
     if (canAdminSettings(me)) return true;
     res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." }); return false;
   }
@@ -2572,7 +2576,7 @@ app.post("/api/setup/app-admins/add", async (req, res) => {
     const asMain = req.body?.main === true || req.body?.main === "1" || req.body?.main === "true" || !!prev?.main;
     const wantViewer = req.body?.viewer === true || req.body?.viewer === "1" || req.body?.viewer === "true" || (req.body?.viewer === undefined && !!prev?.viewer);
     const base = { ...(prev || {}) }; delete base.viewer;
-    const permList = req.body?.perms !== undefined ? cleanPerms(req.body.perms) : (prev ? permsOf(prev) : DEFAULT_PERMS.slice());
+    const permList = guardAdminPerm(req, req.body?.perms !== undefined ? cleanPerms(req.body.perms) : (prev ? permsOf(prev) : DEFAULT_PERMS.slice()), prev ? permsOf(prev) : []);
     appAdmins = appAdmins.filter(a => String(a.telegramId) !== telegramId).concat({ ...base, telegramId, name: name || prev?.name || "", accountId: prev?.accountId || "", perms: permList, permsVer: 3, ...(asMain ? { main: true } : {}), ...(wantViewer && !asMain ? { viewer: true } : {}) });
     added.push(name || telegramId);
   }
@@ -2626,7 +2630,7 @@ app.post("/api/setup/app-admins/set-perms", async (req, res) => {
   const telegramId = String(req.body?.telegramId || "").replace(/\D/g, "");
   const rec = appAdmins.find(a => String(a.telegramId) === telegramId);
   if (!rec) return res.status(404).json({ ok: false, error: "That admin was not found. Refresh the list and try again." });
-  rec.perms = cleanPerms(req.body?.perms); rec.permsVer = 3;
+  rec.perms = guardAdminPerm(req, cleanPerms(req.body?.perms), permsOf(rec)); rec.permsVer = 3;
   await saveAppAdmins();
   sheets.log("Admin access changed", (rec.name || rec.telegramId) + ": " + (rec.perms.join(", ") || "none"), identify(req).name || "Owner");
   res.json({ ok: true, perms: rec.perms, message: `✅ Access saved for ${rec.name || telegramId}: ${rec.perms.length ? rec.perms.join(", ") : "no sections"}. They see the change when they reopen the app.` });
@@ -2698,7 +2702,7 @@ app.post("/api/setup/app-admins/update", async (req, res) => {
     if (wantMain && !rec.main) { rec.main = true; delete rec.viewer; extra += " Now a MAIN ADMIN — they must reopen the app once."; sheets.log("Main admin added", rec.name || rec.telegramId, identify(req).name || "Owner"); }
     else if (!wantMain && rec.main) { delete rec.main; extra += " Main-admin rights removed."; sheets.log("Main admin removed", rec.name || rec.telegramId, identify(req).name || "Owner"); }
   }
-  if (req.body?.perms !== undefined) { rec.perms = cleanPerms(req.body.perms); rec.permsVer = 3; extra += " Section access updated."; sheets.log("Admin access changed", (rec.name || rec.telegramId) + ": " + (rec.perms.join(", ") || "none"), identify(req).name || "Owner"); }
+  if (req.body?.perms !== undefined) { rec.perms = guardAdminPerm(req, cleanPerms(req.body.perms), permsOf(rec)); rec.permsVer = 3; extra += " Section access updated."; sheets.log("Admin access changed", (rec.name || rec.telegramId) + ": " + (rec.perms.join(", ") || "none"), identify(req).name || "Owner"); }
   if (req.body?.viewer !== undefined) {
     const wantViewer = req.body.viewer === true || req.body.viewer === "1" || req.body.viewer === "true";
     if (wantViewer && (rec.main || OWNER_IDS.includes(oldId))) extra += " (Not set to view-only: a main admin can't be view-only.)";
@@ -3739,9 +3743,9 @@ async function customerBoughtFromStock(customerId, text, by) {
   try { await sheets.callerSave(callerSheetRow(rec)); } catch {}
   return true;
 }
-const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
-const driverModule = require("./driver").register(app, { requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
+const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
 const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, getAppAdmins: () => appAdmins });
 // ── v191 START FROM ZERO + BACKUP ───────────────────────────────────────────────────────────────────────────────
