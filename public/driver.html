@@ -127,7 +127,7 @@ function row(p){
   const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
   return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+'</div>'+
     '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
-    (p.balance>0?'<br>💰 Balance '+esc(p.balance)+' Birr':'')+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate?'<br>📅 '+esc(p.deliveryDate):'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
+    (p.balance>0?'<br>💰 Balance '+esc(p.balance)+' Birr':'')+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate?'<br>📅 '+esc(p.deliveryDate):'')+(sent&&p.whenDate?'<br>📅 '+esc(p.whenDate)+' · 🕒 '+esc(p.whenTime):'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
     '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
 }
 function chooserRow(p){
@@ -138,14 +138,21 @@ function chooserRow(p){
 const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)return x;}return (S.chooser||[]).find(i=>i.id===id);};
 
 // ── send to driver ──
+const pad2=n=>String(n).padStart(2,"0");
+function dDef(p){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||p.deliveryDate||"");if(m&&+m[1]>=2024)return m[0];const n=new Date();return n.getFullYear()+"-"+pad2(n.getMonth()+1)+"-"+pad2(n.getDate());}
+function tDef(p){return p.whenTime||"09:00";}
 function sendSheet(p){
   const cu=p.customer||{};
   open('<div class="hd"><b>🚚 Send to driver</b><button class="x" type="button">✕</button></div>'+
    '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
    '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
+   '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — fill both</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
+   '<div style="display:flex;gap:8px;margin-top:6px"><input type="date" id="drDate" value="'+esc(dDef(p))+'" style="flex:1.3;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"><input type="time" id="drTime" value="'+esc(tDef(p))+'" style="flex:1;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button></div>');
-  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim();const d=await api("/api/driver/send",{id:p.id,note});BUSY=false;close();take(d);};
+  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),dd=$("drDate").value,tt=$("drTime").value;
+    if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drDate"))($("drDate").value?$("drTime"):$("drDate")).style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
+    const d=await api("/api/driver/send",{id:p.id,note,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
 }
 // ── ✅ Delivered from the mini app ──
 function confirmDone(p){
@@ -209,5 +216,6 @@ setInterval(()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refre
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refresh();});
 refresh();
 </script>
+<script src="/emoji.js?v=197" defer></script>
 </body>
 </html>
