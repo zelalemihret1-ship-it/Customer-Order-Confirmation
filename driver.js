@@ -57,9 +57,9 @@ function register(app, ctx) {
     return acc;
   }
   const actorOfKey = key => key === "open" ? { role: "open", telegramId: "" } : { role: "admin", telegramId: key };
-  // v198: an admin who has not chosen a group of their own uses the group the MAIN admin assigned (own choice always wins).
+  // v198: the group the MAIN admin assigned is used for all admins (an admin's own choice only counts while the main admin has none).
   const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
-  const groupOf = (actor, kind) => (db.admins[keyOf(actor)] || {})[kind] || sharedGroup(kind);
+  const groupOf = (actor, kind) => sharedGroup(kind) || (db.admins[keyOf(actor)] || {})[kind] || null; // v201: the main admin's group is used for ALL admins
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
   const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
@@ -343,6 +343,8 @@ function register(app, ctx) {
     persist(); return true;
   }
 
+  // v201: the Telegram groups are chosen by the main admin and used for all admins
+  router.use(["/settings", "/settings/clear"], (req, res, next) => isOwnerA(req.actor) ? next() : res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin and used for all admins." }));
   router.post("/settings", (req, res) => {
     const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
     const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind === "delivered" ? "delivered" : "group", other = old[kind === "group" ? "delivered" : "group"];
