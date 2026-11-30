@@ -811,6 +811,7 @@ const sendHome = (req, res) => {
 app.get("/", sendHome);
 app.get(["/index.html", "/orders.html"], sendOrderForm);
 app.get("/setup.html", sendPage("setup.html", PAGE_SETUP));
+app.get("/groups.html", sendPage("groups.html", "<!doctype html><meta charset=utf-8><p>public/groups.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/callers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/reports.html", sendPage("reports.html", "<!doctype html><meta charset=utf-8><p>public/reports.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/workshop.html", sendPage("workshop.html", "<!doctype html><meta charset=utf-8><p>public/workshop.html is missing. Keep the public folder in the deploy.</p>"));
@@ -1643,10 +1644,13 @@ function identify(req) {
 // Google Sheet connection, Start from ZERO / backups, assigned Telegram groups). View-only admins never see them either.
 const isPrimaryOwner = a => a?.role === "owner" && (!a.telegramId || a.primary === true);
 const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a);
+// v193e: "Telegram groups" (order confirmation + rating groups): the original main admin, or an assigned admin the main admin switched it on for (default OFF, never view-only)
+const canTgGroups = a => canAdminSettings(a) || (a?.role === "admin" && !a.viewer && (a.perms || []).includes("tggroups"));
+const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 Telegram groups are only for the main admin." });
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
-const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet"];
+const ALL_PERMS = ["orders", "customers", "greeting", "rating", "stories", "reports", "workshop", "material", "products", "stockview", "sheet", "tggroups"];
 const DEFAULT_PERMS = ["orders", "customers", "greeting", "rating", "stories", "products", "stockview", "sheet"];
 function permsOf(rec) { // v184: "stockview" + "sheet" are new; admins saved before keep them until the main admin saves their access again
   if (!Array.isArray(rec?.perms)) return DEFAULT_PERMS.slice();
@@ -1667,6 +1671,7 @@ function cleanPerms(v) { const arr = Array.isArray(v) ? v : String(v || "").spli
 // which section an API path belongs to (null = open to every assigned admin)
 function permNeeded(url) {
   const p = String(url || "").split("?")[0];
+  if (p.startsWith("/api/notify-groups")) return ["tggroups"];
   if (p.startsWith("/api/reports")) return ["reports"];
   if (p === "/api/stock") return ["stockview", "reports", "workshop"]; // v184 Stock view
   if (p.startsWith("/api/products")) return ["products"]; // v191: the Products page is its own switch (Move / Sold / Restock are per-admin rights)
@@ -1697,7 +1702,7 @@ app.get("/api/me", (req, res) => {
   const error = a.role ? "" : (!a.telegramId
     ? "Telegram identity was not received. Open AMBAR Furniture from its Telegram bot menu button, not a normal browser tab."
     : `Telegram account ${a.telegramId} is not authorized. Add this exact numeric ID to MAIN_ADMIN_TELEGRAM_ID (or OWNER_TELEGRAM_IDS) in Render, then redeploy.`);
-  res.json({ ok: true, enforced: accessEnforced(), role: a.role || "", viewer: !!a.viewer, perms: a.role === "owner" ? ALL_PERMS : (a.perms || []), name: a.name || "", telegramId: a.telegramId || "", primary: !!a.primary || (a.role === "owner" && !a.telegramId), settings: canAdminSettings(a), error });
+  res.json({ ok: true, enforced: accessEnforced(), role: a.role || "", viewer: !!a.viewer, perms: a.role === "owner" ? ALL_PERMS : (a.perms || []), name: a.name || "", telegramId: a.telegramId || "", primary: !!a.primary || (a.role === "owner" && !a.telegramId), settings: canAdminSettings(a), groupsAccess: canTgGroups(a), error });
 });
 const ownerOnly = (req, res, next) => (req.actor?.role === "admin") ? res.status(403).json({ ok: false, error: "Owner only." }) : next();
 function inlineId_ref(callback, connectionId, chatId) {
@@ -1879,12 +1884,12 @@ function parseGroupRef(x) {
   return null;
 }
 const groupKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
-const groupLabel = g => g ? (g.title || (/^-/.test(String(g.chat)) ? "Group " + g.chat : "@" + String(g.chat).replace(/^@/, ""))) + (g.topic ? " › topic " + g.topic : "") : "";
+const groupLabel = g => g ? (g.title || (/^-/.test(String(g.chat)) ? "Group " + g.chat : "@" + String(g.chat).replace(/^@/, ""))) + (g.topic ? " › " + (g.topicTitle || "topic " + g.topic) : "") : "";
 const isGroupChatId = id => /^-/.test(String(id)) || /^@/.test(String(id));
 function cleanNotifyGroup(x) {
   const pl = parseGroupRef(x?.chat); if (!pl) return null;
   const topic = Number(x.topic);
-  return { chat: pl.chat, title: String(x.title || "").slice(0, 80), topic: Number.isInteger(topic) && topic > 1 ? topic : 0 };
+  return { chat: pl.chat, title: String(x.title || "").slice(0, 80), topic: Number.isInteger(topic) && topic > 1 ? topic : 0, topicTitle: String(x.topicTitle || "").slice(0, 80) };
 }
 async function loadNotifyGroups() {
   let v = null;
@@ -2389,18 +2394,61 @@ function telegramLoginError(error) {
   if (/NETWORK|TIMEOUT|CONNECTION/.test(code)) return "Could not reach Telegram. Check the server's internet connection and try Send code again.";
   return raw;
 }
-app.use("/api/notify-groups", requireAccess, primaryOnly);
+app.use("/api/notify-groups", requireAccess, groupsOnly);
 app.get("/api/notify-groups", (req, res) => res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate) }));
 app.post("/api/notify-groups/set", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
-  const pl = parseGroupRef(req.body?.link); if (!pl) return res.json({ ok: false, error: "Paste the group link, @username or the group id (-100…)." });
-  const typed = Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic: its number, or a topic link
+  const pick = req.body?.group && typeof req.body.group === "object" ? req.body.group : null;
+  const pl = parseGroupRef(pick ? pick.chat : req.body?.link); if (!pl) return res.json({ ok: false, error: "Choose a group, or paste the group link, @username or the group id (-100…)." });
+  const typed = pick ? Number(pick.topic) : Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic
   const topic = typed > 1 ? typed : (pl.nums.length ? pl.nums[0] : 0);
   let title = ""; try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return res.json({ ok: false, error: groupError(e) }); }
-  notifyGroups[kind] = cleanNotifyGroup({ chat: pl.chat, title, topic });
+  notifyGroups[kind] = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle });
   await saveNotifyGroups();
   sheets.log(kind === "order" ? "Order confirmation group set" : "Rating group set", groupLabel(notifyGroups[kind]), identify(req).name || "Owner");
   res.json({ ok: true, order: notifyGroups.order, rate: notifyGroups.rate, orderName: groupLabel(notifyGroups.order), rateName: groupLabel(notifyGroups.rate), message: `✅ ${kind === "order" ? "Order confirmation" : "Rating"} group saved: ${groupLabel(notifyGroups[kind])}` });
+});
+// v193e: the same group picker as the Workshop page — "Choose from my groups" / topics / paste a link (uses the admin's own connected Telegram account)
+function tgAccountOfActor(actor) { try { return accountFor(actor); } catch { return null; } }
+async function tgTopicsOf(acc, chat) {
+  const { Api } = require("telegram");
+  const key = /^-?\d+$/.test(chat) ? require("big-integer")(chat) : "@" + chat;
+  let entity; try { entity = await acc.client.getEntity(key); } catch (e) { await acc.client.getDialogs({ limit: 500 }); entity = await acc.client.getEntity(key); }
+  const title = String(entity.title || entity.firstName || "").slice(0, 80);
+  if (!entity.forum) return { forum: false, title, topics: [] };
+  const r = await acc.client.invoke(new Api.channels.GetForumTopics({ channel: entity, offsetDate: 0, offsetId: 0, offsetTopic: 0, limit: 100 }));
+  const topics = (r.topics || []).filter(t => t.className === "ForumTopic").map(t => ({ id: Number(t.id), title: String(t.title || "").slice(0, 60), closed: !!t.closed }));
+  if (!topics.some(t => t.id === 1)) topics.unshift({ id: 1, title: "General", closed: false });
+  return { forum: true, title, topics: topics.sort((a, b) => a.id - b.id) };
+}
+const tgPickError = e => { const m = String(e?.errorMessage || e?.message || e || ""); return /FLOOD_WAIT|Too Many/i.test(m) ? "Telegram asked to slow down. Try again in a few minutes." : /USERNAME_NOT_OCCUPIED|USERNAME_INVALID/i.test(m) ? "No Telegram group with this username exists." : /PEER_ID_INVALID|Cannot find any entity|not found/i.test(m) ? "Your Telegram account cannot see that group. Join it with your own account, or pick it from the list." : /AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m) ? "Your Telegram connection expired. Connect your Telegram account again." : m.slice(0, 160) || "Could not reach Telegram."; };
+app.post("/api/notify-groups/dialogs", async (req, res) => {
+  const acc = tgAccountOfActor(req.actor);
+  if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected, so the group list cannot be shown. Paste the group link instead." });
+  try {
+    const ds = await acc.client.getDialogs({ limit: 400 });
+    const groups = ds.filter(d => d.isGroup || d.isChannel).map(d => ({ chat: String(d.id), title: String(d.title || d.name || "").slice(0, 80), forum: !!d.entity?.forum })).filter(x => /^-\d+$/.test(x.chat)).sort((a, b) => Number(b.forum) - Number(a.forum) || a.title.localeCompare(b.title)).slice(0, 250);
+    res.json({ ok: true, groups });
+  } catch (e) { res.json({ ok: false, error: tgPickError(e) }); }
+});
+app.post("/api/notify-groups/topics", async (req, res) => {
+  const acc = tgAccountOfActor(req.actor);
+  if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Paste a link of the topic instead." });
+  const pl = parseGroupRef(req.body?.chat); if (!pl) return res.json({ ok: false, error: "This group could not be read." });
+  try { res.json({ ok: true, chat: pl.chat, ...(await tgTopicsOf(acc, pl.chat)) }); } catch (e) { res.json({ ok: false, error: tgPickError(e) }); }
+});
+app.post("/api/notify-groups/resolve", async (req, res) => {
+  const raw = String(req.body?.link || "").trim();
+  const m = raw.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").split(/[/?#]/).filter(Boolean);
+  if (m[0] === "joinchat" || /^\+/.test(m[0] || "")) return res.json({ ok: false, error: "An invite link (t.me/+…) cannot be used. Open the group, long-press any message → Copy link, and paste THAT link — or choose the group from the list." });
+  const pl = parseGroupRef(raw); if (!pl) return res.json({ ok: false, error: "This is not a Telegram group link, @username or id." });
+  const acc = tgAccountOfActor(req.actor);
+  if (!acc?.ready) return res.json({ ok: true, unchecked: true, chat: pl.chat, title: /^-?\d/.test(pl.chat) ? "" : "@" + pl.chat, topic: pl.nums.length >= 2 ? pl.nums[0] : 0, topicTitle: "", forum: null, topics: [] });
+  try {
+    const t = await tgTopicsOf(acc, pl.chat); let topic = 0, topicTitle = "";
+    if (t.forum) { const hit = t.topics.find(x => x.id === (pl.nums[0] || 0)); if (hit) { topic = hit.id > 1 ? hit.id : 0; topicTitle = hit.title; } }
+    res.json({ ok: true, chat: pl.chat, title: t.title, topic, topicTitle, forum: t.forum, topics: t.topics });
+  } catch (e) { res.json({ ok: false, error: tgPickError(e) }); }
 });
 app.post("/api/notify-groups/test", async (req, res) => {
   const g = notifyGroups[String(req.body?.kind || "")]; if (!g) return res.json({ ok: false, error: "Choose the group first." });
