@@ -109,14 +109,8 @@ async function api(path,body){
 }
 function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
 function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textContent=text;m.scrollIntoView({block:"nearest"});if(kind!=="bad"&&kind!=="warn")setTimeout(()=>{if(m.textContent===text)m.className="msg";},6000);}
-function printOffer(ids){ // v204: after sending, offer the QR labels (small QR + customer name + IDs)
-  if(!ids||!ids.length)return;
-  setTimeout(()=>{open('<div class="hd"><b>✅ Sent to the workshop</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6">Print the QR label'+(ids.length===1?"":"s")+' (<b>'+ids.length+'</b>) for the paper?</p><div class="btns"><button class="btn" id="lbGo" type="button">🖨 Print labels</button><button class="btn sec" id="lbNo" type="button">Not now</button></div>');
-    $("lbGo").onclick=()=>{location.href="/label.html?ids="+encodeURIComponent(ids.join(","));};$("lbNo").onclick=close;},50);
-}
 function take(d,okMsg){ // apply a server answer (it carries a fresh state)
   if(d&&d.orders)S=d;
-  if(d&&d.ok!==false&&d.labelIds&&d.labelIds.length)printOffer(d.labelIds);
   if(d&&d.ok===false)say(d.error||"Something went wrong.","bad");
   else{if(d&&d.warning)say(d.warning,"warn");else if(d&&(d.message||okMsg))say(d.message||okMsg,"ok");}
   render();
