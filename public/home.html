@@ -217,6 +217,12 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
   </div>
 
   <div class="own hide">
+    <div class="sec">Telegram connections<span class="badge">Live</span></div>
+    <div class="list" style="margin-bottom:14px">
+      <div class="row"><div><b>🧾 Customer order confirmation group</b><span class="d" id="tcOrder">⚪ Checking…</span></div></div>
+      <div class="row"><div><b>⭐ Customer rating group</b><span class="d" id="tcRate">⚪ Checking…</span></div></div>
+      <div class="row"><button type="button" id="tcBtn" style="border:0;background:#e1f0ea;color:var(--brand);font-weight:800;border-radius:12px;padding:9px 14px;font-family:inherit;cursor:pointer">🔄 Check</button><a href="/setup.html" style="margin-left:auto;color:var(--brand);font-weight:700;font-size:13px;text-decoration:none">Assign groups ›</a></div>
+    </div>
     <div class="sec">Administration<span class="badge">Main admin only</span></div>
     <div class="admin"><div class="grid">
       <a class="at" href="/orders.html?open=cfg"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-bolt"/></svg><div><b>Connect Google Sheet</b><span class="d">One click · all data</span></div></a>
@@ -318,5 +324,12 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
 })();
 </script>
 <script src="/app.js?v=118"></script>
+<script>
+(function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
+function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
+async function chk(){const a=document.getElementById("tcOrder"),b=document.getElementById("tcRate");if(!a)return;a.textContent=b.textContent="⚪ Checking…";
+ try{const r=await fetch("/api/notify-groups/status");const d=await r.json();if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);}else{a.textContent=b.textContent="🔒 "+((d&&d.error)||"Main admin only");}}catch(e){a.textContent=b.textContent="🔴 Could not check";}}
+document.addEventListener("DOMContentLoaded",()=>{const bt=document.getElementById("tcBtn");if(bt)bt.onclick=chk;chk();});})();
+</script>
 </body>
 </html>
