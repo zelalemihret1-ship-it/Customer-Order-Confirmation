@@ -1,5 +1,9 @@
 # AMBAR Furniture — Changelog
 
+## v193p — Buttons always reach the customer
+- Order: (1) card with buttons from the admin's account, (2) "Please answer your order below" + buttons from the admin's account (inline mode), (3) NEW: if Telegram refuses that, the AMBAR bot sends the same message with the same 4 buttons into the customer's chat (needs the customer to have pressed Start in the bot). The plain link stays off.
+- File: `server.js`.
+
 ## v193o — Buttons only, never the plain link
 - The plain answer link is no longer sent by default. The customer gets the card and the "👇 Please answer your order below" message with the 🔗 / ✅ Confirm / ❌ Reject / 💬 Comment buttons (from the admin's own account via the bot's inline mode). If that fails after 4 tries the app shows the exact reason instead of silently sending a link. To bring the link back as a last resort set `ANSWER_LINK_FALLBACK=1` in Render.
 - The inline query is answered from memory first (no slow database reload), which was the likely reason the buttons message timed out.
