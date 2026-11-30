@@ -490,7 +490,7 @@ function register(app, ctx) {
   router.use((req, res, next) => hasPerm(req.actor, "workshop") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "30mb" }));
   // v191: what each route needs (the main admin turns these on/off per admin)
-  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
+  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
   router.get("/peek", (req, res) => res.json({ ok: true, codes: peekIds(parseInt(req.query.n, 10) || 1, clip(req.query.ptype, 40)) })); // the Product IDs the next pieces will get
@@ -661,6 +661,24 @@ function register(app, ctx) {
       if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
     }
     res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
+  });
+  // v203: choose several saved models, adjust each one's measurements / quantities, review everything, then send ALL in one go (one workshop post per measurement, as before)
+  router.post("/catalog/order-many", async (req, res) => {
+    const list = (Array.isArray(req.body?.orders) ? req.body.orders : []).slice(0, 30);
+    if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product." });
+    let sent = 0; const codes = [], errs = [];
+    for (const o of list) {
+      const c = db.catalog.find(x => x.id === String(o?.id || ""));
+      if (!c) { errs.push("A model was not found."); continue; }
+      const items = (Array.isArray(o.items) ? o.items : []).map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
+      if (!items.length) continue;
+      if (items.some(x => !x.size)) { errs.push(c.model + ": type the measurement."); continue; }
+      for (const it of items) {
+        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, capacity: it.capacity });
+        if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { errs.push(c.model + ": " + (r.error || "not sent")); break; }
+      }
+    }
+    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
   });
   router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
   router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
