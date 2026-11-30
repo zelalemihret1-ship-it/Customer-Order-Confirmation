@@ -58,7 +58,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .pbar-add{border:0;border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));cursor:pointer;font-family:inherit;box-shadow:0 3px 10px rgba(15,61,48,.25)}
 .pbar-s{display:flex;align-items:center;gap:8px;margin-top:10px;background:#f3f5f8;border:1px solid #e6e9ee;border-radius:12px;padding:0 11px}.pbar-s span{font-size:13px;opacity:.6}
 .pbar-s input{border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 0!important;font-size:14px!important}
-.dg{flex:none;width:28px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.srow{background:#fff;border-radius:12px;transition:box-shadow .15s}
+.dg{flex:none;width:28px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.srow{background:#fff;border-radius:12px;transition:box-shadow .15s;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.srow input,.srow textarea{-webkit-user-select:text;user-select:text}
 .bigc .dgc{position:absolute;top:6px;left:6px;z-index:2;width:34px;height:34px;background:rgba(255,255,255,.92);border-radius:11px;box-shadow:0 2px 8px rgba(0,0,0,.18)}.it.srow{align-items:center}
 .gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
 </style>
@@ -262,25 +262,41 @@ function drawPhotos(){
   $("pvBox").querySelectorAll("[data-pn]").forEach(b=>b.onclick=()=>{NEWP.splice(+b.dataset.pn,1);drawPhotos();});
 }
 
-// hold the ⠿ handle and move to re-arrange rows (touch + mouse)
+// hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
 function makeSortable(box,onDrop){
-  let row=null,timer=null,on=false,sy=0;
-  const clear=()=>{clearTimeout(timer);const was=on&&row;if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";}row=null;on=false;if(was&&onDrop)onDrop();};
-  box.addEventListener("pointerdown",e=>{
-    const h=e.target.closest(".dg");if(!h||!box.contains(h))return;
-    row=h.closest(".srow");sy=e.clientY;const id=e.pointerId;
-    timer=setTimeout(()=>{on=true;row.style.opacity=".85";row.style.boxShadow="0 6px 18px rgba(0,0,0,.18)";try{h.setPointerCapture(id);}catch{}if(navigator.vibrate)try{navigator.vibrate(15);}catch{}},220);
-  });
-  box.addEventListener("pointermove",e=>{
-    if(!row)return;
-    if(!on){if(Math.abs(e.clientY-sy)>8){clearTimeout(timer);row=null;}return;}
-    e.preventDefault();
-    const sibs=[...box.querySelectorAll(".srow")].filter(r=>r!==row);
-    const grid=!!box.dataset.grid;for(const r of sibs){const b=r.getBoundingClientRect();if(e.clientY>b.top&&e.clientY<b.bottom&&(!grid||(e.clientX>b.left&&e.clientX<b.right))){const first=grid?e.clientX<b.left+b.width/2:e.clientY<b.top+b.height/2;if(first)box.insertBefore(row,r);else box.insertBefore(row,r.nextSibling);break;}}
-    row.style.transform="translateY("+Math.max(-6,Math.min(6,e.clientY-(row.getBoundingClientRect().top+row.offsetHeight/2)))+"px)";
-  });
-  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>box.addEventListener(t,clear));
-  box.addEventListener("touchmove",e=>{if(on)e.preventDefault();},{passive:false});
+  let row=null,timer=null,on=false,sx=0,sy=0,suppress=false;
+  const IX="button,input,select,textarea,a,label";
+  const reset=()=>{if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";row.style.zIndex="";row.style.position=row.dataset.pos||"";}};
+  const place=(x,y)=>{
+    const grid=!!box.dataset.grid;
+    for(const r of [...box.querySelectorAll(".srow")]){
+      if(r===row)continue;const b=r.getBoundingClientRect();
+      if(y>b.top&&y<b.bottom&&(!grid||(x>b.left&&x<b.right))){const first=grid?x<b.left+b.width/2:y<b.top+b.height/2;box.insertBefore(row,first?r:r.nextSibling);break;}
+    }
+  };
+  const end=()=>{
+    clearTimeout(timer);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",end);
+    const was=on&&row;reset();row=null;on=false;
+    if(was){suppress=true;setTimeout(()=>{suppress=false;},400);if(onDrop)onDrop();}
+  };
+  const mm=e=>{if(!row)return;if(!on){if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8){clearTimeout(timer);row=null;}return;}e.preventDefault();place(e.clientX,e.clientY);};
+  const begin=()=>{if(!row)return;on=true;row.style.opacity=".88";row.style.boxShadow="0 8px 22px rgba(0,0,0,.22)";row.style.zIndex="5";if(navigator.vibrate)try{navigator.vibrate(18);}catch{}};
+  const start=(t,x,y,touch)=>{
+    const r=t.closest(".srow");if(!r||!box.contains(r))return;
+    const h=t.closest(".dg");if(!h&&t.closest(IX))return;
+    row=r;sx=x;sy=y;on=false;clearTimeout(timer);timer=setTimeout(begin,h?120:380);
+    if(!touch){document.addEventListener("mousemove",mm);document.addEventListener("mouseup",end);}
+  };
+  box.addEventListener("mousedown",e=>{if(e.button===0)start(e.target,e.clientX,e.clientY,false);});
+  box.addEventListener("touchstart",e=>{const t=e.touches[0];start(e.target,t.clientX,t.clientY,true);},{passive:true});
+  box.addEventListener("touchmove",e=>{
+    if(!row)return;const t=e.touches[0];
+    if(!on){if(Math.abs(t.clientX-sx)+Math.abs(t.clientY-sy)>8){clearTimeout(timer);row=null;}return;}
+    e.preventDefault();place(t.clientX,t.clientY);
+  },{passive:false});
+  box.addEventListener("touchend",end);box.addEventListener("touchcancel",end);
+  box.addEventListener("contextmenu",e=>{if(on||row)e.preventDefault();});
+  box.addEventListener("click",e=>{if(suppress){e.stopPropagation();e.preventDefault();}},true);
 }
 const DG='<span class="dg" title="Hold and move">⠿</span>';
 // add (item=null) or edit (item=saved model) a Standard / Custom product
