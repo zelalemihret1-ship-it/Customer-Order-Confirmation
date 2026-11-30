@@ -508,12 +508,12 @@ async function showQrView(id,name){
 window.AMBAR_adminQr=async()=>{const me=await api("/api/me");if(!me.telegramId){alert("Open the app from Telegram to connect your own account.");return;}ov.style.display="block";showQrView(String(me.telegramId),me.name||"My account");};
 async function render(keepMsg){stopQr();
   const me=await api("/api/me");
-  if(me.role!=="owner"||me.settings===false){
+  if((me.role!=="owner"&&!(me.role==="admin"&&me.settings===true))||me.settings===false){
     box.innerHTML='<h2>⚙️ Admin Control</h2><p>Admin settings are only for the main admin. Enter the owner key (ADMIN_SETUP_KEY):</p><input id="acKey" type="password" placeholder="Owner key"><button data-a="key">Enter</button><button class="grey" data-a="close">Close</button><div id="acMsg" class="msg"></div>';return;}
   const a=await api("/api/setup/app-admins");
   if(!a.ok){box.innerHTML='<p class="bad">'+esc(a.error)+'</p><button class="grey" data-a="close">Close</button>';return;}
 
-  const PERMS=[["orders","📦","Orders","Create and send order cards"],["customers","👥","Customers","Customer ID list"],["greeting","💬","First Greeting","Welcome message"],["rating","⭐","Ratings","Delivered orders and reviews"],["stories","📸","Weekly Story","Story planner"],["reports","📊","Reports","Workflow · Stock · Material"],["workshop","🛠","Workshop","Send order + readymade products to the workshop group"],["material","🧱","Material","Cut · Add · Edit materials (changes need main-admin confirmation)"],["products","📋","Products","Workshop · Stock · Sold list: move, sell, restock"],["stockview","🖼","Stock view","Home → Stock view: products in stock with photos"],["sheet","📄","Open Google Sheet","The Open Google Sheet button on Home"],["tggroups","📨","Telegram groups","Own order confirmation + rating groups (every admin has this by default)"],["driver","🚚","Driver","Home → Driver: send products to the driver group · Delivered"]];
+  const PERMS=[["orders","📦","Orders","Create and send order cards"],["customers","👥","Customers","Customer ID list"],["greeting","💬","First Greeting","Welcome message"],["rating","⭐","Ratings","Delivered orders and reviews"],["stories","📸","Weekly Story","Story planner"],["reports","📊","Reports","Workflow · Stock · Material"],["workshop","🛠","Workshop","Send order + readymade products to the workshop group"],["material","🧱","Material","Cut · Add · Edit materials (changes need main-admin confirmation)"],["products","📋","Products","Workshop · Stock · Sold list: move, sell, restock"],["stockview","🖼","Stock view","Home → Stock view: products in stock with photos"],["sheet","📄","Open Google Sheet","The Open Google Sheet button on Home"],["tggroups","📨","Telegram groups","Own order confirmation + rating groups (every admin has this by default)"],["driver","🚚","Driver","Home → Driver: send products to the driver group · Delivered"],["administration","🛡","Administration","Home → Administration: Google Sheet · Manage Admins · Setup &amp; Checks · Start from ZERO (only the original main admin can give this)"]];
   const tiles=(prefix,sel)=>'<div class="tiles">'+PERMS.map(p=>'<label class="tile"><input type="checkbox" id="'+prefix+p[0]+'"'+(sel.includes(p[0])?' checked':'')+'><span class="ic">'+p[1]+'</span><span><b>'+p[2]+'</b><small>'+p[3]+'</small></span></label>').join("")+'</div>';
   // v191: per-admin ACTION rights for every part except the five customer-side ones (saved on tap; nothing chosen = allowed)
   const PR=a.partRights||{},PTITLE={workshop:"🛠 Workshop",products:"📋 Products",driver:"🚚 Driver"};
@@ -569,7 +569,7 @@ ov.addEventListener("click",async e=>{
   if(act==="qr"){await showQrView(String(b.dataset.id),b.dataset.name||"");return;}
   if(act==="qrpw"){const d=await api("/api/setup/app-admins/qr-password",{telegramId:b.dataset.id,password:val("qrPwIn")});say(d);return;}
   if(act==="qrback"){stopQr();try{await api("/api/setup/app-admins/qr-cancel",{telegramId:b.dataset.id});}catch{}await render();return;}
-  if(act==="key"){try{localStorage.setItem("ownerKey",val("acKey"));}catch{}await render();const me=await api("/api/me");if(me.role!=="owner")say({ok:false,error:"Wrong owner key."});return;}
+  if(act==="key"){try{localStorage.setItem("ownerKey",val("acKey"));}catch{}await render();const me=await api("/api/me");if(me.role!=="owner"&&me.settings!==true)say({ok:false,error:"Wrong owner key."});return;}
   if(act==="addperson"){const d=await api("/api/setup/app-admins/add",{telegramId:val("nId"),main:!!(document.getElementById("nMain")||{}).checked,viewer:!!(document.getElementById("nViewer")||{}).checked,perms:window.__acPerms("np_")});await render();say(d);return;}
   if(act==="setmain"){const make=b.dataset.main==="1";if(!confirm(make?"Make this person a MAIN ADMIN?\n\nThey get the same full control as you: manage admins, Google Sheet, Start from ZERO, all stories, everything.":"Remove main-admin rights from this person? They stay a normal assigned admin."))return;const d=await api("/api/setup/app-admins/set-main",{telegramId:b.dataset.id,main:make});await render();say(d);return;}
   if(act==="setview"){const on=b.dataset.view==="1";if(!confirm(on?"Make this person VIEW-ONLY?\n\nThey can watch orders, customers and stories but cannot create, edit, send or delete anything.":"Allow this person to create and edit again?"))return;const d=await api("/api/setup/app-admins/set-viewer",{telegramId:b.dataset.id,viewer:on});await render();say(d);return;}
@@ -583,7 +583,7 @@ ov.addEventListener("click",async e=>{
   if(act==="delperson"){if(!confirm("Delete this admin? They will lose access."))return;const d=await api("/api/setup/app-admins/remove",{telegramId:b.dataset.id});await render();say(d);return;}
   }catch(err){say({ok:false,error:err.message});}
 });
-(async()=>{try{const m=await api("/api/me");if(m.role==="owner")document.getElementById("acOpen").style.display="block";}catch{}})();
+(async()=>{try{const m=await api("/api/me");if(m.role==="owner"||(m.role==="admin"&&m.settings===true))document.getElementById("acOpen").style.display="block";}catch{}})();
 document.getElementById("acOpen").onclick=()=>{ov.style.display="block";box.innerHTML="Loading…";render();};
 })();
 </script>
@@ -656,7 +656,7 @@ document.getElementById("shNew").onclick=()=>{
   const w=window.Telegram?.WebApp;if(w&&w.showConfirm){w.showConfirm(msg,ok=>{if(ok)go();});}else if(confirm(msg))go();
 };
 window.AMBAR_openSheetTab=async(which)=>{await status();const u=which==="graphs"?st.graphsUrl:which==="summary"?st.summaryUrl:st.url;if(u)openExternal(u);else alert("The Google Sheet is not connected yet.");};
-(async()=>{try{const m=await api("/api/me");if(m.role==="owner"||m.role==="admin"){bar.style.display="flex";shOwner=m.role==="owner";if(!shOwner)document.getElementById("shCfg").style.display="none";else document.getElementById("shNew").style.display="inline-block";}}catch{}})();
+(async()=>{try{const m=await api("/api/me");if(m.role==="owner"||m.role==="admin"){bar.style.display="flex";shOwner=m.role==="owner"||(m.role==="admin"&&m.settings===true);if(!shOwner)document.getElementById("shCfg").style.display="none";else document.getElementById("shNew").style.display="inline-block";}}catch{}})();
 })();
 </script>
 <button id="myOpen" style="display:none;position:fixed;left:10px;bottom:10px;z-index:9998;padding:10px 14px;border:0;border-radius:24px;background:#0a7d2c;color:#fff;font:600 14px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)">🔗 Connect my Telegram account</button>
@@ -720,7 +720,7 @@ const items=()=>{
   L.push('<button class="main" data-c="stories">📸 Weekly Story (7 photos or videos · one per day)</button>');
   L.push('<h4>Google Sheet</h4>');
   L.push('<button class="main" data-c="sheet">📊 Open Google Sheet</button>');
-  if(role==="owner"&&canSet){
+  if((role==="owner"||role==="admin")&&canSet){
     L.push('<button data-c="cfg">⚡ Connect Google Sheet (one click · all data)</button>');
     L.push('<button class="warn" data-c="zero">🗑 Start from ZERO (backup first · keeps orders &amp; customers)</button>');
     L.push('<button data-c="zerobk">💾 Backups &amp; restore</button>');
