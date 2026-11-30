@@ -1708,6 +1708,26 @@ app.get("/api/me", (req, res) => {
     : `Telegram account ${a.telegramId} is not authorized. Add this exact numeric ID to MAIN_ADMIN_TELEGRAM_ID (or OWNER_TELEGRAM_IDS) in Render, then redeploy.`);
   res.json({ ok: true, enforced: accessEnforced(), role: a.role || "", viewer: !!a.viewer, perms: a.role === "owner" ? ALL_PERMS : (a.perms || []), name: a.name || "", telegramId: a.telegramId || "", primary: !!a.primary || (a.role === "owner" && !a.telegramId), settings: canAdminSettings(a), groupsAccess: canTgGroups(a), error });
 });
+// v197: the photo in the round logo at the top of Home. Main admins change it from the Home page (tap the logo); every admin sees it.
+const BRAND_LOGO_FILE = path.join(BUSINESS_STORE_DIR, "brand-logo.json");
+let brandLogo = null; // data URL, "" = none
+async function loadBrandLogo() {
+  if (brandLogo !== null) return brandLogo;
+  let v = null;
+  if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "brand_logo").maybeSingle(); if (data?.value && typeof data.value.image === "string") v = data.value.image; } catch {} }
+  if (v === null) { try { v = String(JSON.parse(fs.readFileSync(BRAND_LOGO_FILE, "utf8")).image || ""); } catch { v = ""; } }
+  return (brandLogo = v);
+}
+app.get("/api/brand-logo", requireAccess, async (req, res) => { res.set("Cache-Control", "no-store"); res.json({ ok: true, image: await loadBrandLogo(), canChange: req.actor?.role === "owner" || req.actor?.role === "open" }); });
+app.post("/api/brand-logo", requireAccess, async (req, res) => {
+  if (!(req.actor?.role === "owner" || req.actor?.role === "open")) return res.status(403).json({ ok: false, error: "🔒 Only a main admin can change the logo photo." });
+  const img = req.body?.clear ? "" : String(req.body?.image || "");
+  if (img && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 700000)) return res.status(400).json({ ok: false, error: "Choose a normal photo (JPG, PNG or WEBP)." });
+  brandLogo = img;
+  try { fs.mkdirSync(path.dirname(BRAND_LOGO_FILE), { recursive: true }); fs.writeFileSync(BRAND_LOGO_FILE, JSON.stringify({ image: img })); } catch {}
+  if (supabase) { try { await supabase.from("app_settings").upsert({ key: "brand_logo", value: { image: img }, updated_at: new Date().toISOString() }); } catch {} }
+  res.json({ ok: true, image: img, message: img ? "✅ Logo photo saved." : "Logo photo removed." });
+});
 const ownerOnly = (req, res, next) => (req.actor?.role === "admin") ? res.status(403).json({ ok: false, error: "Owner only." }) : next();
 function inlineId_ref(callback, connectionId, chatId) {
   if (callback.inline_message_id) return { inline_message_id: callback.inline_message_id };
