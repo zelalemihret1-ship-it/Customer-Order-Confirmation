@@ -1652,8 +1652,10 @@ const canGrantAdmin = req => { const a = identify(req); return a.role === "open"
 const guardAdminPerm = (req, wanted, before) => { if (canGrantAdmin(req)) return wanted; const out = wanted.filter(p => p !== "administration"); if ((before || []).includes("administration")) out.push("administration"); return out; };
 // v193e: "Telegram groups" (order confirmation + rating groups): the original main admin, or an assigned admin the main admin switched it on for (default OFF, never view-only)
 // v195: EVERY admin (main admins and assigned admins, not view-only) assigns their OWN order-confirmation + rating Telegram groups.
-const canTgGroups = a => canAdminSettings(a) || ((a?.role === "admin" || a?.role === "owner") && !a.viewer);
-const groupsOnly = (req, res, next) => canTgGroups(req.actor) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 View-only admins cannot change Telegram groups." });
+// v201: every admin SEES the groups; only main admins (original + assigned) choose / test / remove them.
+const canTgGroups = a => ["owner", "admin", "open"].includes(a?.role);
+const groupsOnly = (req, res, next) => !canTgGroups(req.actor) ? res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 No access." })
+  : (req.method === "GET" || ["owner", "open"].includes(req.actor.role)) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 The Telegram groups are chosen by the main admin and used for all admins." });
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
@@ -1921,11 +1923,11 @@ function allAdminChatIds(order) {
 const NOTIFY_GROUPS_FILE = path.join(__dirname, "data", "notify-groups.json");
 // v195: notifyGroups.order / .rate = the MAIN admin's groups (also the fallback); notifyGroups.byAdmin[telegramId] = { order, rate } = an assigned admin's OWN groups.
 let notifyGroups = { order: null, rate: null, byAdmin: {} };
-const groupScope = a => (a && a.telegramId && !isPrimaryOwner(a)) ? String(a.telegramId) : ""; // "" = main admin / open mode
+const groupScope = a => ""; // v201: ONE set of groups for everybody — the ones the main admin assigned (per-admin groups from v195 are no longer used)
 const groupsOf = a => { const k = groupScope(a); return k ? (notifyGroups.byAdmin[k] || { order: null, rate: null }) : notifyGroups; };
 // which group an order's message goes to: the group of the admin who created the order, else the main admin's group
-const groupFor = (order, kind) => { const id = String(order?.createdByTelegramId || ""); return (id && notifyGroups.byAdmin[id]?.[kind]) || notifyGroups[kind] || null; };
-const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), scope: groupScope(a) ? "own" : "main" }; };
+const groupFor = (order, kind) => notifyGroups[kind] || null; // v201: always the main admin's group
+const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), scope: "main", canEdit: a?.role === "owner" || a?.role === "open" }; };
 function parseGroupRef(x) {
   let t = String(x || "").trim(); if (!t) return null;
   t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
