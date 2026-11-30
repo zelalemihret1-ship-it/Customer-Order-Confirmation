@@ -269,7 +269,7 @@ function register(app, ctx) {
     o.workshopSent = { at: stamp(), ts: Date.now(), by, count: ((o.workshopSent && o.workshopSent.count) || 0) + 1, codes: all.map(p => p.code) };
     try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order mark not saved:", e.message); }
     log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, all.map(p => p.code).join(", "));
-    return { ok: true, codes: all.map(p => p.code), model };
+    return { ok: true, codes: all.map(p => p.code), model, ids: all.map(p => p.id) };
   }
   async function sendProducts(list, actor, { customerId = "", note = "" } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup, sent: 0 };
@@ -380,7 +380,7 @@ function register(app, ctx) {
       log(actor, "readymade", c.model, p.code, "", true, "");
     }
     persist();
-    return { ok: true, sent: all.length, error: "", codes: all.map(p => p.code) };
+    return { ok: true, sent: all.length, error: "", codes: all.map(p => p.code), ids: all.map(p => p.id) };
   }
   // Telegram buttons: "ws:f:<id>" (workshop → finishing group) and "ws:d:<id>" (finishing → Stock)
   let cbChain = Promise.resolve(); // one button press at a time (two people can press the same post)
@@ -573,7 +573,7 @@ function register(app, ctx) {
     const o = findOrder(req.body?.id);
     if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
     const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
-    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
+    res.json({ ...view(req.actor), labelIds: r.ids || [], ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
   });
   router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
   // ♻️ Restock: a Sold Out product returns to In Stock
@@ -655,18 +655,18 @@ function register(app, ctx) {
     items = items.map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
     if (!items.length) return res.json({ ...view(req.actor), ok: false, error: "Choose a measurement and type its quantity." });
     if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
-    let sent = 0, err = ""; const codes = [];
+    let sent = 0, err = ""; const codes = [], lids = [];
     for (const it of items) {
       const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity });
-      if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
+      if (r.ok) { sent += r.sent; codes.push(...r.codes); lids.push(...(r.ids || [])); } else { err = r.error; break; }
     }
-    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
+    res.json({ ...view(req.actor), labelIds: lids, ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
   });
   // v203: choose several saved models, adjust each one's measurements / quantities, review everything, then send ALL in one go (one workshop post per measurement, as before)
   router.post("/catalog/order-many", async (req, res) => {
     const list = (Array.isArray(req.body?.orders) ? req.body.orders : []).slice(0, 30);
     if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product." });
-    let sent = 0; const codes = [], errs = [];
+    let sent = 0; const codes = [], errs = [], lids = [];
     for (const o of list) {
       const c = db.catalog.find(x => x.id === String(o?.id || ""));
       if (!c) { errs.push("A model was not found."); continue; }
@@ -675,10 +675,10 @@ function register(app, ctx) {
       if (items.some(x => !x.size)) { errs.push(c.model + ": type the measurement."); continue; }
       for (const it of items) {
         const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, capacity: it.capacity });
-        if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { errs.push(c.model + ": " + (r.error || "not sent")); break; }
+        if (r.ok) { sent += r.sent; codes.push(...r.codes); lids.push(...(r.ids || [])); } else { errs.push(c.model + ": " + (r.error || "not sent")); break; }
       }
     }
-    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
+    res.json({ ...view(req.actor), labelIds: lids, ok: sent > 0, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
   });
   router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
   router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
@@ -693,6 +693,35 @@ function register(app, ctx) {
     if (!isOwnerA(req.actor)) return res.json({ ...view(req.actor), ok: false, error: "Only the main admin can delete a product." });
     const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
+  });
+  // ── v204 QR LABELS ───────────────────────────────────────────────────────────
+  // Customer order  → customer ID · order ID · product ID-model + customer name; the QR opens the customer + product info.
+  // Readymade       → product ID-model only; the QR opens the product description.
+  const SCAN_KEY = String(process.env.BOT_TOKEN || process.env.SETUP_KEY || "ambar-labels");
+  const sigOf = id => crypto.createHmac("sha256", SCAN_KEY).update("label:" + String(id)).digest("hex").slice(0, 20);
+  const baseOf = req => (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || (req.protocol + "://" + req.get("host"))).replace(/\/+$/, "");
+  const labelOf = (p, req) => {
+    const isOrder = p.orderType === "ORDER" && !!p.orderRef;
+    const ord = isOrder ? (ctx.getOrders() || []).find(o => String(o.orderId || o.id) === String(p.orderRef)) : null;
+    const cust = ord ? customerOfOrder(ord) : null;
+    return { id: p.id, kind: isOrder ? "order" : "ready", productId: p.code, model: p.model || "", pm: p.code + (p.model ? "-" + p.model : ""), orderId: isOrder ? p.orderRef : "", customerId: cust ? String(cust.id) : (ord ? String(ord.customerId || "") : ""), customerName: cust ? cust.name : (ord ? ord.customerName || "" : ""), desc: [p.ptype, p.desc, p.material, p.color, p.handle].filter(Boolean).join(" · "), url: baseOf(req) + "/scan/" + encodeURIComponent(p.id) + "?k=" + sigOf(p.id) };
+  };
+  router.get("/labels", (req, res) => {
+    const ids = String(req.query.ids || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 100), set = new Set(ids);
+    res.json({ ok: true, labels: allProducts().filter(p => set.has(p.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map(p => labelOf(p, req)) });
+  });
+  const hx = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const row = (l, v) => v ? `<div class="r"><span>${hx(l)}</span><b>${hx(v)}</b></div>` : "";
+  app.get("/scan/:id", (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.params.id || ""));
+    res.set("Cache-Control", "no-store").set("X-Robots-Tag", "noindex");
+    if (!p || String(req.query.k || "") !== sigOf(p.id)) return res.status(404).type("html").send("<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'><h3>QR not valid</h3><p>This label could not be found.</p>");
+    const l = labelOf(p, req), ord = l.kind === "order" ? (ctx.getOrders() || []).find(o => String(o.orderId || o.id) === String(p.orderRef)) : null, c = ord ? customerOfOrder(ord) : null;
+    const st = p.status === "stock" ? "In stock" : p.status === "sold" ? "Sold" : p.stage === "finishing" ? "In finishing" : "In workshop";
+    const prod = row("Product ID", l.productId) + row("Model", l.model) + row("Type", p.ptype) + row("Measurement", p.desc) + row("Material", p.material) + row("Color", p.color) + row("Handle", p.handle) + row("Capacity", p.capacity) + row("Note", p.note) + row("Status", st);
+    const cu = l.kind === "order" ? row("Customer ID", l.customerId) + row("Name", l.customerName) + row("Phone", c && c.phone) + row("Other phone", c && c.additionalPhone) + row("Telegram", c && c.username) + row("Location", c && c.location) + row("Order ID", l.orderId) + row("Order status", ord && ord.status) + row("Order date", ord && ord.orderDate) : "";
+    const photo = p.photo ? `<img src="/api/reports-photo/${hx(p.photo)}.jpg" alt="" onerror="this.remove()">` : "";
+    res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${hx(l.pm)}</title><style>body{font-family:system-ui,sans-serif;background:#f4f1ec;margin:0;padding:14px;color:#222}.c{background:#fff;border-radius:16px;padding:14px;margin:0 auto 12px;max-width:520px;box-shadow:0 1px 6px #0002}h1{font-size:20px;margin:0 0 2px}h2{font-size:14px;margin:0 0 8px;color:#0f6b4d}.r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #eee;font-size:14px}.r span{color:#777}.r b{text-align:right}img{width:100%;border-radius:12px;margin-bottom:8px}</style></head><body><div class="c"><h1>${hx(l.pm)}</h1>${photo}<h2>🛋 Product</h2>${prod}</div>${cu ? `<div class="c"><h2>👤 Customer &amp; order</h2>${cu}</div>` : ""}</body></html>`);
   });
   app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v191" }));
 
