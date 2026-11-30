@@ -179,5 +179,6 @@ async function refresh(){const d=await api("/api/products");if(d&&d.ok){D=d;rend
 setInterval(()=>{if(document.visibilityState==="visible"&&!BUSY&&!$("ov").classList.contains("on"))refresh();},20000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!BUSY&&!$("ov").classList.contains("on"))refresh();});
 </script>
+<script src="/emoji.js?v=197" defer></script>
 </body>
 </html>
