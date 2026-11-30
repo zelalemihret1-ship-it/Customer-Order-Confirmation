@@ -1793,14 +1793,20 @@ app.post("/respond/:token", express.json(), async (req, res) => {
   } catch (e) { res.status(500).json({ ok: false, error: "Server error, please try again." }); }
 });
 // Public JPEG URL of an order card (Telegram inline photo results need an https .jpg URL).
+const cardBytesCache = new Map();
 app.get("/cards/:id.jpg", async (req, res) => {
   try {
-    await supabaseReady; if (supabase) await loadOrders();
-    const order = orders.find(o => String(o.id) === String(req.params.id));
+    const key = String(req.params.id);
+    let order = orders.find(o => String(o.id) === key);
+    if (!order?.cardImage) { await supabaseReady; if (supabase) await loadOrders(); order = orders.find(o => String(o.id) === key); }
     if (!order?.cardImage) return res.sendStatus(404);
-    res.set("Content-Type", "image/jpeg").set("Cache-Control", "public, max-age=3600");
-    if (/^https?:/i.test(order.cardImage)) { const r = await fetch(order.cardImage); return res.send(Buffer.from(await r.arrayBuffer())); }
-    res.send(await fs.promises.readFile(path.join(__dirname, "public", order.cardImage.replace(/^\/+/, ""))));
+    let buf = cardBytesCache.get(key + "|" + order.cardImage);
+    if (!buf) {
+      if (/^https?:/i.test(order.cardImage)) { const r = await fetch(order.cardImage); buf = Buffer.from(await r.arrayBuffer()); }
+      else buf = await fs.promises.readFile(path.join(__dirname, "public", order.cardImage.replace(/^\/+/, "")));
+      cardBytesCache.set(key + "|" + order.cardImage, buf); if (cardBytesCache.size > 60) cardBytesCache.delete(cardBytesCache.keys().next().value);
+    }
+    res.set("Content-Type", "image/jpeg").set("Cache-Control", "public, max-age=3600").send(buf);
   } catch (e) { res.sendStatus(500); }
 });
 app.use(["/api/customers", "/api/admins", "/api/orders", "/api/business", "/api/my-account"], requireAccess);
@@ -1825,22 +1831,16 @@ function lockedKeyboard(order) {
   ] };
 }
 function keyboard(id, order, opts = {}) {
-  // The customer's order message carries FOUR buttons right under the card:
-  //   1) 🔗 መልስ ለመስጠት ክፈት (opens the answer page)   2) ✅ Confirm Order   3) ❌ Reject Order   4) 💬 Comment
+  // v193s: the card carries exactly THREE buttons: ✅ Confirm Order · ❌ Reject Order · 💬 Comment (no link, no extra message).
   // Once the order is answered the same buttons stay visible but locked (see lockedKeyboard).
   if (order && order.closed) return lockedKeyboard(order);
-  const link = opts.noLink ? "" : answerLink(order);
-  const rows = [];
-  if (link) rows.push([{ text: "🔗 መልስ ለመስጠት ክፈት", url: link }]);
-  rows.push([{ text: "✅ Confirm Order", callback_data: `confirm:${id}` }, { text: "❌ Reject Order", callback_data: `reject:${id}` }]);
-  rows.push([{ text: "💬 Comment", callback_data: `comment:${id}` }]);
-  return { inline_keyboard: rows };
+  return { inline_keyboard: [
+    [{ text: "✅ Confirm Order", callback_data: `confirm:${id}` }, { text: "❌ Reject Order", callback_data: `reject:${id}` }],
+    [{ text: "💬 Comment", callback_data: `comment:${id}` }]
+  ] };
 }
-// Fallback layouts: if Telegram ever refuses the 4-button keyboard, the card is still delivered (4 buttons → link only → no buttons).
 function keyboardAttempts(order) {
-  const full = keyboard(order.id, order), link = answerLink(order);
-  const linkOnly = link && !order.closed ? { inline_keyboard: [[{ text: "🔗 መልስ ለመስጠት ክፈት", url: link }]] } : null;
-  return [full, linkOnly, null].filter((x, i, a) => i === a.length - 1 || x);
+  return [keyboard(order.id, order), null];
 }
 function activeBusinessConnection() {
   // Prefer the explicitly configured connection when present.
@@ -2296,73 +2296,34 @@ function buttonsNote(r) {
   if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat because your account could not send them: ${why(r.inlineError || "")})`;
   return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. Open the order and press Send again once this is fixed.`;
 }
+// v193s: card + the 3 buttons in ONE message from the admin's own account (inline-bot message, shown "via @bot").
+// Throws when Telegram refuses, so the caller can try the next route.
 async function sendCardViaUserAccount(order, filePath) {
+  const admin = await adminForOrder(order);
+  const entity = await resolveUserEntity(admin.client, order);
+  const inl = await sendInlineButtonsRetry(admin, entity, order);
+  if (!inl.ok) { const e = new Error(inl.error || "Telegram refused the inline buttons"); e.inlineError = inl.error || ""; throw e; }
+  order.adminId = admin.id; order.adminLabel = admin.label; order.pollMessageId = 0;
+  return { message_id: inl.messageId, chatId: String(entity.id), admin, pollSent: false, pollError: "", buttons: "inline", inlineError: "", directError: "", immediateLink: false };
+}
+async function adminForOrder(order) {
   const own = admins.get(String(order.adminId || ""));
   const admin = order.strictAdmin ? (own?.ready ? own : null) : (own?.ready ? own : pickAdmin(order.adminId));
   if (!admin) throw new Error(order.strictAdmin ? "Your own Telegram account is not connected. Ask the main admin to generate your connection QR and scan it in Telegram." : adminError());
+  return admin;
+}
+// Last resort only: the card alone (no buttons possible) from the admin's account.
+async function sendPlainCardViaUserAccount(order, filePath) {
+  const admin = await adminForOrder(order);
   const entity = await resolveUserEntity(admin.client, order);
-
-  // IMPORTANT: A personal Telegram account cannot reliably create bot-style inline
-  // keyboard buttons for a customer who has never interacted with the bot. The old
-  // implementation depended on an inline-bot result, which could leave the answer
-  // control invisible until a later customer message/update.
-  //
-  // Always send the card directly from the connected admin account and put the answer
-  // URL in the same message immediately. Telegram renders the HTTPS URL as a clickable
-  // link without requiring any later customer message.
-  // FIRST try: post the card as an inline-bot message in the customer's chat with the admin, with the real
-  // 🔗 / ✅ Confirm / ❌ Reject / 💬 Comment buttons directly under the card (no /start needed). If that fails, fall back to the old behaviour below.
-  const inl = await sendInlineButtonsRetry(admin, entity, order);
-  if (inl.ok) {
-    order.adminId = admin.id; order.adminLabel = admin.label; order.pollMessageId = 0;
-    return { message_id: inl.messageId, chatId: String(entity.id), admin, pollSent: false, pollError: "", buttons: "inline", inlineError: "", directError: "", immediateLink: true };
-  }
-  const inlineFailure = inl.error || "";
-  const link = answerLink(order);
-  const botReach = false; // v193m: the "answer below" message is sent from the ADMIN's own account into the customer's private chat — never by the bot
   const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}`;
-
   const photoPath = filePath + ".jpg";
   await fs.promises.copyFile(filePath, photoPath);
   let sent;
-  try {
-    sent = await admin.client.sendFile(entity, {
-      file: photoPath,
-      caption,
-      parseMode: "html",
-      forceDocument: false
-    });
-  } finally {
-    fs.promises.unlink(photoPath).catch(() => {});
-  }
-
-  order.adminId = admin.id;
-  order.adminLabel = admin.label;
-  order.pollMessageId = 0;
-  // v193m: "👇 Please answer your order below" + the answer link, written by the admin's own account in the customer's private chat (a personal account cannot attach bot buttons, so the link is clickable text)
-  let buttonMsg = null;
-  // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
-  const ansBtn = link ? await sendInlineButtonsRetry(admin, entity, order, "answer") : { ok: false };
-  if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
-  const botBtn = { ok: false }; // v193r: the bot never sends this message; it comes from the admin's own account
-  if (!ansBtn.ok && link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
-    if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
-    try {
-      const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
-      buttonMsg = { ok: true, messageId: m.id }; order.answerMessageId = m.id;
-    } catch (e) { buttonMsg = { ok: false, error: e.message }; console.warn("Answer-link message from the admin account failed:", e.message); }
-  }
-  return {
-    message_id: sent.id,
-    chatId: String(entity.id),
-    admin,
-    pollSent: false,
-    pollError: "",
-    buttons: ansBtn.ok ? "inline-answer" : botBtn.ok ? "botchat" : (buttonMsg && buttonMsg.ok ? "link" : "none"),
-    inlineError: ansBtn.error || inlineFailure,
-    directError: "",
-    immediateLink: true
-  };
+  try { sent = await admin.client.sendFile(entity, { file: photoPath, caption, parseMode: "html", forceDocument: false }); }
+  finally { fs.promises.unlink(photoPath).catch(() => {}); }
+  order.adminId = admin.id; order.adminLabel = admin.label; order.pollMessageId = 0;
+  return { message_id: sent.id, chatId: String(entity.id), admin, buttons: "none" };
 }
 
 function accountFor(actor) {
@@ -3033,25 +2994,38 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     //   1) the admin's own connected Telegram account (the card + 🔗/✅/❌/💬 buttons in the admin ↔ customer chat),
     //   2) Telegram Business (the main admin's chat with the customer),
     //   3) ONLY if neither exists: the AMBAR bot (last resort, and the answer says so).
-    // v193r: Telegram Business first — ONE message from the admin's own account: the card with the real 🔗 / ✅ / ❌ / 💬 buttons under it.
+    // v193s: ONE message = the card + 3 buttons (✅ Confirm Order · ❌ Reject Order · 💬 Comment). Routes, in order:
+    //   1) Telegram Business (from the admin's own account), 2) the admin's account via the bot's inline mode, 3) the AMBAR bot (customer pressed Start),
+    //   4) the card alone from the admin's account (no buttons possible) with the reason shown.
+    let buttonsReason = "";
     if (!order.sent && myConn) {
       try {
         const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
-        order.sender = "admin_business_account"; order.buttonsLine = "✅ Open answer link delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with buttons)";
-      } catch (error) { failure = (failure ? failure + " | " : "") + (error.raw || error.message); }
+        order.sender = "admin_business_account"; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with the 3 buttons)";
+      } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Business: " + (error.raw || error.message); }
     }
     if (!order.sent && account?.ready) {
       try {
         const r = await sendCardViaUserAccount(order, cardImage.path);
-        pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard" || r.buttons === "inline-answer") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
+        order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card";
+        order.sender = "admin_user_account"; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label + " (your Telegram account, with the 3 buttons)";
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
-      } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
+      } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Your account: " + (error.inlineError || error.message); }
     }
     if (!order.sent && /^\d{5,}$/.test(String(order.telegramChatId || ""))) {
       const direct = await sendBotCard(order, String(order.telegramChatId), cardImage.path);
-      if (direct.ok) { order.sender = "bot"; order.telegramMessageId = direct.messageId; order.botButtonsMessageId = direct.messageId; order.sent = true; order.buttonsLine = "✅ card + Open answer link sent in one message"; sentFrom = "the AMBAR bot (last resort — connect your own Telegram account so cards go from you, not the bot)"; }
-      else directFailure = direct.error;
+      if (direct.ok) { order.sender = "bot"; order.telegramMessageId = direct.messageId; order.botButtonsMessageId = direct.messageId; order.sent = true; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; sentFrom = "the AMBAR bot (with the 3 buttons)"; }
+      else { directFailure = direct.error; buttonsReason += (buttonsReason ? " | " : "") + "Bot: " + direct.error; }
     }
+    if (!order.sent && account?.ready) {
+      try {
+        const r = await sendPlainCardViaUserAccount(order, cardImage.path);
+        order.sender = "admin_user_account"; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label + " (card only)";
+        order.buttonsLine = "⚠️ card delivered WITHOUT buttons";
+        pollNote = ` ⚠️ The card was delivered WITHOUT the 3 buttons. Reason: ${buttonsReason.replace(/INLINE_MODE_OFF[^|]*/, "Inline Mode is OFF (in @BotFather send /setinline, pick the bot, type any placeholder text)")}`;
+      } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
+    }
+    if (!order.sent && buttonsReason) failure = (failure ? failure + " | " : "") + buttonsReason;
     order.customerDelivered = !!order.sent;
     order.deliveryNote = order.sent ? "" : failure;
     const audit = await sendAuditCopies(order, cardImage.path).catch(e => ({ delivered: 0, failed: ["all"], error: e.message }));
@@ -3357,9 +3331,9 @@ app.post("/api/telegram/webhook", async (req, res) => {
       const found = !foundA && m && orders.find(item => String(item.id) === m[1]);
       const cardUrl = found && PUBLIC_BASE_URL && /^https:/i.test(PUBLIC_BASE_URL) ? `${PUBLIC_BASE_URL}/cards/${found.id}.jpg` : "";
       const results = found && cardUrl ? [{ type: "photo", id: `p${found.id}`, photo_url: cardUrl, thumbnail_url: cardUrl, photo_width: 1080, photo_height: 1920,
-        caption: cardCaptionHtml(found, "", ""), parse_mode: "HTML", reply_markup: keyboard(found.id, found) }]
+        caption: cardCaptionHtml(found, "", "", { noLink: true }), parse_mode: "HTML", reply_markup: keyboard(found.id, found) }]
         : found ? [{ type: "article", id: `o${found.id}`, title: `Order ${found.orderId}`, description: "Confirm / Reject / Comment",
-        input_message_content: { message_text: cardCaptionHtml(found, "", "Please choose an option below 👇"), parse_mode: "HTML" }, reply_markup: keyboard(found.id, found) }] : [];
+        input_message_content: { message_text: cardCaptionHtml(found, "", "Please choose an option below 👇", { noLink: true }), parse_mode: "HTML" }, reply_markup: keyboard(found.id, found) }] : [];
       if (!foundA) await safely("answerInlineQuery", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results, cache_time: 0, is_personal: true }));
     }
 
