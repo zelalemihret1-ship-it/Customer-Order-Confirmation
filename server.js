@@ -3053,7 +3053,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
 
 // ── Edit an existing order (✏️ button in the admin bot). The Google Sheet row of the SAME order is updated, never a new row. ──
 const EDITABLE_FIELDS = ["orderId", "product", "length", "width", "height", "material", "color", "style", "design", "handle", "door", "partition", "drawer", "additionalFeatures",
-  "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate"];
+  "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate", "materialModelType"];
 app.get("/api/orders/:id", async (req, res) => {
   try {
     await supabaseReady; if (supabase) await loadOrders();
