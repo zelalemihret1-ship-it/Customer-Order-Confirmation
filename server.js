@@ -2407,6 +2407,24 @@ app.post("/api/notify-groups/test", async (req, res) => {
   try { await postToGroup(g, `✅ <b>AMBAR Furniture</b> — this group is connected for ${req.body.kind === "order" ? "Customer Order Confirmation" : "Customer Rating"} messages.`); res.json({ ok: true, message: "✅ Test message sent to " + groupLabel(g) }); }
   catch (e) { res.json({ ok: false, error: groupError(e) }); }
 });
+// v193c: live CONNECTION SPOT for each assigned group — can the AMBAR bot see the group and post in it right now?
+async function groupConnection(g) {
+  if (!g) return { state: "none", text: "Not assigned" };
+  try {
+    const chat = await telegram("getChat", { chat_id: groupKey(g) }, { retry: false });
+    const me = await telegram("getMe", {});
+    const m = await telegram("getChatMember", { chat_id: groupKey(g), user_id: me.id }, { retry: false });
+    const st = m.status, title = chat.title || groupLabel(g);
+    if (st === "left" || st === "kicked") return { state: "bad", text: "Bot is not in this group", title };
+    if (st === "restricted" && m.can_send_messages === false) return { state: "bad", text: "Bot is muted in this group", title };
+    if (chat.type === "channel" && st !== "administrator" && st !== "creator") return { state: "warn", text: "Make the bot an admin of the channel", title };
+    return { state: "ok", text: st === "administrator" || st === "creator" ? "Connected (bot is admin)" : "Connected (bot is a member — make it admin for buttons to always work)", title, admin: st === "administrator" || st === "creator" };
+  } catch (e) { return { state: "bad", text: groupError(e) }; }
+}
+app.get("/api/notify-groups/status", async (req, res) => {
+  const [order, rate] = await Promise.all([groupConnection(notifyGroups.order), groupConnection(notifyGroups.rate)]);
+  res.json({ ok: true, order, rate, at: new Date().toISOString() });
+});
 app.post("/api/notify-groups/clear", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!["order", "rate"].includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
   notifyGroups[kind] = null; await saveNotifyGroups();
