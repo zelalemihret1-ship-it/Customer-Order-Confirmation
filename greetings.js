@@ -79,7 +79,8 @@ function register(app, ctx) {
   // ── AUTOMATIC first greeting (the ON/OFF switch) ─────────────────────────────────
   // When an admin switches it ON, the first time a NEW person writes to that admin in a private chat,
   // a single plain-text greeting is sent back automatically. Nobody is ever greeted twice.
-  const autoOn = key => !!db.auto[String(key || "")];
+  // v195: the automatic first greeting is ON for EVERY admin by default (it is OFF only when that admin, or the main admin, switched it OFF).
+  const autoOn = key => !!String(key || "") && db.auto[String(key)] !== false;
   const matchCustomer = (username, phone) => {
     const u = String(username || "").replace(/^@/, "").toLowerCase(), p = String(phone || "").replace(/\D/g, "").replace(/^0+/, "").replace(/^251/, "");
     return getCallers().list.find(c => (u && String(c.username || "").replace(/^@/, "").toLowerCase() === u) || (p.length >= 7 && [c.phone, c.additionalPhone].some(x => String(x || "").replace(/\D/g, "").replace(/^0+/, "").replace(/^251/, "") === p))) || null;
@@ -107,6 +108,7 @@ function register(app, ctx) {
   async function autoPersonal(admin, msg) {
     const key = String(admin.ownerTelegramId || ownerIds[0] || "");
     if (!autoOn(key) || !msg || msg.out || !msg.isPrivate) return;
+    if (!String(msg.message || "").trim()) return; // v195: greeted when the person sends their first TEXT
     const sender = await msg.getSender();
     if (!sender || sender.bot || sender.self || sender.deleted) return;
     const peer = await msg.getInputChat();
@@ -149,7 +151,7 @@ function register(app, ctx) {
     });
     const log = (owner ? db.log : db.log.filter(l => l.byKey === key)).slice(-200).reverse();
     const out = { ok: true, me: { role: a.role, name: a.name || "" }, template: myTemplate(a), defaultTemplate: DEFAULT_TEXT, limits: { text: MAX_TEXT, batch: MAX_BATCH },
-      auto: autoOn(key), autoLocked: !owner, canSend: !!accountFor(a)?.ready || (owner && !!ownerConn()), accountReady: !!accountFor(a)?.ready, customers, log };
+      auto: autoOn(key), autoLocked: false, canSend: !!accountFor(a)?.ready || (owner && !!ownerConn()), accountReady: !!accountFor(a)?.ready, customers, log };
     if (owner) {
       // v121: the main admin switches the automatic greeting ON / OFF for every admin (assigned admins cannot)
       const seen = new Set(), team = [];
@@ -175,8 +177,8 @@ function register(app, ctx) {
 
   router.post("/auto", async (req, res) => {
     const a = req.actor, own = actorKey(a);
-    if (!isOwner(a)) return res.status(403).json({ ok: false, error: "Only the main admin can switch the automatic greeting ON or OFF. Ask the main admin." });
     const target = String(req.body?.target || own || "");
+    if (!isOwner(a) && target !== own) return res.status(403).json({ ok: false, error: "You can switch the automatic greeting only for yourself." }); // v195: every admin controls their own switch
     if (!target || target === "owner") return res.status(400).json({ ok: false, error: "Open the app from Telegram so your admin identity is known." });
     const known = ownerIds.map(String).includes(target) || ((ctx.getAppAdmins?.() || []) || []).some(x => String(x.telegramId) === target);
     if (!known) return res.status(400).json({ ok: false, error: "That admin was not found." });
@@ -184,7 +186,6 @@ function register(app, ctx) {
     const t = clean(req.body?.text).slice(0, MAX_TEXT);
     if (t && target === own) db.templates[own] = t;
     if (on && !db.templates[target]) db.templates[target] = DEFAULT_TEXT;
-    if (on && target === own && !(accountFor(a)?.ready || ownerConn())) return res.status(400).json({ ok: false, error: "Connect your Telegram account first (⚙ Settings → Connect my Telegram account), then switch this on." });
     db.auto[target] = on; await save();
     const who = target === own ? "your" : ownerName(target) + "'s";
     res.json({ ok: true, on, target, message: on ? `🟢 Automatic greeting is ON for ${target === own ? "you" : ownerName(target)}.` : `⚪ Automatic greeting is OFF for ${target === own ? "you" : ownerName(target)}.` });
