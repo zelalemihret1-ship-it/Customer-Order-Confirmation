@@ -2174,6 +2174,15 @@ async function botUsername() {
   if (fromEnv) return (cachedBotUsername = fromEnv);
   const me = await telegram("getMe", {}); return (cachedBotUsername = me.username || "");
 }
+async function sendInlineButtonsRetry(admin, entity, order, prefix = "order", tries = 3) {
+  let last = { ok: false, error: "" };
+  for (let i = 0; i < tries; i++) {
+    last = await sendInlineButtons(admin, entity, order, prefix);
+    if (last.ok || /INLINE_MODE_OFF|username unknown/.test(last.error || "")) break;
+    await new Promise(r => setTimeout(r, 1200 * (i + 1)));
+  }
+  return last;
+}
 async function sendInlineButtons(admin, entity, order, prefix = "order") {
   try {
     const { Api } = require("telegram"); const bigInt = require("big-integer");
@@ -2283,7 +2292,7 @@ function buttonsNote(r) {
     : /Forbidden|chat not found|bot can't initiate|blocked/i.test(e) ? "the customer has not pressed Start on the bot" : e;
   if (r.buttons === "inline" || r.buttons === "botcard") return "";
   if (r.buttons === "inline-answer") return " (Customer got the card and a message with the Open / Confirm / Reject / Comment buttons.)";
-  if (r.buttons === "link") return " (Customer got a link to a page with the Confirm / Reject / Comment buttons.)";
+  if (r.buttons === "link") return ` ⚠️ The buttons could NOT be sent, so the customer got the answer link instead. Reason: ${why(r.inlineError || "unknown")}`;
   if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat. To reach customers who never pressed Start: ${why(r.inlineError || "")})`;
   return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. The customer was asked to reply CONFIRM / REJECT / a comment by text.`;
 }
@@ -2303,7 +2312,7 @@ async function sendCardViaUserAccount(order, filePath) {
   // link without requiring any later customer message.
   // FIRST try: post the card as an inline-bot message in the customer's chat with the admin, with the real
   // 🔗 / ✅ Confirm / ❌ Reject / 💬 Comment buttons directly under the card (no /start needed). If that fails, fall back to the old behaviour below.
-  const inl = await sendInlineButtons(admin, entity, order);
+  const inl = await sendInlineButtonsRetry(admin, entity, order);
   if (inl.ok) {
     order.adminId = admin.id; order.adminLabel = admin.label; order.pollMessageId = 0;
     return { message_id: inl.messageId, chatId: String(entity.id), admin, pollSent: false, pollError: "", buttons: "inline", inlineError: "", directError: "", immediateLink: true };
@@ -2311,7 +2320,7 @@ async function sendCardViaUserAccount(order, filePath) {
   const inlineFailure = inl.error || "";
   const link = answerLink(order);
   const botReach = false; // v193m: the "answer below" message is sent from the ADMIN's own account into the customer's private chat — never by the bot
-  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}${botReach || !link ? "" : `\n\n🔗 <a href="${link}">መልስ ለመስጠት ክፈት</a>`}`;
+  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}`;
 
   const photoPath = filePath + ".jpg";
   await fs.promises.copyFile(filePath, photoPath);
@@ -2333,7 +2342,7 @@ async function sendCardViaUserAccount(order, filePath) {
   // v193m: "👇 Please answer your order below" + the answer link, written by the admin's own account in the customer's private chat (a personal account cannot attach bot buttons, so the link is clickable text)
   let buttonMsg = null;
   // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
-  const ansBtn = link ? await sendInlineButtons(admin, entity, order, "answer") : { ok: false };
+  const ansBtn = link ? await sendInlineButtonsRetry(admin, entity, order, "answer") : { ok: false };
   if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
   else if (link) {
     if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
