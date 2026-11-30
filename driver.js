@@ -236,7 +236,7 @@ function register(app, ctx) {
       try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
       catch (e) { return { ok: false, error: (err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")) }; }
     }
-    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, capHtml, note: clip(note, 300), count: ((itemOf(p) || {}).count || 0) + 1 };
+    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), count: ((itemOf(p) || {}).count || 0) + 1 };
     persist();
     return { ok: true, via, warning: err };
   }
@@ -274,12 +274,34 @@ function register(app, ctx) {
     return true;
   }
 
+  // v194b: ✅ Delivered pressed in the MINI APP (same result as the Telegram button)
+  async function deliverFromApp(p, actor) {
+    const it = db.items[p.id];
+    if (it && it.state === "delivered") return { ok: false, error: "Already marked as delivered." };
+    const who = clip(actor?.name || "Admin", 60), at = stamp(), b = build(p);
+    const rec = it && it.sig === sigOf(p) ? it : (db.items[p.id] = { sig: sigOf(p), sentBy: "", key: keyOf(actor), dest: groupOf(actor, "delivered") });
+    rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; persist();
+    const warn = [];
+    if (rec.btnMsg && rec.btnChat) { // the button post in the driver group changes to DELIVERED
+      const status = "✔ Delivered · " + who + " · " + at, kb = { inline_keyboard: [[{ text: status, callback_data: "dr:n:" }]] };
+      try {
+        if (rec.btnPhoto && rec.capHtml) await tg("editMessageCaption", { chat_id: rec.btnChat, message_id: rec.btnMsg, caption: (rec.capHtml + "\n\n✅ <b>DELIVERED</b> · " + esc(who) + " · " + esc(at)).slice(0, 1024), parse_mode: "HTML", reply_markup: kb });
+        else await tg("editMessageText", { chat_id: rec.btnChat, message_id: rec.btnMsg, text: "✅ <b>DELIVERED</b> · <b>" + esc(labelOf(b)) + "</b>\n🚚 " + esc(who) + " · " + esc(at), parse_mode: "HTML", reply_markup: kb });
+      } catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the driver group post could not be updated"); }
+    }
+    if (rec.dest) {
+      try { await postPlain(actorOfKey(rec.key || "open"), rec.dest, await photoBuf(p, orderOfProduct(p)), deliveredCaption(b, who, at, rec.sentBy, 1000)); }
+      catch (e) { warn.push("could not post in the Delivered topic: " + clip(e.message, 100)); }
+    } else warn.push("no Delivered topic is chosen yet");
+    return { ok: true, label: labelOf(p), warning: warn.length ? "Marked delivered, but " + warn.join("; ") + "." : "" };
+  }
+
   // ── routes ──────────────────────────────────────────────────────────────────────────────────
   const router = express.Router();
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "1mb" }));
-  const NEED = { "/send": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  const NEED = { "/send": "send", "/delivered": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
 
@@ -289,6 +311,12 @@ function register(app, ctx) {
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
     const r = await sendToDriver(p, req.actor, req.body?.note);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
+  });
+  router.post("/delivered", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const r = await deliverFromApp(p, req.actor);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${r.label} marked as delivered. It left the Driver section.` : undefined });
   });
   router.post("/delivery", (req, res) => { // a SOLD OUT product: how does the customer get it?
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
