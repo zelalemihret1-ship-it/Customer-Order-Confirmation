@@ -92,7 +92,8 @@ const meta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "
 const kind=p=>/CUS|ORD/i.test(p.orderType||"")?'<span class="pill wait">ORDER</span>':p.custom?'<span class="pill blue">🎨 Custom</span>':'<span class="pill ok">Standard</span>';
 const stagePill=p=>TAB==="workshop"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?'<span class="pill sold">Sold '+esc(p.soldInfo.at||"")+'</span>'+(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
 const list=()=>D?D[TAB]:[];
-function filtered(){const q=$("q").value.toLowerCase().trim();return list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));}
+const isShoe=p=>p.category==="SHOE SHELF"||/shoe\s*shelf/i.test(p.ptype||"");
+function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));return TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r;} // Stock: Shoe Shelf first
 function card(p){const a=ACT[TAB],chk=CAN?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
   const btn=CAN?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
   if(VIEW==="large")return'<div class="bigc" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
