@@ -2309,7 +2309,7 @@ async function sendCardViaUserAccount(order, filePath) {
   }
   const inlineFailure = inl.error || "";
   const link = answerLink(order);
-  const botReach = await botCanMessage(entity.id); // then the answer link is sent as a separate real button below
+  const botReach = false; // v193m: the "answer below" message is sent from the ADMIN's own account into the customer's private chat — never by the bot
   const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}${botReach || !link ? "" : `\n\n🔗 <a href="${link}">መልስ ለመስጠት ክፈት</a>`}`;
 
   const photoPath = filePath + ".jpg";
@@ -2329,15 +2329,21 @@ async function sendCardViaUserAccount(order, filePath) {
   order.adminId = admin.id;
   order.adminLabel = admin.label;
   order.pollMessageId = 0;
+  // v193m: "👇 Please answer your order below" + the answer link, written by the admin's own account in the customer's private chat (a personal account cannot attach bot buttons, so the link is clickable text)
   let buttonMsg = null;
-  if (botReach) { buttonMsg = await sendAnswerButton(order, String(entity.id)); if (buttonMsg.ok) order.botButtonsMessageId = buttonMsg.messageId; }
+  if (link) {
+    try {
+      const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
+      buttonMsg = { ok: true, messageId: m.id }; order.answerMessageId = m.id;
+    } catch (e) { buttonMsg = { ok: false, error: e.message }; console.warn("Answer-link message from the admin account failed:", e.message); }
+  }
   return {
     message_id: sent.id,
     chatId: String(entity.id),
     admin,
     pollSent: false,
     pollError: "",
-    buttons: buttonMsg?.ok ? "botchat" : "link",
+    buttons: "link",
     inlineError: inlineFailure,
     directError: "",
     immediateLink: true
