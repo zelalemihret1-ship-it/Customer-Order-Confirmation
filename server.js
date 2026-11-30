@@ -2995,7 +2995,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     //   2) Telegram Business (the main admin's chat with the customer),
     //   3) ONLY if neither exists: the AMBAR bot (last resort, and the answer says so).
     // v193s: ONE message = the card + 3 buttons (✅ Confirm Order · ❌ Reject Order · 💬 Comment). Routes, in order:
-    //   1) Telegram Business (from the admin's own account), 2) the admin's account via the bot's inline mode, 3) the AMBAR bot (customer pressed Start),
+    //   1) Telegram Business (from the admin's own account), 2) the admin's account via the bot's inline mode, 3) (removed: the bot no longer sends the card),
     //   4) the card alone from the admin's account (no buttons possible) with the reason shown.
     let buttonsReason = "";
     if (!order.sent && myConn) {
@@ -3011,11 +3011,6 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
         order.sender = "admin_user_account"; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label + " (your Telegram account, with the 3 buttons)";
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
       } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Your account: " + (error.inlineError || error.message); }
-    }
-    if (!order.sent && /^\d{5,}$/.test(String(order.telegramChatId || ""))) {
-      const direct = await sendBotCard(order, String(order.telegramChatId), cardImage.path);
-      if (direct.ok) { order.sender = "bot"; order.telegramMessageId = direct.messageId; order.botButtonsMessageId = direct.messageId; order.sent = true; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; sentFrom = "the AMBAR bot (with the 3 buttons)"; }
-      else { directFailure = direct.error; buttonsReason += (buttonsReason ? " | " : "") + "Bot: " + direct.error; }
     }
     if (!order.sent && account?.ready) {
       try {
