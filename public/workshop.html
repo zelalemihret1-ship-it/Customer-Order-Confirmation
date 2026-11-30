@@ -182,8 +182,49 @@ function drawReady(){
    '<div class="pbar-s"><span>🔎</span><input type="text" id="q" placeholder="Search model, type…" value="'+esc(Q)+'" autocomplete="off"></div></div>'+
    '<div class="card" style="padding:8px 12px">'+
    (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1" style="margin-top:4px">'+L.map(p=>bigCard(p,custom,!q)).join("")+'</div>':'<div id="pList">'+L.map(p=>prodRow(p,custom,!q)).join("")+'</div>'):'<div class="empty">'+(base.length?"No product matches your search.":"<b>"+(custom?"No custom models yet.":"No standard products yet.")+"</b><br>Press <b>＋ New</b> to save one.")+'</div>')+'</div>';
+  // v203: select all / pick several → review all → send in one go
+  SEL=new Set([...SEL].filter(id=>base.some(p=>p.id===id)));
+  if(L.length){const bar=document.createElement("div");bar.className="card";bar.style.cssText="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+    bar.innerHTML='<label style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:13.5px"><input type="checkbox" id="selAll"'+(L.every(p=>SEL.has(p.id))?" checked":"")+'> Select all ('+L.length+')</label><button type="button" class="btn sm" id="revAll" style="margin-left:auto"'+(SEL.size?"":" disabled")+'>👀 Review & send ('+SEL.size+')</button>';
+    $("out").insertBefore(bar,$("out").children[1]);
+    $("selAll").onchange=e=>{L.forEach(p=>e.target.checked?SEL.add(p.id):SEL.delete(p.id));drawReady();};
+    $("revAll").onclick=()=>multiSheet();
+    document.querySelectorAll("#pList [data-id]").forEach(el=>{const id=el.dataset.id,l=document.createElement("label");l.style.cssText="display:inline-flex;align-items:center;padding:6px;flex:none";l.innerHTML='<input type="checkbox" '+(SEL.has(id)?"checked":"")+' style="width:20px;height:20px">';l.querySelector("input").onchange=e=>{e.target.checked?SEL.add(id):SEL.delete(id);const rb=$("revAll");rb.disabled=!SEL.size;rb.textContent="👀 Review & send ("+SEL.size+")";$("selAll").checked=L.every(p=>SEL.has(p.id));};el.insertBefore(l,el.firstChild);});}
   const pl=$("pList");if(pl&&!q)makeSortable(pl,async()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);const d=await api("/api/workshop/catalog/reorder",{ids,custom});if(d&&d.orders)S=d;else if(d&&d.ok===false)say(d.error||"Could not save the order.","bad");});
   const qi=$("q");qi.addEventListener("input",()=>{Q=qi.value;const p=qi.selectionStart;drawReady();const n=$("q");n.focus();try{n.setSelectionRange(p,p);}catch{}});
+}
+// v203: ONE sheet for all selected models: adjust measurements/quantities → 👀 Review all → ✅ Send all at once
+function multiSheet(){
+  if(!S.group){say("First choose the workshop group.","bad");return;}
+  if(!S.finGroup){say("First choose the finishing group (📨 Telegram groups).","bad");return;}
+  const items=(S.catalog||[]).filter(c=>SEL.has(c.id));if(!items.length)return;
+  const data=items.map(c=>{const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]);return{c,rows:(sz.length?sz:[""]).map((z,i)=>({size:z,qty:i===0?1:0,ro:!!z,cap:(c.sizeCaps||{})[z]||(!hasCaps(c)?c.capacity:"")||""}))};});
+  let note="";
+  const edit=()=>{open('<div class="hd"><b>🛠 Order '+data.length+' product'+(data.length===1?"":"s")+' to the workshop</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+    '<div class="hint">Adjust the measurements and quantities of every product, then press <b>Review all</b>.</div>'+
+    data.map((d,i)=>'<div class="card" style="box-shadow:none;padding:10px 12px;margin:8px 0"><div class="pv" style="margin:0 0 4px">'+(d.c.photo?'<img src="/api/reports-photo/'+esc(d.c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(d.c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(d.c.ptype||"")+'</div></div></div>'+
+      d.rows.map((r,j)=>'<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input type="text" class="mS" data-i="'+i+'" data-j="'+j+'" value="'+esc(r.size)+'" placeholder="120*35*120" style="flex:1;min-width:0"'+(r.ro?" readonly":"")+'><input type="number" class="mQ" data-i="'+i+'" data-j="'+j+'" value="'+r.qty+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity"></div>').join("")+
+      '<div class="btns" style="margin-top:6px"><button type="button" class="btn sm sec mAdd" data-i="'+i+'">➕ Another measurement</button></div></div>').join("")+
+    '<label>Note <em style="font-weight:500;color:var(--muted)">(optional, for all)</em></label><textarea id="mNote">'+esc(note)+'</textarea>'+
+    '<div class="btns"><button class="btn block" id="mRev" type="button">👀 Review all</button></div>');
+    document.querySelectorAll(".mS").forEach(e=>e.oninput=()=>{data[e.dataset.i].rows[e.dataset.j].size=e.value;});
+    document.querySelectorAll(".mQ").forEach(e=>e.oninput=()=>{data[e.dataset.i].rows[e.dataset.j].qty=Math.max(0,Math.min(parseInt(e.value,10)||0,20));});
+    document.querySelectorAll(".mAdd").forEach(b=>b.onclick=()=>{note=$("mNote").value;data[b.dataset.i].rows.push({size:"",qty:1,ro:false,cap:""});edit();});
+    $("mRev").onclick=()=>{note=$("mNote").value;review();};};
+  const review=()=>{
+    const out=data.map(d=>({c:d.c,rows:d.rows.filter(r=>r.qty>0)})).filter(d=>d.rows.length);
+    if(!out.length){edit();$("fMsg").className="msg bad";$("fMsg").textContent="Type a quantity for at least one measurement.";return;}
+    if(out.some(d=>d.rows.some(r=>!String(r.size).trim()))){edit();$("fMsg").className="msg bad";$("fMsg").textContent="Type the measurement.";return;}
+    const total=out.reduce((n,d)=>n+d.rows.reduce((m,r)=>m+r.qty,0),0);
+    open('<div class="hd"><b>👀 Review all</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+      '<div class="hint">To: <b>'+esc(S.groupName||"")+'</b> · <b>'+total+'</b> product'+(total===1?"":"s")+' in total'+(note.trim()?' · Note: '+esc(note.trim()):"")+'</div>'+
+      out.map(d=>'<div class="it" style="cursor:default">'+(d.c.photo?thumb("/api/reports-photo/"+d.c.photo+".jpg"):'<div class="th">🛋</div>')+'<div class="mid"><div class="t">'+esc(d.c.model)+'</div><div class="m">'+d.rows.map(r=>'📏 '+esc(r.size)+' × <b>'+r.qty+'</b>').join("<br>")+'</div></div></div>').join("")+
+      '<div class="btns"><button class="btn" id="mGo" type="button">✅ Send all at once</button><button class="btn sec" id="mBack" type="button">← Back</button></div>');
+    $("mBack").onclick=edit;
+    $("mGo").onclick=async()=>{$("mGo").disabled=true;$("mGo").textContent="Sending…";
+      const d=await api("/api/workshop/catalog/order-many",{note,orders:out.map(x=>({id:x.c.id,items:x.rows.map(r=>({size:String(r.size).trim(),qty:r.qty,capacity:r.cap}))}))});
+      if(d&&d.ok!==false){close();SEL.clear();take(d);}else{$("mGo").disabled=false;$("mGo").textContent="✅ Send all at once";const m=$("fMsg");m.className="msg bad";m.textContent=(d&&d.error)||"Could not send.";}};};
+  edit();
 }
 function orderSheet(id){
   const c=(S.catalog||[]).find(x=>x.id===id);if(!c)return;
