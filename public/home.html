@@ -244,14 +244,17 @@ button.tile{appearance:none}
 
 <main>
   <p class="hello" id="hello"></p>
-  <section id="qrAdmin" class="hide" style="border:1px solid #d9e3e7;border-radius:18px;padding:14px;margin:0 0 18px;background:linear-gradient(135deg,#f7fbfb,#eef5f5);color:#142a30">
-    <h2 style="margin:4px 0 8px;font-size:18px">🏷️ Product QR &amp; ID</h2><p style="margin:0 0 12px;font-size:13px;color:#60747a">Main Admin only · Generate compact printable labels and secure scan pages.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button id="qrOrderType" type="button">Customer Order</button><button id="qrReadyType" type="button">Readymade</button></div>
-    <form id="qrForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
-      <input id="qrCustomerName" placeholder="Customer name"/><input id="qrCustomerId" placeholder="Customer ID (e.g. 0098)"/><input id="qrOrderId" placeholder="Order ID (e.g. 0098-03)"/>
-      <input id="qrProductId" placeholder="Product ID (e.g. CH12-E3)" required/><input id="qrModel" placeholder="Product model" required/><input id="qrPhone" placeholder="Customer phone"/><input id="qrLocation" placeholder="Customer location"/>
-      <input id="qrSize" placeholder="Measurements / size"/><input id="qrMaterial" placeholder="Material"/><input id="qrColor" placeholder="Color"/><textarea id="qrDescription" placeholder="Product description" style="grid-column:1/-1;min-height:70px"></textarea><button type="submit" style="grid-column:1/-1">Generate QR label</button>
-    </form><div id="qrLabelResults" style="margin-top:12px"></div>
+  <section id="qrAdmin" class="hide" style="margin:0 0 8px;color:#142a30">
+    <button id="qrToggle" type="button" aria-expanded="false" style="display:inline-flex;align-items:center;gap:6px;border:1px solid #d9e3e7;border-radius:12px;padding:7px 11px;background:#f7fbfb;color:#142a30;font-size:13px;font-weight:700">🔳 QR IDs</button>
+    <div id="qrPanel" hidden style="border:1px solid #d9e3e7;border-radius:12px;padding:10px;margin-top:7px;background:#f7fbfb;color:#142a30">
+      <div style="font-size:12px;color:#60747a;margin-bottom:8px">Main Admin · Create labels from saved records</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button id="qrOrderType" type="button">Customer Order</button><button id="qrReadyType" type="button">Readymade / Custom</button></div>
+      <form id="qrForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+        <input id="qrCustomerName" placeholder="Customer name"/><input id="qrCustomerId" placeholder="Customer ID (e.g. 0098)"/><input id="qrOrderId" placeholder="Order ID (e.g. 0098-03)"/>
+        <input id="qrProductId" placeholder="Product ID" required/><input id="qrModel" placeholder="Product model" required/><input id="qrPhone" placeholder="Customer phone"/><input id="qrLocation" placeholder="Customer location"/>
+        <input id="qrSize" placeholder="Measurements / size"/><input id="qrMaterial" placeholder="Material"/><input id="qrColor" placeholder="Color"/><textarea id="qrDescription" placeholder="Product description" style="grid-column:1/-1;min-height:55px"></textarea><button type="submit" style="grid-column:1/-1">Generate QR label</button>
+      </form><div id="qrLabelResults" style="margin-top:10px"></div>
+    </div>
   </section>
   <a class="matAlert" id="matAlert" href="/material.html"></a>
 
@@ -426,7 +429,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
 <script>
 (()=>{let type="order",items=[];const $q=id=>document.getElementById(id);const esc=v=>String(v||"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function setType(t){type=t;$q("qrCustomerName").style.display=t==="order"?"":"none";$q("qrCustomerId").style.display=t==="order"?"":"none";$q("qrOrderId").style.display=t==="order"?"":"none";$q("qrPhone").style.display=t==="order"?"":"none";$q("qrLocation").style.display=t==="order"?"":"none";}
-$q("qrOrderType").onclick=()=>setType("order");$q("qrReadyType").onclick=()=>setType("ready");setType("order");
+$q("qrToggle").onclick=()=>{const p=$q("qrPanel"),open=p.hidden;p.hidden=!open;$q("qrToggle").setAttribute("aria-expanded",String(open));};$q("qrOrderType").onclick=()=>setType("order");$q("qrReadyType").onclick=()=>setType("ready");setType("order");
 $q("qrForm").addEventListener("submit",async e=>{e.preventDefault();const data={type,customerName:$q("qrCustomerName").value,customerId:$q("qrCustomerId").value,orderId:$q("qrOrderId").value,productId:$q("qrProductId").value,model:$q("qrModel").value,phone:$q("qrPhone").value,location:$q("qrLocation").value,size:$q("qrSize").value,material:$q("qrMaterial").value,color:$q("qrColor").value,description:$q("qrDescription").value};try{const r=await fetch("/api/qr-labels",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}),d=await r.json();if(!d.ok)throw Error(d.error||"Could not create QR label");renderLabel(d.item);e.target.reset();}catch(err){alert(err.message);}});
 function renderLabel(i){const url=location.origin+"/qr-scan.html?token="+i.token;$q("qrLabelResults").innerHTML='<div style="border:1px solid #d8d8d8;background:#fff;color:#222;border-radius:12px;padding:12px;max-width:330px;text-align:center"><b>AMBAR FURNITURE</b><div id="qrGenerated" style="display:flex;justify-content:center;margin:8px"></div>'+(i.type==="order"?'<b>Customer: '+esc(i.customerName)+'</b><br>Customer ID: '+esc(i.customerId)+'<br>Order ID: '+esc(i.orderId)+'<br>':'')+'Product ID: <b>'+esc(i.productId)+'</b><br>Model: '+esc(i.model)+'<div style="font-size:11px;margin-top:5px">Scan for product details</div><button id="qrPrint" style="margin-top:8px">Print label</button></div>';const node=$q("qrGenerated");const im=document.createElement("img");im.alt="QR code";im.width=110;im.height=110;im.src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data="+encodeURIComponent(url);node.appendChild(im);$q("qrPrint").onclick=()=>{const w=window.open("","_blank");if(!w)return;w.document.write('<html><head><title>AMBAR QR label</title><style>@page{size:70mm 55mm;margin:3mm}body{font-family:Arial;text-align:center;font-size:10pt}img{width:25mm;height:25mm}</style></head><body><b>AMBAR FURNITURE</b><br><img src="'+im.src+'"><br>'+(i.type==="order"?'Customer: '+esc(i.customerName)+'<br>Customer ID: '+esc(i.customerId)+'<br>Order ID: '+esc(i.orderId)+'<br>':'')+'Product ID: <b>'+esc(i.productId)+'</b><br>Model: '+esc(i.model)+'<script>onload=function(){setTimeout(function(){print()},300)}<\/script></body></html>');w.document.close();};}
 })();
