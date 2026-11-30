@@ -2174,7 +2174,7 @@ async function botUsername() {
   if (fromEnv) return (cachedBotUsername = fromEnv);
   const me = await telegram("getMe", {}); return (cachedBotUsername = me.username || "");
 }
-async function sendInlineButtons(admin, entity, order) {
+async function sendInlineButtons(admin, entity, order, prefix = "order") {
   try {
     const { Api } = require("telegram"); const bigInt = require("big-integer");
     const me = await telegram("getMe", {});
@@ -2185,7 +2185,7 @@ async function sendInlineButtons(admin, entity, order) {
     if (!username) return { ok: false, error: "bot username unknown" };
     const peer = await admin.client.getInputEntity(entity);
     const bot = await admin.client.getEntity(username);
-    const res = await admin.client.invoke(new Api.messages.GetInlineBotResults({ bot, peer, query: `order:${order.id}`, offset: "" }));
+    const res = await admin.client.invoke(new Api.messages.GetInlineBotResults({ bot, peer, query: `${prefix}:${order.id}`, offset: "" }));
     const first = res.results?.[0];
     if (!first) return { ok: false, error: "bot returned no inline result (enable Inline Mode in @BotFather: /setinline)" };
     const sent = await admin.client.invoke(new Api.messages.SendInlineBotResult({ peer, queryId: res.queryId, id: first.id, randomId: bigInt(Math.floor(Math.random() * 1e15)) }));
@@ -2282,6 +2282,7 @@ function buttonsNote(r) {
     : /BOT_RESPONSE_TIMEOUT/.test(e) ? "The bot did not answer in time (server asleep or webhook not set). Open the app once, wait 30 seconds, and send again."
     : /Forbidden|chat not found|bot can't initiate|blocked/i.test(e) ? "the customer has not pressed Start on the bot" : e;
   if (r.buttons === "inline" || r.buttons === "botcard") return "";
+  if (r.buttons === "inline-answer") return " (Customer got the card and a message with the Open / Confirm / Reject / Comment buttons.)";
   if (r.buttons === "link") return " (Customer got a link to a page with the Confirm / Reject / Comment buttons.)";
   if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat. To reach customers who never pressed Start: ${why(r.inlineError || "")})`;
   return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. The customer was asked to reply CONFIRM / REJECT / a comment by text.`;
@@ -2331,7 +2332,11 @@ async function sendCardViaUserAccount(order, filePath) {
   order.pollMessageId = 0;
   // v193m: "👇 Please answer your order below" + the answer link, written by the admin's own account in the customer's private chat (a personal account cannot attach bot buttons, so the link is clickable text)
   let buttonMsg = null;
-  if (link) {
+  // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
+  const ansBtn = link ? await sendInlineButtons(admin, entity, order, "answer") : { ok: false };
+  if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
+  else if (link) {
+    if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
     try {
       const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
       buttonMsg = { ok: true, messageId: m.id }; order.answerMessageId = m.id;
@@ -2343,7 +2348,7 @@ async function sendCardViaUserAccount(order, filePath) {
     admin,
     pollSent: false,
     pollError: "",
-    buttons: "link",
+    buttons: ansBtn.ok ? "inline-answer" : "link",
     inlineError: inlineFailure,
     directError: "",
     immediateLink: true
@@ -3021,7 +3026,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     if (account?.ready) {
       try {
         const r = await sendCardViaUserAccount(order, cardImage.path);
-        pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
+        pollNote = buttonsNote(r); order.buttonsLine = (r.buttons === "inline" || r.buttons === "botcard" || r.buttons === "inline-answer") ? "✅ Open answer link delivered with the card" : r.buttons === "link" ? "✅ Open answer link delivered with the card" : r.buttons === "botchat" ? "✅ Open answer link delivered in the bot chat" : "❌ Answer link NOT delivered — " + buttonsNote(r).replace(/^[^R]*Reason: /, "").slice(0, 300); order.sender = "admin_user_account"; order.businessConnectionId = null; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label;
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
       } catch (error) { failure = (failure ? failure + " | " : "") + error.message; }
     }
@@ -3312,7 +3317,7 @@ app.post("/api/telegram/webhook", async (req, res) => {
 
     const chosen = update.chosen_inline_result;
     if (chosen?.inline_message_id) {
-      const cm = /^[po](\d+)$/.exec(String(chosen.result_id || ""));
+      const cm = /^[poa](\d+)$/.exec(String(chosen.result_id || ""));
       await supabaseReady; if (supabase) await loadOrders();
       const co = cm && orders.find(item => String(item.id) === cm[1]);
       if (co) {
@@ -3326,14 +3331,22 @@ app.post("/api/telegram/webhook", async (req, res) => {
     const inlineQuery = update.inline_query;
     if (inlineQuery) {
       const m = /^order:(\d+)$/.exec(String(inlineQuery.query || "").trim());
+      const am = /^answer:(\d+)$/.exec(String(inlineQuery.query || "").trim());
       await supabaseReady; if (supabase) await loadOrders();
-      const found = m && orders.find(item => String(item.id) === m[1]);
+      const foundA = am && orders.find(item => String(item.id) === am[1]);
+      if (foundA) {
+        // v193n: text-only "Please answer your order below" message with the real 🔗 / ✅ / ❌ / 💬 buttons (sent by the admin's own account, via the bot's inline mode)
+        const resA = [{ type: "article", id: `a${foundA.id}`, title: `Order ${foundA.orderId}`, description: "Please answer your order below",
+          input_message_content: { message_text: foundA._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below" }, reply_markup: keyboard(foundA.id, foundA) }];
+        await safely("answerInlineQuery(answer)", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results: resA, cache_time: 0, is_personal: true }));
+      }
+      const found = !foundA && m && orders.find(item => String(item.id) === m[1]);
       const cardUrl = found && PUBLIC_BASE_URL && /^https:/i.test(PUBLIC_BASE_URL) ? `${PUBLIC_BASE_URL}/cards/${found.id}.jpg` : "";
       const results = found && cardUrl ? [{ type: "photo", id: `p${found.id}`, photo_url: cardUrl, thumbnail_url: cardUrl, photo_width: 1080, photo_height: 1920,
         caption: cardCaptionHtml(found, "", ""), parse_mode: "HTML", reply_markup: keyboard(found.id, found) }]
         : found ? [{ type: "article", id: `o${found.id}`, title: `Order ${found.orderId}`, description: "Confirm / Reject / Comment",
         input_message_content: { message_text: cardCaptionHtml(found, "", "Please choose an option below 👇"), parse_mode: "HTML" }, reply_markup: keyboard(found.id, found) }] : [];
-      await safely("answerInlineQuery", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results, cache_time: 0, is_personal: true }));
+      if (!foundA) await safely("answerInlineQuery", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results, cache_time: 0, is_personal: true }));
     }
 
     const callback = update.callback_query;
