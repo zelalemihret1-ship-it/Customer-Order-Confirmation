@@ -230,33 +230,17 @@ function orderSheet(id){
   const c=(S.catalog||[]).find(x=>x.id===id);if(!c)return;
   if(!S.group){say("First choose the workshop group.","bad");return;}
   if(!S.finGroup){say("First choose the finishing group (📨 Telegram groups).","bad");return;}
-  const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom";
-  open('<div class="hd"><b>🛠 Order to the workshop</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
-   '<div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
-   '<label>Measurements — choose what to send (quantity for each) <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="oRows"></div><datalist id="capList">'+S.presets.capacity.map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist>'+
-   '<div class="btns" style="margin-top:6px"><button class="btn sm sec" id="oAddRow" type="button">➕ Another measurement</button></div>'+
-   '<div class="hint keep" id="oIds" style="margin:8px 0 0"></div>'+
-   (std?chooseField("oMaterial","Material",S.presets.material,"e.g. MDF",c.material)+chooseField("oColor","Color",S.presets.color,"e.g. Walnut",c.color)+chooseField("oHandle","Handle",S.presets.handle,"e.g. Gold bar handle",c.handle):'')+
-   '<label>Note <em style="font-weight:500;color:var(--muted)">(optional)</em></label><textarea id="oNote"></textarea>'+
-   '<div class="btns"><button class="btn block" id="oGo" type="button">📤 Send to workshop</button></div>');
-  if(std){wireChoice("oMaterial");wireChoice("oColor");wireChoice("oHandle");}
-  const rows=$("oRows");
-  const shoeC=c.ptype==="Shoe Shelf";
-  const addRow=(size,qty,ro,cap)=>{const d=document.createElement("div");d.className="srow";d.style.cssText="display:flex;gap:6px;margin-top:6px;align-items:center";d.innerHTML=DG+'<input type="text" class="oS" value="'+esc(size||"")+'" placeholder="120*35*120" autocomplete="off" style="flex:1;min-width:0"'+(ro?' readonly':'')+'>'+(shoeC?'<input type="text" class="oC" list="capList" value="'+esc(cap||"")+'" placeholder="👟 pairs" autocomplete="off" style="width:88px;flex:none">':'')+'<input type="number" class="oQ" value="'+(qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity">'+(ro?'':'<button type="button" class="btn sm red oX">✕</button>');rows.appendChild(d);const x=d.querySelector(".oX");if(x)x.onclick=()=>{d.remove();idsPrev();};d.querySelector(".oQ").addEventListener("input",idsPrev);};
-  const total=()=>[...rows.querySelectorAll(".oQ")].reduce((n,i)=>n+Math.max(0,Math.min(parseInt(i.value,10)||0,20)),0);
-  const idsPrev=async()=>{const n=total();if(!n){$("oIds").innerHTML="";return;}const d=await api("/api/workshop/peek?n="+n+"&ptype="+encodeURIComponent(c.ptype||""));if(d&&d.ok&&$("oIds"))$("oIds").innerHTML="🆔 Product IDs prepared: <b>"+esc((d.codes||[]).join(", "))+"</b>";};
-  if(sz.length)sz.forEach((x,i)=>addRow(x,i===0?1:0,true,(c.sizeCaps||{})[x]||(!hasCaps(c)?c.capacity:"")));else addRow("",1,false,c.capacity);
-  makeSortable(rows);
-  $("oAddRow").onclick=()=>addRow("",0,false);
-  idsPrev();
-  $("oGo").onclick=async()=>{
-    const items=[...rows.children].map(r=>({size:r.querySelector(".oS").value.trim(),qty:parseInt(r.querySelector(".oQ").value,10)||0,capacity:r.querySelector(".oC")?r.querySelector(".oC").value.trim():""})).filter(x=>x.qty>0);
-    if(!items.length){fm("Type a quantity for at least one measurement.","bad");return;}
-    if(items.some(x=>!x.size)){fm("Type the measurement.","bad");return;}
-    $("oGo").disabled=true;$("oGo").textContent="Sending…";
-    const d=await api("/api/workshop/catalog/order",{id,items,note:$("oNote").value,...(std?{material:choiceVal("oMaterial"),color:choiceVal("oColor"),handle:choiceVal("oHandle")}:{})});
-    if(d&&d.ok!==false){close();take(d);}else{$("oGo").disabled=false;$("oGo").textContent="📤 Send to workshop";fm((d&&d.error)||"Could not send.","bad");}
-  };
+  const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom",shoeC=c.ptype==="Shoe Shelf";
+  let items=sz.length?sz.map((x,i)=>({size:x,qty:i===0?1:0,capacity:(c.sizeCaps||{})[x]||(!hasCaps(c)?c.capacity:"")})):[{size:"",qty:1,capacity:c.capacity||""}],note="",material=c.material||"",color=c.color||"",handle=c.handle||"";
+  const render=()=>{open('<div class="hd"><b>🛠 Configure '+esc(c.model)+' for workshop</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep">'+esc(c.ptype||"")+'</div></div></div>'+ 
+   '<label>Measurements / dimensions and quantity</label><div id="oRows"></div><div class="btns"><button class="btn sm sec" id="oAddRow" type="button">➕ Add measurement</button></div>'+ 
+   (std?chooseField("oMaterial","Material",S.presets.material,"e.g. MDF",material)+chooseField("oColor","Color",S.presets.color,"e.g. Walnut",color)+chooseField("oHandle","Handle",S.presets.handle,"e.g. Gold bar handle",handle):'<label>Material</label><input id="oMaterial" value="'+esc(material)+'" placeholder="Material"><label>Color</label><input id="oColor" value="'+esc(color)+'" placeholder="Color"><label>Handle</label><input id="oHandle" value="'+esc(handle)+'" placeholder="Handle">')+ 
+   '<label>Other descriptions / notes</label><textarea id="oNote">'+esc(note)+'</textarea><div class="btns"><button class="btn block" id="oReview" type="button">👀 Review product</button></div>');
+   if(std){wireChoice("oMaterial");wireChoice("oColor");wireChoice("oHandle");}
+   const rows=$("oRows");const addRow=(v)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:6px;margin:6px 0;align-items:center";d.innerHTML='<input class="oS" value="'+esc(v.size||"")+'" placeholder="L × W × H / custom" style="flex:1;min-width:0"><'+(shoeC?'input class="oC" value="'+esc(v.capacity||'')+'" placeholder="pairs" style="width:75px">':'input class="oC" value="'+esc(v.capacity||'')+'" placeholder="Details" style="width:90px">')+'<input class="oQ" type="number" min="0" max="1000" value="'+(v.qty||0)+'" style="width:75px"><button class="btn sm red oX" type="button">✕</button>';rows.appendChild(d);d.querySelector('.oX').onclick=()=>{d.remove();};};
+   items.forEach(addRow);$("oAddRow").onclick=()=>addRow({size:"",qty:1,capacity:""});
+   $("oReview").onclick=()=>{items=[...rows.children].map(r=>({size:r.querySelector('.oS').value.trim(),qty:Math.max(0,parseInt(r.querySelector('.oQ').value)||0),capacity:r.querySelector('.oC').value.trim()})).filter(x=>x.qty>0);note=$("oNote").value;material=std?choiceVal("oMaterial"):$('oMaterial').value;color=std?choiceVal("oColor"):$('oColor').value;handle=std?choiceVal("oHandle"):$('oHandle').value;if(!items.length||items.some(x=>!x.size)){fm("Enter a measurement and quantity for at least one item.","bad");return;}review();};};
+  const review=()=>{const total=items.reduce((n,x)=>n+x.qty,0);open('<div class="hd"><b>👀 Review product order</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint">'+esc(c.ptype||"")+'</div></div></div><div class="card" style="padding:12px"><b>Measurements and quantities</b>'+items.map(x=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)">📏 '+esc(x.size)+' <b>× '+x.qty+'</b>'+(x.capacity?' · '+esc(x.capacity):'')+'</div>').join('')+'<p><b>Total quantity:</b> '+total+'</p><p><b>Material:</b> '+esc(material||'—')+'</p><p><b>Color:</b> '+esc(color||'—')+'</p><p><b>Handle:</b> '+esc(handle||'—')+'</p><p><b>Other descriptions:</b> '+esc(note||'—')+'</p></div><div class="btns"><button class="btn" id="oSend" type="button">📤 Send to Workshop</button><button class="btn sec" id="oBack" type="button">✏️ Edit</button></div>');$('oBack').onclick=render;$('oSend').onclick=async()=>{$('oSend').disabled=true;$('oSend').textContent='Sending…';const d=await api('/api/workshop/catalog/order',{id,items,note,material,color,handle});if(d&&d.ok!==false){close();take(d);}else{$('oSend').disabled=false;$('oSend').textContent='📤 Send to Workshop';fm((d&&d.error)||'Could not send.','bad');}};};render();
 }
 // product detail (click a saved product): all the info + ✏️ Edit
 function detailSheet(id){
