@@ -397,7 +397,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
     const allowed=m.role==="owner"||m.role==="admin"||m.enforced===false;
     if(allowed){
       $("hello").textContent="Hello"+(m.name?", "+m.name:"")+" 👋";
-       if(m.role==="owner"||m.role==="open"){const q=document.getElementById("qrAdmin");if(q)q.classList.remove("hide");} if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
+       if(["owner","open","admin"].includes(m.role)){const q=document.getElementById("qrAdmin");if(q)q.classList.remove("hide");} if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
