@@ -2174,12 +2174,12 @@ async function botUsername() {
   if (fromEnv) return (cachedBotUsername = fromEnv);
   const me = await telegram("getMe", {}); return (cachedBotUsername = me.username || "");
 }
-async function sendInlineButtonsRetry(admin, entity, order, prefix = "order", tries = 3) {
+async function sendInlineButtonsRetry(admin, entity, order, prefix = "order", tries = 4) {
   let last = { ok: false, error: "" };
   for (let i = 0; i < tries; i++) {
     last = await sendInlineButtons(admin, entity, order, prefix);
     if (last.ok || /INLINE_MODE_OFF|username unknown/.test(last.error || "")) break;
-    await new Promise(r => setTimeout(r, 1200 * (i + 1)));
+    await new Promise(r => setTimeout(r, 1500 * (i + 1)));
   }
   return last;
 }
@@ -2294,7 +2294,7 @@ function buttonsNote(r) {
   if (r.buttons === "inline-answer") return " (Customer got the card and a message with the Open / Confirm / Reject / Comment buttons.)";
   if (r.buttons === "link") return ` ⚠️ The buttons could NOT be sent, so the customer got the answer link instead. Reason: ${why(r.inlineError || "unknown")}`;
   if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat. To reach customers who never pressed Start: ${why(r.inlineError || "")})`;
-  return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. The customer was asked to reply CONFIRM / REJECT / a comment by text.`;
+  return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. Open the order and press Send again once this is fixed.`;
 }
 async function sendCardViaUserAccount(order, filePath) {
   const own = admins.get(String(order.adminId || ""));
@@ -2344,7 +2344,7 @@ async function sendCardViaUserAccount(order, filePath) {
   // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
   const ansBtn = link ? await sendInlineButtonsRetry(admin, entity, order, "answer") : { ok: false };
   if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
-  else if (link) {
+  else if (link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
     if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
     try {
       const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
@@ -2357,8 +2357,8 @@ async function sendCardViaUserAccount(order, filePath) {
     admin,
     pollSent: false,
     pollError: "",
-    buttons: ansBtn.ok ? "inline-answer" : "link",
-    inlineError: inlineFailure,
+    buttons: ansBtn.ok ? "inline-answer" : (buttonMsg && buttonMsg.ok ? "link" : "none"),
+    inlineError: ansBtn.error || inlineFailure,
     directError: "",
     immediateLink: true
   };
@@ -3341,7 +3341,10 @@ app.post("/api/telegram/webhook", async (req, res) => {
     if (inlineQuery) {
       const m = /^order:(\d+)$/.exec(String(inlineQuery.query || "").trim());
       const am = /^answer:(\d+)$/.exec(String(inlineQuery.query || "").trim());
-      await supabaseReady; if (supabase) await loadOrders();
+      // v193o: answer from memory FIRST (the order was saved just before sending); only reload from the database if it is missing.
+      // Telegram gives an inline query only a few seconds, and a slow database round-trip made the buttons message fail → link fallback.
+      const wantId = (am || m || [])[1];
+      if (wantId && !orders.find(item => String(item.id) === wantId)) { await supabaseReady; if (supabase) await loadOrders(); }
       const foundA = am && orders.find(item => String(item.id) === am[1]);
       if (foundA) {
         // v193n: text-only "Please answer your order below" message with the real 🔗 / ✅ / ❌ / 💬 buttons (sent by the admin's own account, via the bot's inline mode)
