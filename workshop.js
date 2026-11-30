@@ -63,7 +63,7 @@ function register(app, ctx) {
   // ── helpers ─────────────────────────────────────────────────────────────────────────────────
   const keyOf = actor => String(actor?.telegramId || "") || "open";
   const isOwnerA = a => a?.role === "owner" || a?.role === "open";
-  const mineOnly = (actor, o) => isOwnerA(actor) || actor?.viewer || String(o.createdByTelegramId || "") === String(actor?.telegramId || "");
+  const mineOnly = (actor, o) => !!o; // v193j: every admin works with ALL admins' orders (requireAccess already limits this to admins)
   const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
   const stamp = () => { const n = nowEth(); return n.d + " " + n.t; };
   function accountOf(actor) {
