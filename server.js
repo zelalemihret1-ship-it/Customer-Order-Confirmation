@@ -1645,9 +1645,10 @@ function identify(req) {
 // Google Sheet connection, Start from ZERO / backups, assigned Telegram groups). View-only admins never see them either.
 const isPrimaryOwner = a => a?.role === "owner" && (!a.telegramId || a.primary === true);
 // v199: an assigned admin the main admin switched "🛡 Administration" ON for (Manage Admins → Section access) gets the Administration section too.
-const canAdminSettings = a => a?.role === "open" || isPrimaryOwner(a) || (a?.role === "admin" && !a.viewer && a.adminAccess === true);
-// only the original main admin may hand out / take back the Administration permission (no self-promotion)
-const canGrantAdmin = req => { const a = identify(req); return a.role === "open" || isPrimaryOwner(a); };
+// v200: assigned MAIN admins (role "owner") have the same full access as the original main admin, Administration included.
+const canAdminSettings = a => a?.role === "open" || a?.role === "owner" || (a?.role === "admin" && !a.viewer && a.adminAccess === true);
+// only main admins (original or assigned) may hand out / take back the Administration permission; a delegated admin cannot
+const canGrantAdmin = req => { const a = identify(req); return a.role === "open" || a.role === "owner"; };
 const guardAdminPerm = (req, wanted, before) => { if (canGrantAdmin(req)) return wanted; const out = wanted.filter(p => p !== "administration"); if ((before || []).includes("administration")) out.push("administration"); return out; };
 // v193e: "Telegram groups" (order confirmation + rating groups): the original main admin, or an assigned admin the main admin switched it on for (default OFF, never view-only)
 // v195: EVERY admin (main admins and assigned admins, not view-only) assigns their OWN order-confirmation + rating Telegram groups.
