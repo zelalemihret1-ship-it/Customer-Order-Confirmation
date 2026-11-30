@@ -128,7 +128,7 @@ function row(p){
   return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+'</div>'+
     '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
     (p.balance>0?'<br>💰 Balance '+esc(p.balance)+' Birr':'')+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate?'<br>📅 '+esc(p.deliveryDate):'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
-    '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
+    '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
 }
 function chooserRow(p){
   const cu=p.customer||{};
@@ -147,6 +147,12 @@ function sendSheet(p){
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button></div>');
   $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim();const d=await api("/api/driver/send",{id:p.id,note});BUSY=false;close();take(d);};
 }
+// ── ✅ Delivered from the mini app ──
+function confirmDone(p){
+  open('<div class="hd"><b>✅ Mark as delivered?</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'<br>It leaves the Driver section and is posted in the Delivered topic.</p><div class="btns"><button class="btn" id="dnOk" type="button">✅ Yes, delivered</button><button class="btn sec" id="dnNo" type="button">Cancel</button></div>');
+  $("dnNo").onclick=close;
+  $("dnOk").onclick=async()=>{if(BUSY)return;BUSY=true;$("dnOk").disabled=true;$("dnOk").textContent="Saving…";const d=await api("/api/driver/delivered",{id:p.id});BUSY=false;close();take(d);};
+}
 // ── delivery of a sold out product ──
 function deliverySheet(p){
   open('<div class="hd"><b>🚚 How does the customer get it?</b><button class="x" type="button">✕</button></div><div class="hint keep"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'</div>'+
@@ -154,7 +160,8 @@ function deliverySheet(p){
   $("sheet").querySelectorAll("[data-dt]").forEach(el=>el.onclick=async()=>{const v=el.dataset.dt;close();take(await api("/api/driver/delivery",{id:p.id,type:v==="SELF"?"Self Pick Up":"By Ambar Delivery",service:v==="SELF"?"Economy":v}));});
 }
 $("out").addEventListener("click",e=>{
-  const s=e.target.closest("[data-send]"),d=e.target.closest("[data-dv]");
+  const s=e.target.closest("[data-send]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
+  if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
   if(s){const p=find(s.dataset.send);if(p)sendSheet(p);}
   if(d){const p=find(d.dataset.dv);if(p)deliverySheet(p);}
 });
