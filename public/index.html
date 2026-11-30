@@ -134,6 +134,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 <label class="full">Additional features<textarea name="additionalFeatures" id="additionalFeatures" maxlength="1000" rows="3" placeholder="Type any additional features of this product (optional)…"></textarea></label>
 <div class="full photo-picker"><label>Product Photo</label><div class="photo-box" id="photoDropZone"><div class="photo-actions"><label class="photo-button" for="productPhoto">📷 Choose Product Photos</label><input id="productPhoto" name="productPhoto" type="file" accept="image/*" multiple required hidden><span id="photoName" class="photo-name">No photo selected</span></div><div id="photoStatus" class="small" aria-live="polite">Choose one or several photos from your phone or PC. All image formats supported by your browser. You can also drag and drop on PC.</div><img id="selectedPhotoPreview" class="photo-preview" alt="Selected product preview" hidden></div></div>
 </div></div>
+<div class="card" style="border:2px dashed #b8860b"><h2>🧱 Material model type</h2><div style="font-size:12.5px;color:#8a6d00;font-weight:700;margin:-2px 0 8px">🔒 Internal — NOT shown on the card and NOT sent to the customer. Used for the workshop.</div><label>Material · model · type<input name="materialModelType" id="materialModelType" maxlength="80" placeholder="e.g. MDF 18mm · Model A · Oak" autocomplete="off"></label></div>
 
 <div class="card"><h2>Customer Information</h2><div class="grid">
 <label>Name<input name="customerName" required></label>
@@ -386,7 +387,7 @@ previewCard();
 // The form is pre-filled; saving updates the SAME order (and the same Google Sheet row) instead of creating a new one.
 (function(){
 const editId=new URLSearchParams(location.search).get("edit");if(!editId)return;
-const FIELDS=["orderId","length","width","height","material","color","style","design","handle","door","partition","drawer","additionalFeatures","customerName","phone","location","telegramUsername","telegramPhone","payment","advance","orderDate","completionDate","deliveryType","deliveryService","deliveryFee","deliveryDate"];
+const FIELDS=["orderId","length","width","height","material","color","style","design","handle","door","partition","drawer","additionalFeatures","customerName","phone","location","telegramUsername","telegramPhone","payment","advance","orderDate","completionDate","deliveryType","deliveryService","deliveryFee","deliveryDate","materialModelType"];
 const submitBtn=form.querySelector('button[type="submit"]');let order=null,saving=false;
 document.querySelector("header .sub").textContent="✏️ Edit order";
 submitBtn.textContent="💾 Save changes";photoInput.required=false;
