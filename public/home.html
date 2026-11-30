@@ -23,6 +23,14 @@ header{background:radial-gradient(120% 140% at 85% -20%,#2a8a6c 0%,transparent 5
 .top{max-width:760px;margin:auto;display:flex;align-items:center;gap:14px}
 .logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(150deg,#ffe58f,#e0a21a);color:#5a3a00;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;box-shadow:0 8px 14px rgba(0,0,0,.3),inset 0 2px 2px rgba(255,255,255,.7),inset 0 -4px 6px rgba(120,70,0,.3)}
 .top .ttl{min-width:0}
+.logo{position:relative;overflow:hidden;flex:none}
+.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.logo.has span{display:none}
+.logoEdit{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#fff;color:#333;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.logo.can{cursor:pointer;overflow:visible}.logo.can img{border-radius:15px}
+#lgOv{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:120;display:none;align-items:flex-end;justify-content:center}#lgOv.on{display:flex}
+#lgSh{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+#lgSh b{font-size:16px}#lgSh button{border:0;border-radius:14px;padding:13px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;background:#e1f0ea;color:#0f3d30}#lgSh button.r{background:#fdecea;color:#b3261e}#lgSh button.g{background:#f1f3f5;color:#444}
 @keyframes cpulse{50%{box-shadow:0 0 0 7px rgba(255,179,0,0)}}
 .top h1{margin:0;font-size:20px;font-weight:700}.top .sub{font-size:13px;opacity:.78;margin-top:2px}
 main{max-width:760px;margin:-46px auto 0;padding:0 14px 24px}
@@ -228,9 +236,10 @@ button.tile{appearance:none}
 <symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 <div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="stempty">Loading stock…</div></div></div></div>
 <div class="stov" id="stOv"><div class="stsh" id="stSh" style="position:relative"></div></div>
+<div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
 <div id="gate"><div class="panel"><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your administrator access…</p></div></div>
 
-<header><div class="top"><div class="logo">A</div><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div>
+<header><div class="top"><div class="logo" id="logo" role="button" aria-label="Logo"><span id="logoA">A</span><img id="logoImg" alt="" hidden><i class="logoEdit" id="logoEdit" hidden>📷</i></div><input type="file" id="logoFile" accept="image/*" hidden><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div>
   </div></header>
 
 <main>
@@ -293,6 +302,26 @@ button.tile{appearance:none}
 
 <script>
 const $=id=>document.getElementById(id);
+// v197 logo photo: shown for everyone, changed by main admins (tap the logo)
+(function(){
+  const logo=$("logo"),img=$("logoImg");let can=false;
+  const show=src=>{if(src){img.src=src;img.hidden=false;logo.classList.add("has");}else{img.hidden=true;img.removeAttribute("src");logo.classList.remove("has");}};
+  try{const c=localStorage.getItem("brandLogo");if(c)show(c);}catch{}
+  fetch("/api/brand-logo").then(r=>r.json()).then(d=>{if(!d||!d.ok)return;show(d.image);try{d.image?localStorage.setItem("brandLogo",d.image):localStorage.removeItem("brandLogo");}catch{}
+    can=!!d.canChange;if(can){logo.classList.add("can");$("logoEdit").hidden=false;}}).catch(()=>{});
+  const ov=$("lgOv"),close=()=>ov.classList.remove("on");
+  logo.addEventListener("click",()=>{if(can)ov.classList.add("on");});
+  $("lgX").onclick=close;ov.addEventListener("click",e=>{if(e.target===ov)close();});
+  $("lgPick").onclick=()=>{close();$("logoFile").click();};
+  const save=async body=>{try{const d=await (await fetch("/api/brand-logo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json();
+    if(d.ok){show(d.image);try{d.image?localStorage.setItem("brandLogo",d.image):localStorage.removeItem("brandLogo");}catch{}}else alert(d.error||"Could not save the photo.");}catch(e){alert("Could not save the photo.");}};
+  $("lgDel").onclick=()=>{close();save({clear:true});};
+  $("logoFile").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+    const im=new Image(),u=URL.createObjectURL(f);
+    im.onload=()=>{const S=256,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),m=Math.min(im.width,im.height);
+      x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(u);save({image:c.toDataURL("image/jpeg",.86)});};
+    im.onerror=()=>{URL.revokeObjectURL(u);alert("This file could not be read as a photo.");};im.src=u;});
+})();
 // every link keeps the Telegram #hash so the Mini App identity survives the page change
 document.querySelectorAll("a[href^='/']").forEach(a=>a.addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href=a.getAttribute("href")+location.hash;}}));
 document.body.classList.add("hasq");
@@ -391,5 +420,6 @@ async function chk(){const a=document.getElementById("tcOrder"),b=document.getEl
  try{const r=await fetch("/api/notify-groups/status");const d=await r.json();if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);}else{a.textContent=b.textContent="🔒 "+((d&&d.error)||"Could not check");}}catch(e){a.textContent=b.textContent="🔴 Could not check";}}
 document.addEventListener("DOMContentLoaded",()=>{const bt=document.getElementById("tcBtn");if(bt)bt.onclick=chk;chk();});})();
 </script>
+<script src="/emoji.js?v=197" defer></script>
 </body>
 </html>
