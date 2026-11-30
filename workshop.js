@@ -351,7 +351,8 @@ function register(app, ctx) {
       else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
   }
-  async function orderFromCatalog(c, actor, { qty, size, note }) {
+  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle }) {
+    if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
     const g = groupOf(actor), fg = finGroupOf(actor);
     if (!g) return { ok: false, error: noGroup };
     if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
@@ -361,12 +362,12 @@ function register(app, ctx) {
     const made = [];
     try {
       for (let i = 0; i < qty; i++) {
-        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle: c.handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color: c.color, capacity: c.capacity, material: c.material }, by);
+        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color, capacity: c.capacity, material }, by);
         made.push(p.id);
       }
     } catch (e) { if (made.length) R().wsRemove(made); return { ok: false, error: "Could not create the products: " + e.message }; }
     const all = allProducts().filter(p => made.includes(p.id));
-    const info = { model: c.model, ptype: c.ptype, desc: measure, material: c.material, color: c.color, handle: c.handle, capacity: c.capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
+    const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity: c.capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
     const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
     try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
     catch (e) { const err = botFriendly(e); delete db.batches[b.id]; R().wsRemove(made); for (const p of all) log(actor, "readymade", c.model, p.code, "", false, err); persist(); return { ok: false, error: err }; } // nothing reached the workshop → nothing is kept in Workflow
@@ -643,7 +644,7 @@ function register(app, ctx) {
     if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
     let sent = 0, err = ""; const codes = [];
     for (const it of items) {
-      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note });
+      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle });
       if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
     }
     res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
