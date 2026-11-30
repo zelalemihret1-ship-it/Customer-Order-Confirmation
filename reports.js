@@ -231,7 +231,8 @@ function register(app, ctx) {
   function stockGroups(L) {
     const m = new Map();
     for (const p of L) { const k = String(p.id) /* v160: every product is listed separately (own Product ID + model) */; let g = m.get(k); if (!g) { g = { key: k, model: p.model || p.desc || p.code, handle: p.handle || "", desc: p.desc || "", items: [] }; m.set(k, g); } g.items.push(p); }
-    return [...m.values()].map(g => { g.photo = (g.items.find(p => p.photo) || {}).photo || ""; return g; }).sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true }) || a.handle.localeCompare(b.handle) || a.desc.localeCompare(b.desc, undefined, { numeric: true }) || String(a.items[0].code).localeCompare(String(b.items[0].code), undefined, { numeric: true }));
+    const shoeG = g => /shoe\s*shelf/i.test(g.items[0].ptype || "") || g.items[0].category === "SHOE SHELF" ? 0 : 1;
+    return [...m.values()].map(g => { g.photo = (g.items.find(p => p.photo) || {}).photo || ""; return g; }).sort((a, b) => shoeG(a) - shoeG(b) || a.model.localeCompare(b.model, undefined, { numeric: true }) || a.handle.localeCompare(b.handle) || a.desc.localeCompare(b.desc, undefined, { numeric: true }) || String(a.items[0].code).localeCompare(String(b.items[0].code), undefined, { numeric: true }));
   }
   const uniq = a => [...new Set(a.map(x => clip(x, 80)).filter(Boolean))];
   function groupCaption(g) {
@@ -967,6 +968,7 @@ function register(app, ctx) {
   const wsStockView = () => db.products
     .filter(p => p.status === "stock" || p.status === "sold")
     .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", category: p.category || "", capacity: p.capacity || "", material: p.material || "", location: p.location || "", note: p.note || "", priority: p.priority || "", custom: !!p.custom, color: p.color || "", wsSaved: !!p.wsSaved || !!p.custom || JSON.stringify(p.history || []).includes("sent to the workshop"), orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", salesName: p.salesName || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", status: p.status, added: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", finished: p.finished ? [p.finished.d, p.finished.t].filter(Boolean).join(" ") : "" }))
+    .sort((a, b) => ((/shoe\s*shelf/i.test(a.ptype) || a.category === "SHOE SHELF") ? 0 : 1) - ((/shoe\s*shelf/i.test(b.ptype) || b.category === "SHOE SHELF") ? 0 : 1))
     .slice(0, 1000);
   const wsMaterials = () => ({ materials: orderedMaterials().map(m => ({ id: m.id, name: m.name, type: m.type || "", unit: m.unit || "", group: m.group || "MATERIAL", qty: m.qty, min: m.min || 0 })), groups: groupsOrdered() });
   function wsMaterial(kind, body, byName) {
