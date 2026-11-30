@@ -96,6 +96,8 @@ function register(app, ctx) {
   const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
   const customerOfOrder = o => customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null;
   const findOrder = id => (ctx.getOrders() || []).find(o => String(o.id) === String(id));
+  // v194: when a product is marked Sold Out the admin may choose how the customer gets it → "By Ambar Delivery" products appear in Home → Driver
+  const applyDelivery = (ids, delivery, by) => { if (!delivery || typeof ctx.setSoldDelivery !== "function") return; for (const id of ids) { try { ctx.setSoldDelivery(id, delivery, by); } catch (e) { console.warn("Workshop: delivery choice not saved:", e.message); } } };
   const log = (actor, kind, title, ref, customer, ok, error) => { db.sent.push({ id: uid(), at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), kind, title: clip(title, 100), ref: clip(ref, 80), customer: clip(customer, 80), ok: !!ok, error: clip(error, 200) }); if (db.sent.length > 400) db.sent.splice(0, db.sent.length - 400); persist(); };
 
   // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
@@ -279,7 +281,7 @@ function register(app, ctx) {
   }
 
   // a product that IS in stock: product info + customer info → the Sold Out group; the product is marked Sold Out (linked to the customer)
-  async function sendSold(list, actor, customerId, note) {
+  async function sendSold(list, actor, customerId, note, delivery) {
     const g = soldGroupOf(actor); if (!g) return { ok: false, error: noSoldGroup, sent: 0 };
     const cust = customerById(customerId); if (!cust) return { ok: false, error: "Customer not found.", sent: 0 };
     const by = clip(actor?.name || "Admin", 60), who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")"; let sent = 0, err = ""; const sentNames = [];
@@ -290,6 +292,7 @@ function register(app, ctx) {
       catch (e) { err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
       sent++; sentNames.push((p.code || "") + (p.model ? "-" + p.model : ""));
       const r = typeof R().wsSoldOut === "function" ? R().wsSoldOut(p.id, by, who) : { ok: false, error: "Reports is not ready." };
+      if (r.ok) applyDelivery([p.id], delivery, by);
       log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, true, r.ok ? "" : "Posted, but not marked Sold Out: " + (r.error || ""));
     }
     if (sentNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, sentNames.join(", "), by); } catch (e) { console.warn("Workshop: customer info not updated:", e.message); } } // the customer becomes "Customer" and the sale is written in the customer's info
@@ -571,7 +574,7 @@ function register(app, ctx) {
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 30) : [];
     const list = stockList().filter(p => ids.includes(p.id) && p.status === "stock");
     if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product that is in stock." });
-    const r = await sendSold(list, req.actor, String(req.body?.customerId || ""), req.body?.note);
+    const r = await sendSold(list, req.actor, String(req.body?.customerId || ""), req.body?.note, req.body?.delivery);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.sent} product${r.sent === 1 ? "" : "s"} posted in the Sold Out group, marked Sold Out and written in the customer's info.` + (r.error ? " Not sent: " + r.error : "") : undefined });
   });
   // v188 catalog: save a Standard / Custom model (no sending here)
@@ -641,6 +644,7 @@ function register(app, ctx) {
     const cust = customerById(req.body?.customerId); if (!cust) return res.json({ ...view(req.actor), ok: false, error: "First choose the customer this product is sold to." });
     const by = clip(req.actor?.name, 60), id = String(req.body?.id || ""), p = allProducts().find(x => x.id === id);
     const r = R().wsSoldOut(id, by, clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")");
+    if (r.ok && !r.already) applyDelivery([id], req.body?.delivery, by);
     if (r.ok && !r.already && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, (p?.code || r.code) + (p?.model ? "-" + p.model : ""), by); } catch {} }
     res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} marked Sold Out to ${clip(cust.name, 60)}.` : undefined });
   });
@@ -681,6 +685,7 @@ function register(app, ctx) {
       const wasStock = byId.get(id)?.status === "stock", r = R().wsAdvance(id, by, wasStock ? who : undefined);
       if (r.ok && !r.already) { done++; if (wasStock) { const p = byId.get(id); soldNames.push((p.code || "") + (p.model ? "-" + p.model : "")); } } else if (!r.ok && !err) err = r.error || "Could not advance.";
     }
+    if (cust && soldNames.length) { const nowSold = new Set(allProducts().filter(p => p.status === "sold").map(p => p.id)); applyDelivery(selling.filter(id => nowSold.has(id)), req.body?.delivery, by); } // v194
     if (cust && soldNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, soldNames.join(", "), by); } catch (e) { console.warn("Products: customer info not updated:", e.message); } }
     const word = { workshop: "now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
