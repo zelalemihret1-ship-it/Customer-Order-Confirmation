@@ -500,7 +500,12 @@ function register(app, ctx) {
   });
 
   // v201: the Telegram groups are chosen by the main admin and used for all admins
-  router.use(["/settings", "/settings/clear"], (req, res, next) => isOwnerA(req.actor) ? next() : res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin and used for all admins." }));
+  // v202: …or by an admin the main admin switched "Telegram groups" ON for — their choice is saved as the shared (main admin) group.
+  router.use(["/settings", "/settings/clear"], (req, res, next) => {
+    if (isOwnerA(req.actor)) return next();
+    if (!(req.actor?.perms || []).includes("tggroups") || req.actor?.viewer) return res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
+    req.actor = { ...req.actor, telegramId: String((ctx.ownerIds || [])[0] || "") }; next();
+  });
   router.post("/settings", (req, res) => {
     const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
     const k = keyOf(req.actor), old = db.admins[k] || {};
