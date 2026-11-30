@@ -80,7 +80,7 @@ function register(app, ctx) {
     .replace(/\{admin\}/gi, clean(adminName) || "Ambar Furniture").replace(/\{link\}/gi, link);
   const ensureLink = text => /\{link\}/i.test(text) ? text : text.trim() + "\n\n{link}"; // the link can never be forgotten
   const findOrder = id => getOrders().find(o => String(o.id) === String(id));
-  const mine = (o, a) => isOwner(a) || (a?.telegramId && String(o.createdByTelegramId || "") === String(a.telegramId));
+  const mine = (o, a) => !!o; // v193j: every admin sees ALL admins' orders and ratings (requireAccess already limits this to admins)
   const orderKeyOf = o => String(o.createdByTelegramId || "") || "owner";
   const ownerName = key => { const x = (getAppAdmins?.() || []).find(p => String(p.telegramId) === String(key)); return x?.name || "Ambar Furniture"; };
 
