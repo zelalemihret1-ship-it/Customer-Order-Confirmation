@@ -425,7 +425,7 @@ function register(app, ctx) {
   const router = express.Router();
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "reports") ? next() : res.status(403).json({ ok: false, error: "Reports are only for admins the main admin gave the Reports section." }));
-  const ownerOnly = (req, res, next) => req.actor?.role === "owner" ? next() : res.status(403).json({ ok: false, error: "Only a main admin can do this." });
+  const ownerOnly = (req, res, next) => (req.actor?.role === "owner" || req.actor?.adminAccess === true) ? next() : res.status(403).json({ ok: false, error: "Only a main admin can do this." });
   router.use(express.json({ limit: "200kb" }));
   // v174: Reports is VIEW-ONLY for products and materials. Creating, editing and deleting happens ONLY in Workshop; these handlers are kept below (collected in OPS)
   // and are reachable only through the Workshop module (wsOp). The old Reports URLs answer 403.
