@@ -829,7 +829,7 @@ app.get("/customers.html", sendPage("callers.html", "<!doctype html><meta charse
 const QR_LABELS_FILE = path.join(BUSINESS_STORE_DIR, "qr-labels.json");
 function readQrLabels(){ try{return JSON.parse(fs.readFileSync(QR_LABELS_FILE,"utf8"));}catch{return [];} }
 function saveQrLabels(list){fs.mkdirSync(path.dirname(QR_LABELS_FILE),{recursive:true});fs.writeFileSync(QR_LABELS_FILE,JSON.stringify(list,null,2));}
-function qrMainOnly(req,res,next){if(req.actor?.role==="owner"||req.actor?.role==="open")return next();return res.status(403).json({ok:false,error:"Only a Main Admin can access QR Product IDs."});}
+function qrMainOnly(req,res,next){if(["owner","open","admin"].includes(req.actor?.role))return next();return res.status(403).json({ok:false,error:"Assigned admin access is required for QR Product IDs."});}
 app.get("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>res.json({ok:true,items:readQrLabels()}));
 app.post("/api/qr-labels",requireAccess,qrMainOnly,(req,res)=>{
  const body=req.body||{},type=body.type==="order"?"order":"ready"; const fields=["customerName","customerId","orderId","productId","model","description","material","color","size","phone","location","photo"];
