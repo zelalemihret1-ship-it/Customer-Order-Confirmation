@@ -61,6 +61,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0}.dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}
 .bigimg{width:100%;max-height:300px;object-fit:cover;border-radius:16px;background:#eef1f5;display:block;margin-bottom:6px}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
+.srow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:box-shadow .15s}.bigc.srow{position:relative}
 </style></head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
@@ -92,12 +93,48 @@ const meta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "
 const kind=p=>/CUS|ORD/i.test(p.orderType||"")?'<span class="pill wait">ORDER</span>':p.custom?'<span class="pill blue">🎨 Custom</span>':'<span class="pill ok">Standard</span>';
 const stagePill=p=>TAB==="workshop"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?'<span class="pill sold">Sold '+esc(p.soldInfo.at||"")+'</span>'+(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
 const list=()=>D?D[TAB]:[];
+// hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
+function makeSortable(box,onDrop){
+  let row=null,timer=null,on=false,sx=0,sy=0,suppress=false;
+  const IX="button,input,select,textarea,a,label";
+  const reset=()=>{if(row){row.style.opacity="";row.style.boxShadow="";row.style.transform="";row.style.zIndex="";row.style.position=row.dataset.pos||"";}};
+  const place=(x,y)=>{
+    const grid=!!box.dataset.grid;
+    for(const r of [...box.querySelectorAll(".srow")]){
+      if(r===row)continue;const b=r.getBoundingClientRect();
+      if(y>b.top&&y<b.bottom&&(!grid||(x>b.left&&x<b.right))){const first=grid?x<b.left+b.width/2:y<b.top+b.height/2;box.insertBefore(row,first?r:r.nextSibling);break;}
+    }
+  };
+  const end=()=>{
+    clearTimeout(timer);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",end);
+    const was=on&&row;reset();row=null;on=false;
+    if(was){suppress=true;setTimeout(()=>{suppress=false;},400);if(onDrop)onDrop();}
+  };
+  const mm=e=>{if(!row)return;if(!on){if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>8){clearTimeout(timer);row=null;}return;}e.preventDefault();place(e.clientX,e.clientY);};
+  const begin=()=>{if(!row)return;on=true;row.style.opacity=".88";row.style.boxShadow="0 8px 22px rgba(0,0,0,.22)";row.style.zIndex="5";if(navigator.vibrate)try{navigator.vibrate(18);}catch{}};
+  const start=(t,x,y,touch)=>{
+    const r=t.closest(".srow");if(!r||!box.contains(r))return;
+    const h=t.closest(".dg");if(!h&&t.closest(IX))return;
+    row=r;sx=x;sy=y;on=false;clearTimeout(timer);timer=setTimeout(begin,h?120:380);
+    if(!touch){document.addEventListener("mousemove",mm);document.addEventListener("mouseup",end);}
+  };
+  box.addEventListener("mousedown",e=>{if(e.button===0)start(e.target,e.clientX,e.clientY,false);});
+  box.addEventListener("touchstart",e=>{const t=e.touches[0];start(e.target,t.clientX,t.clientY,true);},{passive:true});
+  box.addEventListener("touchmove",e=>{
+    if(!row)return;const t=e.touches[0];
+    if(!on){if(Math.abs(t.clientX-sx)+Math.abs(t.clientY-sy)>8){clearTimeout(timer);row=null;}return;}
+    e.preventDefault();place(t.clientX,t.clientY);
+  },{passive:false});
+  box.addEventListener("touchend",end);box.addEventListener("touchcancel",end);
+  box.addEventListener("contextmenu",e=>{if(on||row)e.preventDefault();});
+  box.addEventListener("click",e=>{if(suppress){e.stopPropagation();e.preventDefault();}},true);
+}
 const isShoe=p=>p.category==="SHOE SHELF"||/shoe\s*shelf/i.test(p.ptype||"");
-function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));return TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r;} // Stock: Shoe Shelf first
+function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));const ranked=r.some(p=>p.rank!==undefined);return ranked?r.slice().sort((a,b)=>(a.rank===undefined?1e9:a.rank)-(b.rank===undefined?1e9:b.rank)||(TAB==="stock"?(isShoe(b)?1:0)-(isShoe(a)?1:0):0)):(TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r);} // Stock: Shoe Shelf first
 function card(p){const a=ACT[TAB],chk=CAN?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
   const btn=CAN?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
-  if(VIEW==="large")return'<div class="bigc" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
-  return'<div class="it" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
+  const sr=$("q").value.trim()?"":" srow";if(VIEW==="large")return'<div class="bigc'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
+  return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
 function render(){
   if(!D)return;
   $("nW").textContent=D.counts.workshop;$("nS").textContent=D.counts.stock;$("nD").textContent=D.counts.sold;
@@ -106,7 +143,8 @@ function render(){
   const L=filtered(),all=list(),ids=new Set(all.map(p=>p.id));for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
   const allOn=L.length&&L.every(p=>SEL.has(p.id));
   $("out").innerHTML=(CAN&&L.length?'<label class="sa"><input class="chk" type="checkbox" id="selAll" '+(allOn?"checked":"")+'> Select all ('+L.length+')</label>':"")+
-    (L.length?(VIEW==="large"?'<div class="bigGrid">'+L.map(card).join("")+'</div>':'<div class="card" style="padding:4px 15px">'+L.map(card).join("")+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
+    (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1">'+L.map(card).join("")+'</div>':'<div class="card" id="pList" style="padding:4px 15px">'+L.map(card).join("")+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
+  const pl=$("pList");if(pl&&CAN&&!$("q").value.trim())makeSortable(pl,()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);ids.forEach((id,i)=>{const p=list().find(x=>x.id===id);if(p)p.rank=i;});api("/api/products/reorder",{ids});});
   bar();
 }
 function bar(){const n=SEL.size;$("bar").classList.toggle("on",CAN&&n>0);$("barTxt").textContent=n+" selected";$("barGo").textContent=ACT[TAB].bulk+" ("+n+")";$("barDel").style.display=OWNER?"inline-flex":"none";$("barDel").textContent="🗑 Delete ("+n+")";}
