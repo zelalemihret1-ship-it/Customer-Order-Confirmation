@@ -2293,7 +2293,7 @@ function buttonsNote(r) {
   if (r.buttons === "inline" || r.buttons === "botcard") return "";
   if (r.buttons === "inline-answer") return " (Customer got the card and a message with the Open / Confirm / Reject / Comment buttons.)";
   if (r.buttons === "link") return ` ⚠️ The buttons could NOT be sent, so the customer got the answer link instead. Reason: ${why(r.inlineError || "unknown")}`;
-  if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat. To reach customers who never pressed Start: ${why(r.inlineError || "")})`;
+  if (r.buttons === "botchat") return ` (Buttons were sent through the bot chat because your account could not send them: ${why(r.inlineError || "")})`;
   return ` ⚠️ The 3 buttons could NOT be sent. Reason: ${why(r.inlineError || "unknown")} / Bot chat: ${why(r.directError || "unknown")}. Open the order and press Send again once this is fixed.`;
 }
 async function sendCardViaUserAccount(order, filePath) {
@@ -2344,7 +2344,13 @@ async function sendCardViaUserAccount(order, filePath) {
   // v193n: first try real buttons (🔗 / ✅ Confirm / ❌ Reject / 💬 Comment) instead of the plain link
   const ansBtn = link ? await sendInlineButtonsRetry(admin, entity, order, "answer") : { ok: false };
   if (ansBtn.ok) { buttonMsg = { ok: true, messageId: ansBtn.messageId }; order.answerMessageId = ansBtn.messageId; }
-  else if (link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
+  // v193p: if the inline route is refused, the bot puts the same buttons into the customer's chat (works when the customer has pressed Start in the bot)
+  let botBtn = { ok: false };
+  if (!ansBtn.ok && link) {
+    try { if (await botCanMessage(String(entity.id))) botBtn = await sendAnswerButton(order, String(entity.id)); } catch (e) { botBtn = { ok: false, error: e.message }; }
+    if (botBtn.ok) { order.botButtonsMessageId = botBtn.messageId; order.answerMessageId = botBtn.messageId; buttonMsg = { ok: true, messageId: botBtn.messageId }; }
+  }
+  if (!ansBtn.ok && !botBtn.ok && link && process.env.ANSWER_LINK_FALLBACK === "1") { // v193o: the plain link is OFF by default (set ANSWER_LINK_FALLBACK=1 in Render to re-enable it as a last resort)
     if (ansBtn.error) console.warn("Answer buttons via inline bot failed, sending the plain link instead:", ansBtn.error);
     try {
       const m = await admin.client.sendMessage(entity, { message: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below") + "\n" + link, linkPreview: false });
@@ -2357,7 +2363,7 @@ async function sendCardViaUserAccount(order, filePath) {
     admin,
     pollSent: false,
     pollError: "",
-    buttons: ansBtn.ok ? "inline-answer" : (buttonMsg && buttonMsg.ok ? "link" : "none"),
+    buttons: ansBtn.ok ? "inline-answer" : botBtn.ok ? "botchat" : (buttonMsg && buttonMsg.ok ? "link" : "none"),
     inlineError: ansBtn.error || inlineFailure,
     directError: "",
     immediateLink: true
