@@ -2,7 +2,7 @@
 
 A Telegram Mini App (Node.js + Express) that runs the daily work of a furniture business from inside Telegram: customer orders and confirmations, customer records, workshop and stock, materials, ratings, greetings, weekly stories and Google Sheet reports.
 
-- **Version:** 2.0.1 (see [CHANGELOG.md](CHANGELOG.md) for the full history, v77 → v192)
+- **Version:** 2.0.2 (see [CHANGELOG.md](CHANGELOG.md) for the full history, v77 → v192)
 - **Runtime:** Node.js 20 or newer · `npm start` (`node server.js`)
 - **Time zone / dates:** Africa/Addis_Ababa, Ethiopian calendar dates (`2019/03/25`) and 24-hour clock in the stock and material records. Change the zone with `SHEET_TIMEZONE`.
 
