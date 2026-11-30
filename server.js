@@ -1,3 +1,5 @@
+// v206: bring the last Telegram backup back BEFORE anything reads its data (a deploy wipes the data folder on Render)
+if (require.main === module) { try { require("child_process").spawnSync(process.execPath, [require("path").join(__dirname, "restore.js")], { stdio: "inherit", timeout: 90000 }); } catch {} }
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
@@ -3852,6 +3854,7 @@ if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
     await ratingModule.load(); ratingModule.start(); // customer rating links (sent after delivery)
     await storyPlanner.start(); // weekly story scheduler (one photo per day, never repeated)
     await tgApi.configureWebhook();
+    require("./backup").start(() => [...OWNER_IDS]); // v206: automatic data backup in Telegram + a last one when a new version replaces this one
     if (sheets.configured()) sheets.test().then(() => { console.log("Google Sheet connected."); return orders.length ? sheets.syncAll(orders, "Auto sync at start") : null; }).then(r => { if (r) console.log(`Google Sheet: ${r.total} existing orders synced.`); return refreshCustomerStatuses().then(() => pushAllCallers()); }).then(c => { if (c && !c.ok) console.warn("Callers tab:", c.error); }, e => console.warn("Google Sheet not ready:", e.message));
   })().catch(error => console.error("AMBAR startup initialization failed:", error));
 });
