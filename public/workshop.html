@@ -133,7 +133,7 @@ function render(){
   $("gHint").textContent=S.group?"Ordered products are posted here by the AMBAR bot (it must be an admin of the group) with a “Finished product” button.":"Choose the Telegram group (and topic) of the workshop first.";
   $("gTest").style.display=S.group?"":"none";
   $("fgName").textContent=S.finGroup?S.finGroupName:"No finishing group chosen yet";
-  $("fgHint").textContent=S.finGroup?"Not needed any more: when the workshop man presses “Finished product”, the product goes to Stock immediately.":"Choose the Telegram group (and topic) of the finishing team.";
+  $("fgHint").textContent=S.finGroup?"When the workshop man presses “Finished product”, the product is posted here with a “Finished” button. Pressing it puts the product in Stock.":"Choose the Telegram group (and topic) of the finishing team. Needed: products finished in the workshop are posted here.";
   $("fgTest").style.display=S.finGroup?"":"none";
   $("sgName").textContent=S.soldGroup?S.soldGroupName:"No Sold Out group chosen yet";
   $("sgHint").textContent=S.soldGroup?"Products sold from stock (Customer ID → Move → Readymade, Products → Sold) are posted here with the customer info.":"Choose the Telegram group (and topic) that receives the sold products.";
