@@ -62,6 +62,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .bigimg{width:100%;max-height:300px;object-fit:cover;border-radius:16px;background:#eef1f5;display:block;margin-bottom:6px}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
 .srow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:box-shadow .15s}.bigc.srow{position:relative}
+.sw{position:relative;display:block;flex:none}.bigc .sw{width:100%}.sot{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;background:rgba(198,40,40,.92);color:#fff;font-weight:900;font-size:9px;letter-spacing:.4px;padding:2px 0;pointer-events:none;line-height:1.2}.bigc .sot{font-size:20px;padding:7px 0;letter-spacing:1px}
 </style></head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
@@ -87,11 +88,12 @@ function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textC
 function open(h){$("sheet").innerHTML=h;$("ov").classList.add("on");}function close(){$("ov").classList.remove("on");if(ONCLOSE){const f=ONCLOSE;ONCLOSE=null;f();}}
 $("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
 function confirmBox(text,okLabel){return new Promise(res=>{open('<div class="hd"><b>Please confirm</b></div><p style="font-size:14.5px;line-height:1.6;white-space:pre-wrap">'+esc(text)+'</p><div class="btns"><button class="btn" id="cOk">'+esc(okLabel)+'</button><button class="btn sec" id="cNo">Cancel</button></div>');$("cOk").onclick=()=>{close();res(true);};$("cNo").onclick=()=>{close();res(false);};});}
-const img=(p,cls)=>p.photo?'<img class="'+cls+'" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=&quot;'+cls+'&quot;>🛋</div>\'">':'<div class="'+cls+'">🛋</div>';
+const img=(p,cls)=>{const h=imgRaw(p,cls);return p.status==="sold"||TAB==="sold"?'<span class="sw">'+h+'<b class="sot">SOLD OUT</b></span>':h;};
+const imgRaw=(p,cls)=>p.photo?'<img class="'+cls+'" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=&quot;'+cls+'&quot;>🛋</div>\'">':'<div class="'+cls+'">🛋</div>';
 const name=p=>p.code+(p.model?"-"+p.model:"");
 const meta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),p.capacity&&("👟 "+p.capacity)].filter(Boolean).join(" · ")||"—";
 const kind=p=>/CUS|ORD/i.test(p.orderType||"")?'<span class="pill wait">ORDER</span>':p.custom?'<span class="pill blue">🎨 Custom</span>':'<span class="pill ok">Standard</span>';
-const stagePill=p=>TAB==="workshop"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?'<span class="pill sold">Sold '+esc(p.soldInfo.at||"")+'</span>'+(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
+const stagePill=p=>TAB==="workshop"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
 const list=()=>D?D[TAB]:[];
 // hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
 function makeSortable(box,onDrop){
