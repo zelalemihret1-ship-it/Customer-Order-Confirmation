@@ -37,7 +37,7 @@ const photo=u=>u?'<img class="photo" src="'+eh(u)+'" alt="Product photo" onerror
     const d=await (await fetch("/api/qr/public?c="+encodeURIComponent(c)+"&s="+encodeURIComponent(s))).json();
     if(!d.ok){m.innerHTML='<div class="err">'+eh(d.error||"Could not open this label.")+'</div>';return;}
     const p=d.product;let h="";
-    const prod=p=>'<div class="card">'+photo(p.photo)+'<p class="big">'+eh(p.productId)+'</p>'+KV([["Model",p.model],["Type",p.ptype],["Description",p.desc],["Status",ST[p.status]||p.status],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
+    const prod=p=>'<div class="card">'+photo(p.photo)+'<p class="big">'+eh(p.productId)+'</p>'+KV([["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
     if(d.type==="order"){
       const cu=d.customer,o=d.order;
       document.getElementById("sub").textContent="Order "+o.orderId;
