@@ -17,6 +17,7 @@ main{max-width:640px;margin:auto;padding:14px 14px 40px}
 .photo{display:block;width:100%;height:auto;border-radius:14px;background:#eef0f3;margin-bottom:12px}
 .big{font-size:26px;font-weight:900;letter-spacing:.3px;margin:0 0 4px;word-break:break-all}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:7px 10px;font-size:14.5px;margin:0}.kv dt{color:var(--muted);font-size:12.5px;font-weight:700}.kv dd{margin:0;font-weight:600;word-break:break-word}
+.txt{white-space:pre-wrap;line-height:1.6;font-size:15px}
 .err{background:#fde8e6;color:#b3261e;border-radius:14px;padding:14px;font-weight:600}
 </style>
 </head>
@@ -27,6 +28,7 @@ main{max-width:640px;margin:auto;padding:14px 14px 40px}
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd>'+eh(x[1])+'</dd>').join("")+'</dl>';
 const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
+const desc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div class="txt">'+eh(t)+'</div>':'<div style="color:#6b7680">No description written yet.</div>')+'</div>';
 const photo=u=>u?'<img class="photo" src="'+eh(u)+'" alt="Product photo" onerror="this.remove()">':"";
 (async()=>{
   const seg=location.pathname.split("/").filter(Boolean),c=decodeURIComponent(seg[1]||""),s=decodeURIComponent(seg[2]||"");
@@ -41,8 +43,8 @@ const photo=u=>u?'<img class="photo" src="'+eh(u)+'" alt="Product photo" onerror
       document.getElementById("sub").textContent="Order "+o.orderId;
       h+=p?prod(p):(o.photo?'<div class="card">'+photo(o.photo)+'<p class="hint">Product ID is given when the order is sent to the workshop.</p></div>':"");
       h+='<div class="card"><h2>👤 Customer '+eh(cu.id)+'</h2>'+KV([["Name",cu.name],["Customer ID",cu.id],["Phone",cu.phone],["Other phone",cu.additionalPhone],["Telegram",cu.username],["Location",cu.location],["Status",cu.status],["Sales",cu.salesName],["Total spend",cu.totalSpend],["All orders",cu.orderIds],["Last conversation",cu.lastConversation]])+'</div>';
-      h+='<div class="card"><h2>🧾 Order '+eh(o.orderId)+'</h2>'+KV([["Order ID",o.orderId],["Status",o.status],["Product",o.product],["Model",o.productModel],["Size (L×W×H)",o.size],["Material",o.material],["Colour",o.color],["Style",o.style],["Design",o.design],["Handle",o.handle],["Door",o.door],["Partition",o.partition],["Drawer",o.drawer],["Extra features",o.additionalFeatures],["Price / payment",o.payment],["Advance paid",o.advance],["Order date",o.orderDate],["Completion date",o.completionDate],["Delivery",o.deliveryType],["Delivery service",o.deliveryService],["Delivery fee",o.deliveryFee],["Delivery date",o.deliveryDate]])+'</div>';
-    }else{document.getElementById("sub").textContent="Product "+p.productId;h=prod(p);}
+      h+=desc(d.description);
+    }else{document.getElementById("sub").textContent="Product "+p.productId;h=prod(p)+desc(d.description);}
     m.innerHTML=h;
   }catch(e){m.innerHTML='<div class="err">Could not reach the server. Try again.</div>';}
 })();
