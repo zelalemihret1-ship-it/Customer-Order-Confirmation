@@ -1,282 +1,432 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0f3d30">
-<title>Ambar Furniture — Driver</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script>
-try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
-(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
-</script>
-<style>
-:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--blue:#14598f;--bluebg:#e5f1fb;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px;box-shadow:0 6px 24px rgba(8,30,22,.25)}
-header .in{max-width:820px;margin:auto;display:flex;align-items:center;gap:12px}
-header a.back{color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;white-space:nowrap}
-header h1{margin:0;font-size:18px;line-height:1.15}header .sub{font-size:11.5px;opacity:.7;margin-top:2px}
-main{max-width:820px;margin:auto;padding:14px 14px 90px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
-.card h2{margin:0 0 6px;font-size:15.5px}
-.hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:2px 0 8px}
-.msg{display:none;border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:12px;line-height:1.5;border:1px solid transparent}
-.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}.msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
-.btn.sec{background:#edf0f4;color:var(--brand)}.btn.gold{background:linear-gradient(135deg,#f0cd6a,var(--gold));color:#2f2100}.btn.red{background:var(--badbg);color:var(--bad)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn.block{width:100%}.btn:disabled{opacity:.5}
-.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-input[type=text],input[type=number],select,textarea{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,96,75,.12)}
-textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;font-weight:700;margin:10px 0 4px}
-.seg{display:flex;gap:6px;margin-bottom:14px}.seg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:11px 4px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
-.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.wait{background:var(--warnbg);color:var(--warn)}.pill.blue{background:var(--bluebg);color:var(--blue)}
-.vt{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.vt button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted)}.vt button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
-.bigGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.bigc{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;position:relative}.bigc .ph{width:100%;aspect-ratio:1;object-fit:cover;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:44px}.bigc img.ph{display:block}.bigc .bd{padding:9px 10px 10px}.bigc .t{font-weight:800;font-size:14px}.bigc .m{font-size:12px;color:var(--muted);margin:3px 0 8px;line-height:1.4}.bigc .chk{position:absolute;top:8px;left:8px;width:22px;height:22px}.bigc .btns{display:flex;gap:6px;flex-wrap:wrap;margin:0}
-.it{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.it:last-child{border-bottom:0}
-.it .th{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#eef0f3;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}
-.it .mid{flex:1;min-width:0}.it .t{font-weight:800;font-size:14.5px;word-break:break-word}.it .m{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
-.it .rt{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-.empty{text-align:center;color:var(--muted);padding:26px 8px;font-size:13.5px;line-height:1.6}
-.pill.wait2{background:var(--warnbg);color:var(--warn)}
-.grp{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.grp b{font-size:15px}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
-.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
-.sheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.sheet .hd b{font-size:17px}.sheet .x{border:0;background:#eef0f3;border-radius:50%;width:34px;height:34px;font-size:17px;font-weight:800;cursor:pointer}
-.opt{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:13px;margin-top:8px;cursor:pointer;font-weight:700;font-size:14px}.opt.on{border-color:var(--brand2);background:#eef8f3}.opt small{display:block;color:var(--muted);font-weight:500;font-size:12px}
-.pv{display:flex;gap:12px;align-items:center}.pv img,.pv .ph0{width:84px;height:84px;border-radius:14px;object-fit:cover;background:#eef0f3;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
-.chk{width:22px;height:22px;flex:none;accent-color:var(--brand2)}
-.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;justify-content:space-between;z-index:20;box-shadow:0 -8px 24px rgba(16,24,40,.08)}.bar.on{display:flex}
-#gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
-.hint:not(.keep){display:none!important}header .sub{display:none!important}
-.it[data-id]{cursor:pointer}.it[data-id]:active{background:#f6faf8}
-.ethov{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}.ethcal{background:#fff;border-radius:18px;width:100%;max-width:340px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
-.ethhd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}.ethhd b{flex:1;text-align:center;font-size:15px}.ethhd button{border:0;padding:8px 14px;background:var(--brand);color:#fff;border-radius:10px;font-size:16px;line-height:1;cursor:pointer}
-.ethgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ethgrid .dw{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
-.ethgrid button.dy{border:0;padding:0;height:38px;border-radius:10px;background:#f2f5f4;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}.ethgrid button.dy.td{box-shadow:inset 0 0 0 2px var(--gold)}.ethgrid button.dy.sel{background:var(--brand);color:#fff}.ethgrid button.dy:disabled{opacity:.3;cursor:default}
-.dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-</style>
-</head>
-<body>
-<div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🚚 Driver</h1><div class="sub">Finished order products &amp; sold out products going by Ambar Delivery</div></div></div></header>
-<main>
-  <div class="msg" id="msg"></div>
+// ── DRIVER v194 — Home → 🚚 Driver (module + page: /driver.html) ────────────────────────────────────────────
+// WHAT IT HOLDS
+//   • ORDER products that are FINISHED (in Stock) and whose order has Delivery Type = "By Ambar Delivery"
+//   • SOLD OUT products whose delivery was chosen as "By Ambar Delivery"
+//   Everything is divided by the delivery category (Express / Economy …).
+// WHAT IT DOES
+//   • 🚚 Send to driver  → the product (photo + info + customer) is posted in the admin's assigned DRIVER Telegram group/topic.
+//     The post is written from the admin's own Telegram account; right under it the AMBAR bot adds ONE button: ✅ Delivered
+//     (a user account cannot carry buttons). If the admin's account is not connected the bot posts the card with the button.
+//   • ✅ Delivered (pressed in the Telegram group by the driver) → the product VANISHES from the Driver section and a
+//     "DELIVERED" post goes to the admin's assigned DELIVERED Telegram topic.
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const crypto = require("crypto");
+const express = require("express");
 
-  <div class="card" style="padding:10px 15px">
-    <button type="button" id="grTog" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:800;font-size:14px;padding:4px 0"><span>📨 Telegram groups <span id="grSum" style="font-weight:500;color:var(--muted);font-size:12px"></span></span><span id="grArrow" style="color:var(--muted)">▾</span></button>
-    <div id="grBody" style="display:none;margin-top:10px">
-      <div class="card" style="box-shadow:none;margin-bottom:10px">
-        <h2>🚚 Driver group</h2>
-        <div class="grp"><div><b id="gName">—</b><div class="hint keep" id="gHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="gPick">Choose group</button><button class="btn sm sec" id="gTest">Send test</button></div></div>
-      </div>
-      <div class="card" style="box-shadow:none;margin-bottom:0">
-        <h2>✅ Delivered topic</h2>
-        <div class="grp"><div><b id="dgName">—</b><div class="hint keep" id="dgHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="dgPick">Choose topic</button><button class="btn sm sec" id="dgTest">Send test</button></div></div>
-      </div>
-    </div>
-  </div>
+const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+const uid = () => crypto.randomBytes(6).toString("hex");
+const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
+const AMBAR = "By Ambar Delivery", SELF = "Self Pick Up";
 
-  <div id="out"></div>
-  <div class="btns" style="justify-content:center;margin:6px 0 20px"><button class="btn sec" id="btnDone" type="button">✅ Delivered products</button></div>
-</main>
+function register(app, ctx) {
+  const { requireAccess, supabase, baseDir, helpers } = ctx;
+  const hasPerm = typeof ctx.hasPerm === "function" ? ctx.hasPerm : (actor, key) => actor?.role === "owner" || actor?.role === "open" || (actor?.perms || []).includes(key);
+  const canDo = (actor, part, act) => typeof ctx.canDo === "function" ? ctx.canDo(actor, part, act) : true;
+  const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
+  const DATA_FILE = path.join(baseDir, "driver-data.json");
+  const R = () => ctx.reports || {};
+  // admins: { <telegramId|open>: { group, delivered } } · delivery: { <productId>: { type, service, by, at } } · items: { <productId>: { state, … } }
+  let db = { admins: {}, delivery: {}, items: {}, savedAt: "" };
 
-<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+  // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
+  let chain = Promise.resolve();
+  const persist = () => (chain = chain.then(async () => {
+    db.savedAt = new Date().toISOString();
+    try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "driver_data", value: db, updated_at: new Date().toISOString() }); } catch {} }
+  }).catch(() => {}));
+  async function load() {
+    let d = null;
+    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "driver_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
+    if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
+    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, savedAt: "", ...d };
+    for (const k of ["admins", "delivery", "items"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
+  }
 
-<script>
-const $=id=>document.getElementById(id);
-const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S=null,BUSY=false;
+  // ── helpers ─────────────────────────────────────────────────────────────────────────────────
+  const DAYS_AM = ["እሁድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሃሙስ", "አርብ", "ቅዳሜ"]; // Sunday … Saturday
+  const dayAm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? DAYS_AM[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] : ""; };
+  const keyOf = actor => String(actor?.telegramId || "") || "open";
+  const isOwnerA = a => a?.role === "owner" || a?.role === "open";
+  const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
+  const stamp = () => { const n = nowEth(); return n.d + " " + n.t; };
+  function accountOf(actor) {
+    let acc = typeof ctx.accountFor === "function" ? ctx.accountFor(actor) : null;
+    if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
+    return acc;
+  }
+  const actorOfKey = key => key === "open" ? { role: "open", telegramId: "" } : { role: "admin", telegramId: key };
+  // v198: the group the MAIN admin assigned is used for all admins (an admin's own choice only counts while the main admin has none).
+  const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
+  const groupOf = (actor, kind) => sharedGroup(kind) || (db.admins[keyOf(actor)] || {})[kind] || null; // v201: the main admin's group is used for ALL admins
+  const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
+  const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
+  const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
+  const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
+  const orderOfProduct = p => { const ref = clip(p.orderRef, 60); return ref ? orders().find(o => String(o.orderId) === ref || String(o.id) === ref) || null : null; };
+  const allProducts = () => (typeof R().wsProductsAll === "function" ? R().wsProductsAll() : []);
+  const labelOf = p => (p.code || "—") + (p.model ? "-" + p.model : "");
 
-async function api(path,body){
-  try{const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    let d={};try{d=await r.json();}catch{}
-    if(r.status===401||r.status===403){if(!d.code||d.code!=="NO_RIGHT")gate(d.error||"No access.");}
-    return d;}catch(e){return{ok:false,error:"Could not reach the server. Try again."};}
-}
-function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
-function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textContent=text;m.scrollIntoView({block:"nearest"});if(kind!=="bad"&&kind!=="warn")setTimeout(()=>{if(m.textContent===text)m.className="msg";},6000);}
-function take(d){if(d&&d.cats)S=d;if(d&&d.ok===false)say(d.error||"Something went wrong.","bad");else if(d&&d.warning)say(d.warning,"warn");else if(d&&d.message)say(d.message,"ok");render();}
-function open(h){$("sheet").innerHTML=h;$("ov").classList.add("on");}
-function close(){$("ov").classList.remove("on");}
-$("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
-const isOpen=()=>$("ov").classList.contains("on");
+  // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
+  function parseTgLink(x) {
+    let t = String(x || "").trim(); if (!t) return null;
+    t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
+    const parts = t.split(/[/?#]/).filter(Boolean); if (!parts.length) return null;
+    if (parts[0] === "c" && /^\d+$/.test(parts[1] || "")) return { chat: "-100" + parts[1], nums: parts.slice(2).filter(p => /^\d+$/.test(p)).map(Number) };
+    const u = parts[0].replace(/^@+/, "");
+    if (/^-100\d{5,15}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    if (/^-\d{5,20}$/.test(u)) return { chat: u, nums: [] };
+    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    return null;
+  }
+  function cleanGroup(x) {
+    if (!x || typeof x !== "object") return null;
+    const pl = parseTgLink(x.chat); if (!pl) return null;
+    return { chat: pl.chat, title: clip(x.title, 80), topic: Number.isInteger(Number(x.topic)) && Number(x.topic) > 1 ? Number(x.topic) : 0, topicTitle: clip(x.topicTitle, 80) };
+  }
+  const groupName = g => g ? (g.title || (/^-/.test(g.chat) ? "Group " + g.chat : "@" + g.chat)) + (g.topic ? " › " + (g.topicTitle || "topic " + g.topic) : "") : "";
+  const chatKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
+  const sameSpot = (a, b) => !!a && !!b && chatKey(a) === chatKey(b) && Number(a.topic || 0) === Number(b.topic || 0);
+  async function resolveTarget(acc, g) {
+    const key = /^-?\d+$/.test(g.chat) ? BigInt(g.chat) : "@" + g.chat;
+    try { return await acc.client.getEntity(key); }
+    catch (e) { if (typeof key === "bigint") { await acc.client.getDialogs({ limit: 500 }); return await acc.client.getEntity(key); } throw e; }
+  }
+  const tgFriendly = e => {
+    const m = String(e?.errorMessage || e?.message || e || "");
+    if (/FLOOD_WAIT|PEER_FLOOD|Too Many Requests/i.test(m)) return "Telegram asked to slow down. Try again in a few minutes.";
+    if (/USERNAME_NOT_OCCUPIED|USERNAME_INVALID/i.test(m)) return "No Telegram group with this username exists. Check the spelling.";
+    if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|CHAT_SEND_PHOTOS_FORBIDDEN|CHAT_SEND_MEDIA_FORBIDDEN/i.test(m)) return "Your Telegram account is not allowed to write in that group.";
+    if (/PEER_ID_INVALID|Cannot find any entity|not found/i.test(m)) return "Your Telegram account cannot see that group. Join the group with your own account, or pick it from the list.";
+    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram connection expired. Connect your Telegram account again.";
+    return clip(m, 160) || "Could not reach Telegram.";
+  };
+  const botFriendly = e => {
+    const m = String(e?.message || e || "");
+    if (/BOT_TOKEN is not configured/i.test(m)) return "The AMBAR bot is not set up on the server (BOT_TOKEN).";
+    if (/chat not found/i.test(m)) return "The AMBAR bot cannot see this group. Add the bot to the group (as admin).";
+    if (/not enough rights|have no rights|CHAT_WRITE_FORBIDDEN|need administrator|bot was kicked|bot is not a member|forbidden/i.test(m)) return "The AMBAR bot is not allowed to post here. Add the bot to the group and make it an admin.";
+    if (/message thread not found|TOPIC_CLOSED|TOPIC_DELETED/i.test(m)) return "That topic does not exist (or is closed). Choose the topic again.";
+    if (/Too Many Requests|retry after/i.test(m)) return "Telegram asked to slow down. Try again in a minute.";
+    return clip(m, 160) || "The bot could not post.";
+  };
+  const tg = (method, body) => ctx.tgApi.call(method, body);
 
-async function refresh(){const d=await api("/api/driver/state");if(d&&d.ok){S=d;render();}else if(!S)$("out").innerHTML='<div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div>';}
-const thumb=p=>p.photo?'<img class="th" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=th>🛋</div>\'">':'<div class="th">🛋</div>';
-const lbl=p=>(p.code||"—")+(p.model?"-"+p.model:"");
+  // ── posting ─────────────────────────────────────────────────────────────────────────────────
+  async function botPost(g, buf, caption, markup) { // → the bot's message (id); caption = Telegram HTML; only the bot can carry buttons
+    const topic = g.topic > 1 ? g.topic : 0;
+    if (buf) {
+      const build = () => { const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic)); fd.append("caption", caption); fd.append("parse_mode", "HTML"); if (markup) fd.append("reply_markup", JSON.stringify(markup)); fd.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return fd; };
+      try { return await ctx.tgApi.sendForm("sendPhoto", build); }
+      catch (e) { if (!/IMAGE_PROCESS_FAILED|PHOTO_INVALID|wrong file|image/i.test(String(e.message))) throw e; }
+    }
+    return await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
+  }
+  async function userPost(acc, g, buf, caption) { // → the sent message (a real PHOTO, not a file)
+    const entity = await resolveTarget(acc, g);
+    const replyTo = g.topic > 1 ? Number(g.topic) : undefined;
+    if (buf) {
+      const ext = buf.slice(0, 4).toString("hex") === "89504e47" ? ".png" : buf.slice(0, 4).toString("hex") === "52494646" ? ".webp" : ".jpg";
+      const tmp = path.join(os.tmpdir(), "ambar-dr-" + uid() + ext);
+      fs.writeFileSync(tmp, buf);
+      try { return await acc.client.sendFile(entity, { file: tmp, caption, parseMode: "html", forceDocument: false, ...(replyTo ? { replyTo } : {}) }); }
+      finally { fs.unlink(tmp, () => {}); }
+    }
+    return await acc.client.sendMessage(entity, { message: caption, parseMode: "html", ...(replyTo ? { replyTo } : {}) });
+  }
+  async function postPlain(actor, g, buf, caption) { // admin's own account first, the bot as the fallback → throws a readable Error
+    const acc = accountOf(actor); let userErr = null;
+    if (acc?.ready) { try { await userPost(acc, g, buf, caption); return "your Telegram account"; } catch (e) { userErr = e; } }
+    try { await botPost(g, buf, caption); return "the AMBAR bot"; }
+    catch (e) { throw new Error(userErr ? tgFriendly(userErr) + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")); }
+  }
+  const capLines = (lines, max) => { let out = ""; for (const l of lines) { if (l == null || l === false) continue; const add = (out ? "\n" : "") + l; if (out.length + add.length > max) break; out += add; } return out; };
+  const photoBuf = async (p, o) => {
+    try { if (p?.photo && typeof R().wsPhotoBuf === "function") { const b = await R().wsPhotoBuf(p.photo); if (b) return b; } } catch {}
+    const u = String(o?.photo || ""); if (!u) return null;
+    try {
+      if (/^https?:\/\//i.test(u)) { const r = await fetch(u); return r.ok ? Buffer.from(await r.arrayBuffer()) : null; }
+      return fs.readFileSync(path.join(ctx.uploadDir || path.join(__dirname, "public", "uploads"), path.basename(u.split("?")[0])));
+    } catch { return null; }
+  };
 
-function render(){
-  if(!S)return;
-  const CAN=S.can||{};
-  $("gName").textContent=S.group?S.groupName:"No driver group chosen yet";
-  $("gHint").textContent=S.group?"Products are posted here (from your Telegram account) with a ✅ Delivered button under each.":"Choose the Telegram group (and topic) of the driver.";
-  $("gTest").style.display=S.group?"":"none";
-  $("dgName").textContent=S.deliveredGroup?S.deliveredGroupName:"No Delivered topic chosen yet";
-  $("dgHint").textContent=S.deliveredGroup?"When the driver presses ✅ Delivered, the product is posted here.":"Choose the topic that receives the delivered products.";
-  $("dgTest").style.display=S.deliveredGroup?"":"none";
-  $("grTog").closest(".card").style.display=CAN.groups===false?"none":"";
-  $("grSum").textContent="· Driver "+(S.group?"✓":"✗")+" · Delivered "+(S.deliveredGroup?"✓":"✗");
-  const c=S.counts||{};let h='';
-  h+='<div class="card" style="padding:11px 15px"><span class="pill wait">⏳ Waiting '+(c.ready||0)+'</span> <span class="pill blue">🚚 On the way '+(c.onTheWay||0)+'</span>'+(c.chooser?' <span class="pill bad">❓ Delivery not chosen '+c.chooser+'</span>':'')+'</div>';
-  if(!S.cats.length)h+='<div class="card"><div class="empty"><b>Nothing to deliver.</b><br>Finished order products (Delivery Type “By Ambar Delivery”) and Sold Out products going by Ambar Delivery appear here.</div></div>';
-  S.cats.forEach(cat=>{
-    h+='<div class="card"><h2>'+(cat.name==="Express"?"⚡":"🚚")+' '+esc(cat.name)+' <span class="pill">'+cat.items.length+'</span></h2>'+cat.items.map(row).join("")+'</div>';
+  // ── what the Driver section holds ───────────────────────────────────────────────────────────
+  const sigOf = p => p.orderType === "ORDER" ? "o|" + (p.finished || "") : "s|" + (p.sold ? p.sold.at : ""); // a restocked + sold-again product is a NEW delivery
+  const dvOf = p => { const d = db.delivery[p.id]; return d && d.sold === (p.sold ? p.sold.at : "") ? d : null; };
+  const itemOf = p => { const it = db.items[p.id]; return it && it.sig === sigOf(p) ? it : null; };
+  const soldCustomer = p => { const m = /\(ID ([^)]+)\)/.exec(String(p.sold?.info || "")); const c = m ? customerById(m[1].trim()) : null; return { c, name: clip(String(p.sold?.info || "").replace(/\s*\(ID [^)]*\)\s*$/, ""), 80) }; };
+  function build(p) {
+    const o = p.orderType === "ORDER" ? orderOfProduct(p) : null, sc = o ? null : soldCustomer(p);
+    const c = o ? (customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null) : sc.c;
+    const dv = dvOf(p);
+    const type = o ? o.deliveryType : (dv?.type || ""), service = clip(o ? o.deliveryService : dv?.service, 30) || "Economy";
+    const pay = o && !o.paidFull ? Math.max(0, num(o.payment) - num(o.advance)) : 0;
+    return {
+      id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "", note: clip(p.note, 300), note: clip(p.note, 300),
+      orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
+      customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
+      total: o ? num(o.payment) : num(dv?.pay?.total), advance: o ? num(o.advance) : num(dv?.pay?.advance), paid: o ? !!o.paidFull || (num(o.payment) > 0 && pay === 0) : !!dv?.pay && num(dv.pay.total) > 0 && num(dv.pay.balance) === 0,
+      balance: o ? pay : num(dv?.pay?.balance), fee: o ? num(o.deliveryFee) : num(dv?.pay?.fee), deliveryDate: o ? clip(o.deliveryDate, 12) : "", orderTime: o && /^\d{2}:\d{2}$/.test(String(o.deliveryTime || "")) ? o.deliveryTime : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
+    };
+  }
+  function lists() {
+    const ready = [], chooser = [], delivered = [];
+    for (const p of allProducts()) {
+      if (p.status !== "stock" && p.status !== "sold") continue;
+      const b = build(p), it = itemOf(p);
+      if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
+      else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
+      if (it?.state === "delivered") { delivered.push({ ...b, state: "done", deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "", sentAt: it.sentAt || "", whenDate: it.whenDate || "", whenTime: it.whenTime || "" }); continue; }
+      ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "" });
+    }
+    return { ready, chooser, delivered };
+  }
+  function view(actor) {
+    const L = lists(), order = ["Express", "Economy"], cats = [...new Set(L.ready.map(x => x.category))].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)) || a.localeCompare(b));
+    const g = groupOf(actor, "group"), d = groupOf(actor, "delivered"), acc = accountOf(actor);
+    return {
+      ok: true, me: { name: clip(actor?.name, 60), owner: isOwnerA(actor) },
+      group: g, groupName: groupName(g), deliveredGroup: d, deliveredGroupName: groupName(d), sender: { ready: !!acc?.ready },
+      can: { send: canDo(actor, "driver", "send"), delivery: canDo(actor, "driver", "delivery"), groups: canDo(actor, "driver", "groups") },
+      cats: cats.map(c => ({ name: c, items: L.ready.filter(x => x.category === c) })),
+      counts: { ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length, delivered: L.delivered.length },
+      chooser: L.chooser, delivered: L.delivered.sort((a, b) => String(b.deliveredAt).localeCompare(String(a.deliveredAt))).slice(0, 80)
+    };
+  }
+  const badgeCount = () => { const L = lists(); return { waiting: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length }; };
+
+  // ── captions ────────────────────────────────────────────────────────────────────────────────
+  const mapLink = loc => /^https?:\/\//i.test(loc) ? loc : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(loc);
+  function driverCaption(b, note, by, max) {
+    const c = b.customer, line = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
+    return capLines([
+      "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(b.category), "",
+      "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false, "Measurement: " + esc(b.desc || "—"),
+      line("🧱", "Material", b.material), line("🎨", "Color", b.color), line("🔧", "Handle", b.handle),
+      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
+      b.total > 0 || b.balance > 0 || b.paid || b.fee > 0 || b.deliveryDate || b.deliveryTime ? "" : false,
+      b.total > 0 ? "🏷 Product price: " + esc(String(b.total)) + " Birr" : false, b.advance > 0 ? "💵 Advance paid: " + esc(String(b.advance)) + " Birr" : false,
+      b.balance > 0 ? "💰 Remaining balance to collect: " + esc(String(b.balance)) + " Birr" : (b.paid ? "✅ Paid in full — nothing to collect" : false), b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false,
+      b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) + (b.dayName ? " · <b>" + esc(b.dayName) + "</b>" : "") : false, b.deliveryTime ? "🕒 Delivery time: " + esc(b.deliveryTime) : false,
+      clip(note, 300) ? "" : false, clip(note, 300) ? "📝 " + esc(clip(note, 300)) : false, "", "Sent by " + esc(clip(by, 60))
+    ], max || 1000);
+  }
+  function deliveredCaption(b, who, at, sentBy, max) {
+    const c = b.customer;
+    return capLines(["<b>AMBAR FURNITURE</b>", "✅ <b>DELIVERED</b> · " + esc(b.category), "", "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", "Measurement: " + esc(b.desc || "—"),
+      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) : false,
+      "", "🚚 Delivered by " + esc(clip(who, 60)) + " · " + esc(at), sentBy ? "Sent to the driver by " + esc(clip(sentBy, 60)) : false], max || 1000);
+  }
+  const deliveredButton = id => ({ inline_keyboard: [[{ text: "✅ Delivered", callback_data: "dr:d:" + id }]] });
+
+  // ── sending to the driver ───────────────────────────────────────────────────────────────────
+  // v197: the admin FILLS the delivery date + time when pressing "Send to driver"; both go into the driver-group post.
+  const cleanWhen = w => {
+    const d = String(w?.date || "").trim(), t = String(w?.time || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) return null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
+    let eth = ""; try { eth = helpers.ethDate(d) || ""; } catch {}
+    return { date: d, time: t, shown: d + (eth ? " (Ethiopian " + eth + ")" : "") };
+  };
+  async function sendToDriver(p, actor, note, when) {
+    const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
+    const w = cleanWhen(when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
+    const b = build(p); if (b.type !== AMBAR) return { ok: false, error: "This product is not set to By Ambar Delivery." };
+    b.deliveryDate = w.shown; b.deliveryTime = w.time; b.dayName = dayAm(w.date);
+    const by = clip(actor?.name || "Admin", 60), buf = await photoBuf(p, orderOfProduct(p)), acc = accountOf(actor);
+    let via = "", btnMsg = null, capHtml = "", err = "";
+    if (acc?.ready) { // the product from the admin's own account, the ✅ Delivered button right under it from the bot
+      try {
+        const sent = await userPost(acc, g, buf, driverCaption(b, note, by, 1000));
+        via = "your Telegram account";
+        try {
+          const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(sent?.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+          btnMsg = r?.message_id || null;
+        } catch (e) { err = "The product was posted, but the ✅ Delivered button could not be added: " + botFriendly(e); }
+      } catch (e) { err = tgFriendly(e); }
+    }
+    if (!via) { // fallback: the bot posts the card with the button on it
+      capHtml = driverCaption(b, note, by, 900);
+      try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
+      catch (e) { return { ok: false, error: (err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")) }; }
+    }
+    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), whenDate: w.date, whenTime: w.time, count: ((itemOf(p) || {}).count || 0) + 1 };
+    persist();
+    return { ok: true, via, warning: err };
+  }
+
+  // ── the ✅ Delivered button in the driver group ─────────────────────────────────────────────
+  let cbChain = Promise.resolve(); // one press at a time (two people can press the same post)
+  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
+  async function handleCallbackNow(cb) {
+    const m = /^dr:(d|n):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
+    const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
+    if (m[1] === "n") { await answer(""); return true; }
+    const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Driver", 60);
+    const p = allProducts().find(x => x.id === m[2]), it = p ? db.items[p.id] : null;
+    const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
+    const mark = async (text, html) => {
+      if (!chat || !mid) return;
+      try {
+        if (cb.message.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption: String(html || text).slice(0, 1024), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } });
+        else await tg("editMessageText", { chat_id: chat, message_id: mid, text: String(html || text).slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } });
+      } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not edit the post:", e?.message || e); }
+    };
+    if (!p || !it) { await answer("This product was not found any more.", true); await mark("✔ Not found"); return true; }
+    if (it.state === "delivered") { await answer("Already marked as delivered."); await mark("✔ Delivered · " + (it.deliveredBy || "")); return true; }
+    const at = stamp(), b = build(p);
+    it.state = "delivered"; it.deliveredAt = at; it.deliveredTs = Date.now(); it.deliveredBy = who; persist();
+    const status = "✔ Delivered · " + who + " · " + at;
+    await mark(status, cb.message?.photo && it.capHtml ? it.capHtml + "\n\n✅ <b>DELIVERED</b> · " + esc(who) + " · " + esc(at) : "✅ <b>DELIVERED</b> · <b>" + esc(labelOf(b)) + "</b>\n🚚 " + esc(who) + " · " + esc(at));
+    // → the assigned DELIVERED topic (written from the admin's own account when possible, else the bot)
+    const dest = it.dest; let note = "";
+    if (dest) {
+      try { await postPlain(actorOfKey(it.key || "open"), dest, await photoBuf(p, orderOfProduct(p)), deliveredCaption(b, who, at, it.sentBy, 1000)); }
+      catch (e) { note = " (could not post in the Delivered topic: " + clip(e.message, 100) + ")"; console.warn("Driver: delivered post failed:", e.message); }
+    } else note = " (no Delivered topic is chosen yet)";
+    await answer("✅ Delivered — thank you" + note, !!note);
+    return true;
+  }
+
+  // v194b: ✅ Delivered pressed in the MINI APP (same result as the Telegram button)
+  async function deliverFromApp(p, actor) {
+    const it = db.items[p.id];
+    if (it && it.state === "delivered") return { ok: false, error: "Already marked as delivered." };
+    const who = clip(actor?.name || "Admin", 60), at = stamp(), b = build(p);
+    const rec = it && it.sig === sigOf(p) ? it : (db.items[p.id] = { sig: sigOf(p), sentBy: "", key: keyOf(actor), dest: groupOf(actor, "delivered") });
+    rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; persist();
+    const warn = [];
+    if (rec.btnMsg && rec.btnChat) { // the button post in the driver group changes to DELIVERED
+      const status = "✔ Delivered · " + who + " · " + at, kb = { inline_keyboard: [[{ text: status, callback_data: "dr:n:" }]] };
+      try {
+        if (rec.btnPhoto && rec.capHtml) await tg("editMessageCaption", { chat_id: rec.btnChat, message_id: rec.btnMsg, caption: (rec.capHtml + "\n\n✅ <b>DELIVERED</b> · " + esc(who) + " · " + esc(at)).slice(0, 1024), parse_mode: "HTML", reply_markup: kb });
+        else await tg("editMessageText", { chat_id: rec.btnChat, message_id: rec.btnMsg, text: "✅ <b>DELIVERED</b> · <b>" + esc(labelOf(b)) + "</b>\n🚚 " + esc(who) + " · " + esc(at), parse_mode: "HTML", reply_markup: kb });
+      } catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the driver group post could not be updated"); }
+    }
+    if (rec.dest) {
+      try { await postPlain(actorOfKey(rec.key || "open"), rec.dest, await photoBuf(p, orderOfProduct(p)), deliveredCaption(b, who, at, rec.sentBy, 1000)); }
+      catch (e) { warn.push("could not post in the Delivered topic: " + clip(e.message, 100)); }
+    } else warn.push("no Delivered topic is chosen yet");
+    return { ok: true, label: labelOf(p), warning: warn.length ? "Marked delivered, but " + warn.join("; ") + "." : "" };
+  }
+
+  // ── routes ──────────────────────────────────────────────────────────────────────────────────
+  const router = express.Router();
+  router.use(requireAccess);
+  router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
+  router.use(express.json({ limit: "1mb" }));
+  const NEED = { "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
+  router.get("/state", (req, res) => res.json(view(req.actor)));
+
+  router.post("/send", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
+    const r = await sendToDriver(p, req.actor, req.body?.note, { date: req.body?.deliveryDate, time: req.body?.deliveryTime });
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
   });
-  if((S.chooser||[]).length)h+='<div class="card"><h2>❓ Sold out — how does the customer get it?</h2><div class="hint keep">Choose By Ambar Delivery to bring the product into the Driver section.</div>'+S.chooser.map(chooserRow).join("")+'</div>';
-  $("out").innerHTML=h;
-}
-function row(p){
-  const cu=p.customer||{},sent=p.state==="sent";
-  const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
-  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+'</div>'+
-    '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
-    (p.total>0?'<br>🏷 Price '+esc(p.total)+' Birr':'')+(p.advance>0?' · 💵 Advance '+esc(p.advance)+' Birr':'')+(p.balance>0?'<br>💰 Remaining balance '+esc(p.balance)+' Birr':(p.paid?'<br>✅ Paid in full':''))+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm sec" data-pd="'+esc(p.id)+'" type="button">📅 '+(p.whenDate?esc(ethTxt(p.whenDate)):'Select date')+' ▾</button><button class="btn sm sec" data-pt="'+esc(p.id)+'" type="button">🕒 '+(p.whenTime?esc(fmt12(p.whenTime)):'Select time')+' ▾</button></div>'+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
-    '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
-}
-function chooserRow(p){
-  const cu=p.customer||{};
-  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+'</div><div class="m">'+esc([p.ptype,p.desc].filter(Boolean).join(" · "))+(cu.name?'<br>👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+'</div></div>'+
-    '<div class="rt"><button class="btn sm" data-dv="'+esc(p.id)+'" type="button">🚚 Delivery</button></div></div>';
-}
-const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)return x;}return (S.chooser||[]).find(i=>i.id===id);};
+  // v218: choose / change the delivery date + time (Ethiopia) of a product without sending it (or before sending it again)
+  router.post("/schedule", (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const w = cleanWhen({ date: req.body?.deliveryDate, time: req.body?.deliveryTime }); if (!w) return res.json({ ...view(req.actor), ok: false, error: "Choose the delivery date and the delivery time." });
+    const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
+    if (it) { it.whenDate = w.date; it.whenTime = w.time; } else db.items[p.id] = { sig: sigOf(p), state: "planned", whenDate: w.date, whenTime: w.time, key: keyOf(req.actor) };
+    persist();
+    res.json({ ...view(req.actor), ok: true, message: `📅 ${labelOf(p)} scheduled for ${w.shown} · ${w.time}.` + (it?.state === "sent" ? " The driver group still shows the old time — press ↻ Send again to update it." : "") });
+  });
+  router.post("/delivered", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const r = await deliverFromApp(p, req.actor);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${r.label} marked as delivered. It left the Driver section.` : undefined });
+  });
+  router.post("/delivery", (req, res) => { // a SOLD OUT product: how does the customer get it?
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || p.status !== "sold" || p.orderType === "ORDER") return res.json({ ...view(req.actor), ok: false, error: "Only a Sold Out product can get a delivery choice." });
+    const type = req.body?.type === AMBAR ? AMBAR : SELF, service = /^express$/i.test(String(req.body?.service || "")) ? "Express" : "Economy";
+    setDelivery(p.id, { type, service }, req.actor?.name);
+    res.json({ ...view(req.actor), ok: true, message: type === AMBAR ? `🚚 ${labelOf(p)} → By Ambar Delivery · ${service}. It is now in the Driver section.` : `🏠 ${labelOf(p)} → Self Pick Up (not in the Driver section).` });
+  });
+  function setDelivery(id, d, by) { // also used by Products / Customer ID right after a product is marked Sold Out
+    const p = allProducts().find(x => x.id === String(id || "")); if (!p) return false;
+    const soldAt = p.sold ? p.sold.at : "", old = db.delivery[p.id] && db.delivery[p.id].sold === soldAt ? db.delivery[p.id].pay : undefined, n = v => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
+    const pay = d?.pay && typeof d.pay === "object" ? { total: n(d.pay.total), advance: n(d.pay.advance), balance: n(d.pay.balance), fee: n(d.pay.fee) } : old; // v220: price · advance · remaining balance · delivery fee typed when the product was sold
+    db.delivery[p.id] = { type: d?.type === AMBAR ? AMBAR : SELF, service: /^express$/i.test(String(d?.service || "")) ? "Express" : "Economy", sold: soldAt, by: clip(by, 60), at: stamp(), ...(pay ? { pay } : {}) };
+    persist(); return true;
+  }
 
-// ── send to driver ──
-const pad2=n=>String(n).padStart(2,"0");
-// 🇪🇹 Ethiopia time + Ethiopian calendar (whatever the phone's own clock/zone says)
-const EAT="Africa/Addis_Ababa",EM=["Meskerem","Tikimt","Hidar","Tahsas","Tir","Yekatit","Megabit","Miazia","Ginbot","Sene","Hamle","Nehase","Pagume"],EDOW=["Su","Mo","Tu","We","Th","Fr","Sa"];
-function ethNow(){const o={};try{new Intl.DateTimeFormat("en-CA",{timeZone:EAT,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date()).forEach(x=>o[x.type]=x.value);}catch{const n=new Date(Date.now()+3*3600000);return{date:n.toISOString().slice(0,10),time:n.toISOString().slice(11,16)};}
-  return{date:o.year+"-"+o.month+"-"+o.day,time:(o.hour==="24"?"00":o.hour)+":"+o.minute};}
-function gregToEth(y,m,d){const a=Math.floor((14-m)/12),yy=y+4800-a,mm=m+12*a-3,jdn=d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-Math.floor(yy/100)+Math.floor(yy/400)-32045,r=(jdn-1723856)%1461,n=(r%365)+365*Math.floor(r/1460);return{y:4*Math.floor((jdn-1723856)/1461)+Math.floor(r/365)-Math.floor(r/1460),m:Math.floor(n/30)+1,d:(n%30)+1};}
-const ethJdn=(y,m,d)=>1723856+365*y+Math.floor(y/4)+30*m+d-31;
-function ethToGreg(y,m,d){const j=ethJdn(y,m,d),a=j+32044,b=Math.floor((4*a+3)/146097),c=a-Math.floor(146097*b/4),dd=Math.floor((4*c+3)/1461),e=c-Math.floor(1461*dd/4),mm=Math.floor((5*e+2)/153);return(100*b+dd-4800+Math.floor(mm/10))+"-"+pad2(mm+3-12*Math.floor(mm/10))+"-"+pad2(e-Math.floor((153*mm+2)/5)+1);}
-const ethDays=(y,m)=>m<13?30:(y%4===3?6:5),ethWday=(y,m,d)=>(ethJdn(y,m,d)+1)%7;
-const AMD=["እሁድ","ሰኞ","ማክሰኞ","ረቡዕ","ሃሙስ","አርብ","ቅዳሜ"];const dayAm=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?AMD[new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay()]:"";};
-const gTxt=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";};
-function ethTxt(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");if(!m)return"Select date";const e=gregToEth(+m[1],+m[2],+m[3]);return dayAm(iso)+" · "+EM[e.m-1]+" "+e.d+", "+e.y;}
-function dDef(p){const today=ethNow().date;let v="";
-  const a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||""),b=/^(\d{4})\/(\d{2})\/(\d{2})/.exec(p.deliveryDate||""),c=/^(\d{4})-(\d{2})-(\d{2})/.exec(p.deliveryDate||"");
-  if(a&&+a[1]>=2024)v=a[0];else if(b&&+b[1]<2100)v=ethToGreg(+b[1],+b[2],+b[3]);else if(c&&+c[1]>=2024)v=c[0].slice(0,10);
-  return v||today;}
-function tDef(p){return p.whenTime||p.orderTime||ethNow().time;}
-// Ethiopian-calendar day picker (days before today in Ethiopia are not selectable)
-function ethPicker(cur,onPick){
-  const today=ethNow().date,tm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(today),te=gregToEth(+tm[1],+tm[2],+tm[3]);
-  const cm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(cur||""),se=cm?gregToEth(+cm[1],+cm[2],+cm[3]):te;
-  let vy=se.y,vm=se.m;const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
-  const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
-  const draw=()=>{let h='<div class="ethhd"><button type="button" id="ePrev">‹</button><b>'+EM[vm-1]+' '+vy+'</b><button type="button" id="eNext">›</button></div><div class="ethgrid">'+EDOW.map(n=>'<div class="dw">'+n+'</div>').join("");
-    for(let i=0;i<ethWday(vy,vm,1);i++)h+='<div></div>';
-    for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+'>'+d+'</button>';}
-    h+='</div><div class="btns"><button type="button" class="btn sm gold" id="eToday">Today</button><button type="button" class="btn sm sec" id="eClose">Close</button></div>';cal.innerHTML=h;
-    $("ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};$("eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
-    $("eToday").onclick=()=>{onPick(today);shut();};$("eClose").onclick=shut;
-    cal.querySelectorAll(".dy").forEach(b=>b.onclick=()=>{onPick(b.dataset.g);shut();});};
-  draw();document.body.appendChild(ov);}
-function fmt12(t){const m=/^(\d{2}):(\d{2})$/.exec(t||"");if(!m)return t||"";const hr=+m[1];return pad2(hr%12||12)+":"+m[2]+" "+(hr<12?"AM":"PM");}
-// 🕒 clock picker: tap the hour, tap the minutes, press OK (Ethiopia time)
-function timePicker(cur,onPick){
-  const m=/^(\d{2}):(\d{2})$/.exec(cur||"")||[0,"09","00"];let hh=m[1],mi=m[2];
-  const mins=["00","05","10","15","20","25","30","35","40","45","50","55"];if(!mins.includes(mi))mins.push(mi),mins.sort();
-  const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
-  const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
-  const draw=()=>{cal.innerHTML='<div class="ethhd"><button type="button" id="tMin">−1</button><b style="font-size:22px">🕒 '+fmt12(hh+":"+mi)+'</b><button type="button" id="tPls">+1</button></div><div class="hint keep" style="margin:0 0 6px;text-align:center">Hour</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
-      Array.from({length:24},(_,i)=>pad2(i)).map(x=>'<button type="button" class="dy'+(x===hh?" sel":"")+'" data-h="'+x+'">'+x+'</button>').join("")+'</div><div class="hint keep" style="margin:10px 0 6px;text-align:center">Minutes</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
-      mins.map(x=>'<button type="button" class="dy'+(x===mi?" sel":"")+'" data-m="'+x+'">'+x+'</button>').join("")+'</div><div class="btns"><button type="button" class="btn sm" id="tOk" style="flex:1">✅ OK</button><button type="button" class="btn sm gold" id="tNow">Now</button><button type="button" class="btn sm sec" id="tX">Close</button></div>';
-    cal.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hh=b.dataset.h;draw();});cal.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=b.dataset.m;draw();});
-    $("tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tOk").onclick=()=>{onPick(hh+":"+mi);shut();};$("tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};$("tX").onclick=shut;};
-  draw();document.body.appendChild(ov);}
-function sendSheet(p){
-  const cu=p.customer||{};
-  open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
-   '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
-   '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
-   '<div class="hint keep" id="drHead" style="margin-top:10px;cursor:pointer"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+(p.orderTime?' · '+esc(fmt12(p.orderTime)):'')+')':'')+' <u>tap to change</u></div>'+
-   '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
-   '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drTimeTxt"></b><small>Tap to choose the time</small></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
-   '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
-   '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
-   '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
-  let dd=dDef(p);
-  const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
-  const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
-  $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});$("drHead").onclick=()=>$("drDateBtn").click();
-  const showT=()=>{$("drTimeTxt").textContent=fmt12($("drTime").value)||"Select time";};showT();
-  $("drTimeBtn").onclick=()=>timePicker($("drTime").value,v=>{$("drTime").value=v;showT();});
-  $("drSave").onclick=async()=>{if(BUSY)return;const tt=$("drTime").value;if(!dd||!tt){fm("Choose the date and the time first.","bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
-  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),tt=$("drTime").value;
-    if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drTime"))$("drTime").style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
-    const d=await api("/api/driver/send",{id:p.id,note,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
-}
-// ── ✅ Delivered from the mini app ──
-function confirmDone(p){
-  open('<div class="hd"><b>✅ Mark as delivered?</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'<br>It leaves the Driver section and is posted in the Delivered topic.</p><div class="btns"><button class="btn" id="dnOk" type="button">✅ Yes, delivered</button><button class="btn sec" id="dnNo" type="button">Cancel</button></div>');
-  $("dnNo").onclick=close;
-  $("dnOk").onclick=async()=>{if(BUSY)return;BUSY=true;$("dnOk").disabled=true;$("dnOk").textContent="Saving…";const d=await api("/api/driver/delivered",{id:p.id});BUSY=false;close();take(d);};
-}
-// ── delivery of a sold out product ──
-function deliverySheet(p){
-  open('<div class="hd"><b>🚚 How does the customer get it?</b><button class="x" type="button">✕</button></div><div class="hint keep"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'</div>'+
-   '<div class="opt" data-dt="Express">⚡ By Ambar Delivery · Express</div><div class="opt" data-dt="Economy">🚚 By Ambar Delivery · Economy</div><div class="opt" data-dt="SELF">🏠 Self Pick Up (not in the Driver section)</div>');
-  $("sheet").querySelectorAll("[data-dt]").forEach(el=>el.onclick=async()=>{const v=el.dataset.dt;close();take(await api("/api/driver/delivery",{id:p.id,type:v==="SELF"?"Self Pick Up":"By Ambar Delivery",service:v==="SELF"?"Economy":v}));});
-}
-$("out").addEventListener("click",e=>{
-  const pd=e.target.closest("[data-pd]"),pt=e.target.closest("[data-pt]");
-  if(pd||pt){const p=find((pd||pt).dataset.pd||(pd||pt).dataset.pt);if(!p)return;
-    const save=async(d,t)=>{const r=await api("/api/driver/schedule",{id:p.id,deliveryDate:d,deliveryTime:t});take(r);};
-    if(pd)ethPicker(p.whenDate||dDef(p),v=>save(v,p.whenTime||tDef(p)));else timePicker(p.whenTime||tDef(p),v=>save(p.whenDate||dDef(p),v));
-    return;}
-  if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):sendSheet(p);}return;}} // tap the product → choose date & time (Ethiopia) → send
-  const s=e.target.closest("[data-send],[data-sc]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
-  if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
-  if(s){const p=find(s.dataset.send||s.dataset.sc);if(p)sendSheet(p);}
-  if(d){const p=find(d.dataset.dv);if(p)deliverySheet(p);}
-});
-$("btnDone").onclick=()=>{
-  const L=(S&&S.delivered)||[];
-  open('<div class="hd"><b>✅ Delivered products</b><button class="x" type="button">✕</button></div>'+(L.length?L.map(p=>'<div class="it">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' <span class="pill ok">'+esc(p.category)+'</span></div><div class="m">'+(p.customer&&p.customer.name?'👤 '+esc(p.customer.name)+'<br>':'')+'🚚 '+esc(p.deliveredBy||"—")+' · '+esc(p.deliveredAt||"")+'</div></div></div>').join(""):'<div class="empty">No delivered product yet.</div>'));
-};
+  // v201: the Telegram groups are chosen by the main admin and used for all admins
+  // v202: …or by an admin the main admin switched "Telegram groups" ON for — their choice is saved as the shared (main admin) group.
+  router.use(["/settings", "/settings/clear"], (req, res, next) => {
+    if (isOwnerA(req.actor)) return next();
+    if (!(req.actor?.perms || []).includes("tggroups") || req.actor?.viewer) return res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
+    req.actor = { ...req.actor, telegramId: String((ctx.ownerIds || [])[0] || "") }; next();
+  });
+  router.post("/settings", (req, res) => {
+    const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
+    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind === "delivered" ? "delivered" : "group", other = old[kind === "group" ? "delivered" : "group"];
+    if (sameSpot(g, other)) return res.json({ ok: false, error: "The driver group and the Delivered topic must be two different places. Choose another topic." });
+    db.admins[k] = { ...old, [kind]: g, updatedAt: stamp() }; persist();
+    res.json({ ...view(req.actor), message: kind === "delivered" ? "✅ Saved. Delivered products are posted in " + groupName(g) + "." : "✅ Saved. Products are sent to " + groupName(g) + "." });
+  });
+  router.post("/settings/clear", (req, res) => {
+    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind === "delivered" ? "delivered" : "group";
+    delete old[kind]; if (old.group || old.delivered) db.admins[k] = old; else delete db.admins[k];
+    persist(); res.json({ ...view(req.actor), message: kind === "delivered" ? "Delivered topic removed." : "Driver group removed." });
+  });
+  router.post("/dialogs", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected, so the group list cannot be shown. Paste the group link instead." });
+    try {
+      const ds = await acc.client.getDialogs({ limit: 400 });
+      const list = ds.filter(d => d.isGroup || d.isChannel).map(d => ({ chat: String(d.id), title: clip(d.title || d.name, 80), forum: !!d.entity?.forum })).filter(x => /^-\d+$/.test(x.chat)).sort((a, b) => Number(b.forum) - Number(a.forum) || a.title.localeCompare(b.title)).slice(0, 250);
+      res.json({ ok: true, groups: list });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  async function topicsOf(acc, chat) {
+    const { Api } = require("telegram");
+    const entity = await resolveTarget(acc, { chat });
+    const title = clip(entity.title || entity.firstName || "", 80);
+    if (!entity.forum) return { forum: false, title, topics: [] };
+    const r = await acc.client.invoke(new Api.channels.GetForumTopics({ channel: entity, offsetDate: 0, offsetId: 0, offsetTopic: 0, limit: 100 }));
+    const topics = (r.topics || []).filter(t => t.className === "ForumTopic").map(t => ({ id: Number(t.id), title: clip(t.title, 60), closed: !!t.closed }));
+    if (!topics.some(t => t.id === 1)) topics.unshift({ id: 1, title: "General", closed: false });
+    return { forum: true, title, topics: topics.sort((a, b) => a.id - b.id) };
+  }
+  router.post("/topics", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Paste a link of the topic instead." });
+    const pl = parseTgLink(req.body?.chat); if (!pl) return res.json({ ok: false, error: "This group could not be read." });
+    try { res.json({ ok: true, chat: pl.chat, ...(await topicsOf(acc, pl.chat)) }); } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/resolve", async (req, res) => { // a pasted link / @username / id → the real group (+ topic when the link has one)
+    const raw = String(req.body?.link || "").trim();
+    const m = raw.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").split(/[/?#]/).filter(Boolean);
+    if (m[0] === "joinchat" || /^\+/.test(m[0] || "")) return res.json({ ok: false, error: "An invite link (t.me/+…) cannot be used. Open the group, long-press any message → Copy link, and paste THAT link — or choose the group from the list." });
+    const pl = parseTgLink(raw); if (!pl) return res.json({ ok: false, error: "This is not a Telegram group link, @username or id." });
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: true, unchecked: true, chat: pl.chat, title: /^-?\d/.test(pl.chat) ? "" : "@" + pl.chat, topic: pl.nums.length >= 2 ? pl.nums[0] : 0, topicTitle: "", forum: null, topics: [] });
+    try {
+      const t = await topicsOf(acc, pl.chat); let topic = 0, topicTitle = "";
+      if (t.forum) { const hit = t.topics.find(x => x.id === (pl.nums[0] || 0)); if (hit) { topic = hit.id > 1 ? hit.id : 0; topicTitle = hit.title; } }
+      res.json({ ok: true, chat: pl.chat, title: t.title, topic, topicTitle, forum: t.forum, topics: t.topics });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/test", async (req, res) => {
+    const kind = req.body?.kind === "delivered" ? "delivered" : "group", g = groupOf(req.actor, kind);
+    if (!g) return res.json({ ok: false, error: kind === "delivered" ? "First choose the Delivered topic." : "First choose the driver group." });
+    try { const via = await postPlain(req.actor, g, null, `<b>AMBAR ${kind === "delivered" ? "DELIVERED" : "DRIVER"} TEST</b>\n${kind === "delivered" ? "Delivered products from" : "This group receives products to deliver from"} ${esc(clip(req.actor?.name || "the admin", 60))}.`); res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
+    catch (e) { res.json({ ok: false, error: e.message }); }
+  });
+  app.use("/api/driver", router);
+  // Home badge (any admin who has the Driver section)
+  app.get("/api/driver-badge", requireAccess, (req, res) => hasPerm(req.actor, "driver") ? res.json({ ok: true, ...badgeCount() }) : res.status(403).json({ ok: false }));
 
-// ── GROUP PICKER ──
-$("grTog").onclick=()=>{const b=$("grBody"),o=b.style.display==="none";b.style.display=o?"block":"none";$("grArrow").textContent=o?"▴":"▾";};
-let PICK=null,GK="group";
-const GKN={group:["🚚 Driver group","driver"],delivered:["✅ Delivered topic","Delivered"]},curOf=k=>k==="delivered"?S.deliveredGroup:S.group;
-$("gPick").onclick=()=>groupSheet("group");$("dgPick").onclick=()=>groupSheet("delivered");
-function fm(t,k){const m=$("fMsg");if(!m)return;m.className="msg "+(k||"ok");m.textContent=t;}
-function groupSheet(k){GK=k;const cur=curOf(GK);PICK=cur?{...cur}:null;open('<div class="hd"><b>'+GKN[GK][0]+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div id="gBody"></div>');gDraw();}
-function gDraw(extra){
-  $("gBody").innerHTML='<div class="hint keep">Current choice: <b>'+esc(PICK?((PICK.title||PICK.chat)+(PICK.topic?" › "+(PICK.topicTitle||"topic "+PICK.topic):"")):"none")+'</b></div>'+
-   '<div class="btns"><button class="btn sm" id="gList">📂 Choose from my groups</button></div>'+
-   '<label>…or paste a group / topic link, @username or id</label><input type="text" id="gLink" placeholder="https://t.me/c/123456789/2" autocomplete="off"><div class="btns"><button class="btn sm sec" id="gCheck">Check link</button></div>'+
-   '<div id="gExtra">'+(extra||"")+'</div>'+
-   '<div class="btns"><button class="btn block" id="gSave" '+(PICK?"":"disabled")+'>💾 Save '+GKN[GK][1]+(GK==="delivered"?" topic":" group")+'</button>'+(curOf(GK)?'<button class="btn sm red" id="gClear">Remove</button>':'')+'</div>'+
-   '<p class="hint keep">The group must contain your Telegram account (or the AMBAR bot as admin) so it can post. The AMBAR bot must be in the driver group as admin so it can add the ✅ Delivered button.</p>';
-  $("gList").onclick=async()=>{$("gList").disabled=true;$("gList").textContent="Loading…";const d=await api("/api/driver/dialogs",{});$("gList").disabled=false;$("gList").textContent="📂 Choose from my groups";
-    if(!d.ok){fm(d.error,"bad");return;}
-    $("gExtra").innerHTML=d.groups.length?d.groups.map(g=>'<div class="opt" data-g="'+esc(g.chat)+'" data-t="'+esc(g.title)+'" data-f="'+(g.forum?1:0)+'">'+(g.forum?"🗂":"👥")+'<span>'+esc(g.title)+(g.forum?"<small>has topics</small>":"")+'</span></div>').join(""):'<div class="empty">No groups found.</div>';};
-  $("gCheck").onclick=async()=>{const v=$("gLink").value.trim();if(!v)return;const d=await api("/api/driver/resolve",{link:v});if(!d.ok){fm(d.error,"bad");return;}
-    PICK={chat:d.chat,title:d.title||"",topic:d.topic||0,topicTitle:d.topicTitle||""};
-    if(d.forum&&!d.topic&&d.topics&&d.topics.length)return gDraw(topicsHtml(d.topics));gDraw();};
-  $("gSave").onclick=async()=>{const d=await api("/api/driver/settings",{group:PICK,kind:GK});if(d&&d.ok!==false){close();take(d);}else fm((d&&d.error)||"Could not save.","bad");};
-  if($("gClear"))$("gClear").onclick=async()=>{close();take(await api("/api/driver/settings/clear",{kind:GK}));};
+  return { load, handleCallback, setDelivery };
 }
-const topicsHtml=T=>'<div class="hint keep" style="margin-top:10px">Choose the topic:</div>'+T.filter(t=>!t.closed).map(t=>'<div class="opt" data-tp="'+t.id+'" data-tt="'+esc(t.title)+'">🧵 <span>'+esc(t.title)+'</span></div>').join("");
-$("sheet").addEventListener("click",async e=>{
-  const g=e.target.closest("[data-g]"),tp=e.target.closest("[data-tp]");
-  if(g){PICK={chat:g.dataset.g,title:g.dataset.t,topic:0,topicTitle:""};
-    if(g.dataset.f==="1"){const d=await api("/api/driver/topics",{chat:g.dataset.g});if(d.ok&&d.forum){gDraw(topicsHtml(d.topics));return;}if(!d.ok)fm(d.error,"bad");}
-    gDraw();}
-  if(tp){PICK.topic=Number(tp.dataset.tp)>1?Number(tp.dataset.tp):0;PICK.topicTitle=tp.dataset.tt;gDraw();}
-});
-$("gTest").onclick=async()=>{$("gTest").disabled=true;const d=await api("/api/driver/test",{kind:"group"});$("gTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
-$("dgTest").onclick=async()=>{$("dgTest").disabled=true;const d=await api("/api/driver/test",{kind:"delivered"});$("dgTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
-
-// the driver presses ✅ Delivered in Telegram → the product vanishes here by itself
-setInterval(()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refresh();},8000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refresh();});
-refresh();
-</script>
-<script src="/emoji.js?v=197" defer></script>
-</body>
-</html>
+module.exports = { register };
