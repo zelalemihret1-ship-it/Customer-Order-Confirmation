@@ -158,7 +158,7 @@ function ethTxt(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");if(!m)ret
 function dDef(p){const today=ethNow().date;let v="";
   const a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||""),b=/^(\d{4})\/(\d{2})\/(\d{2})/.exec(p.deliveryDate||""),c=/^(\d{4})-(\d{2})-(\d{2})/.exec(p.deliveryDate||"");
   if(a&&+a[1]>=2024)v=a[0];else if(b&&+b[1]<2100)v=ethToGreg(+b[1],+b[2],+b[3]);else if(c&&+c[1]>=2024)v=c[0].slice(0,10);
-  return v&&v>=today?v:today;}
+  return v||today;}
 function tDef(p){return p.whenTime||p.orderTime||ethNow().time;}
 // Ethiopian-calendar day picker (days before today in Ethiopia are not selectable)
 function ethPicker(cur,onPick){
@@ -168,7 +168,7 @@ function ethPicker(cur,onPick){
   const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
   const draw=()=>{let h='<div class="ethhd"><button type="button" id="ePrev">‹</button><b>'+EM[vm-1]+' '+vy+'</b><button type="button" id="eNext">›</button></div><div class="ethgrid">'+EDOW.map(n=>'<div class="dw">'+n+'</div>').join("");
     for(let i=0;i<ethWday(vy,vm,1);i++)h+='<div></div>';
-    for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+(g<today?" disabled":"")+'>'+d+'</button>';}
+    for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+'>'+d+'</button>';}
     h+='</div><div class="btns"><button type="button" class="btn sm gold" id="eToday">Today</button><button type="button" class="btn sm sec" id="eClose">Close</button></div>';cal.innerHTML=h;
     $("ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};$("eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
     $("eToday").onclick=()=>{onPick(today);shut();};$("eClose").onclick=shut;
@@ -181,18 +181,18 @@ function timePicker(cur,onPick){
   const mins=["00","05","10","15","20","25","30","35","40","45","50","55"];if(!mins.includes(mi))mins.push(mi),mins.sort();
   const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
   const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
-  const draw=()=>{cal.innerHTML='<div class="ethhd"><b style="font-size:22px">🕒 '+fmt12(hh+":"+mi)+'</b></div><div class="hint keep" style="margin:0 0 6px;text-align:center">Hour</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
+  const draw=()=>{cal.innerHTML='<div class="ethhd"><button type="button" id="tMin">−1</button><b style="font-size:22px">🕒 '+fmt12(hh+":"+mi)+'</b><button type="button" id="tPls">+1</button></div><div class="hint keep" style="margin:0 0 6px;text-align:center">Hour</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
       Array.from({length:24},(_,i)=>pad2(i)).map(x=>'<button type="button" class="dy'+(x===hh?" sel":"")+'" data-h="'+x+'">'+x+'</button>').join("")+'</div><div class="hint keep" style="margin:10px 0 6px;text-align:center">Minutes</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
       mins.map(x=>'<button type="button" class="dy'+(x===mi?" sel":"")+'" data-m="'+x+'">'+x+'</button>').join("")+'</div><div class="btns"><button type="button" class="btn sm" id="tOk" style="flex:1">✅ OK</button><button type="button" class="btn sm gold" id="tNow">Now</button><button type="button" class="btn sm sec" id="tX">Close</button></div>';
     cal.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hh=b.dataset.h;draw();});cal.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=b.dataset.m;draw();});
-    $("tOk").onclick=()=>{onPick(hh+":"+mi);shut();};$("tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};$("tX").onclick=shut;};
+    $("tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tOk").onclick=()=>{onPick(hh+":"+mi);shut();};$("tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};$("tX").onclick=shut;};
   draw();document.body.appendChild(ov);}
 function sendSheet(p){
   const cu=p.customer||{};
   open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
    '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
-   '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
+   '<div class="hint keep" id="drHead" style="margin-top:10px;cursor:pointer"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+(p.orderTime?' · '+esc(fmt12(p.orderTime)):'')+')':'')+' <u>tap to change</u></div>'+
    '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
    '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drTimeTxt"></b><small>Tap to choose the time</small></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
    '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
@@ -201,7 +201,7 @@ function sendSheet(p){
   let dd=dDef(p);
   const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
   const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
-  $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});$("drHead").onclick=()=>$("drDateBtn").click();
   const showT=()=>{$("drTimeTxt").textContent=fmt12($("drTime").value)||"Select time";};showT();
   $("drTimeBtn").onclick=()=>timePicker($("drTime").value,v=>{$("drTime").value=v;showT();});
   $("drSave").onclick=async()=>{if(BUSY)return;const tt=$("drTime").value;if(!dd||!tt){fm("Choose the date and the time first.","bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
