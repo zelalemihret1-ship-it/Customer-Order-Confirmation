@@ -170,6 +170,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 </select></label>
 <label id="deliveryFeeField">Delivery fee (Birr)<input name="deliveryFee" type="number" min="0" step="0.01" placeholder="Type delivery fee"></label>
 <label>Delivery Date<input name="deliveryDate" type="date"></label>
+<label>Delivery Time<input name="deliveryTime" type="hidden"></label>
 </div></div>
 
 <div class="card"><h2>Card Preview</h2><div id="preview" class="preview">Fill the form to preview the customer card.</div></div>
@@ -268,6 +269,48 @@ function make(input){
   input.parentNode.appendChild(btn);
 }
 ["orderDate","completionDate","deliveryDate"].forEach(n=>{const el=document.querySelector('#orderForm [name="'+n+'"]');if(el&&el.type==="date")make(el);});
+
+// 🕒 Delivery time: tap the button → clock opens → choose the hour and the minutes (any minute) → OK. Saved as 24h "HH:MM", shown as AM/PM.
+window.fmt12=function(t){const m=/^(\d{2}):(\d{2})$/.exec(String(t||""));if(!m)return "";const h=+m[1];return pad(h%12||12)+":"+m[2]+" "+(h<12?"AM":"PM");};
+(function(){
+  const input=document.querySelector('#orderForm [name="deliveryTime"]');if(!input)return;
+  const form=input.form;
+  const btn=document.createElement("button");btn.type="button";btn.className="ethbtn empty";
+  const txt=document.createElement("span"),ic=document.createElement("span");ic.className="ic";ic.textContent="🕒";btn.append(txt,ic);
+  const get=()=>nativeVal.get.call(input)||"";
+  function show(){const v=get();if(/^\d{2}:\d{2}$/.test(v)){txt.textContent=window.fmt12(v);btn.classList.remove("empty");}else{txt.textContent="Select time";btn.classList.add("empty");}}
+  function setVal(v){v=/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||"").trim())?String(v).trim():"";nativeVal.set.call(input,v);show();}
+  function fire(){input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));}
+  function open(){
+    const m=/^(\d{2}):(\d{2})$/.exec(get())||[0,"09","00"];let h=+m[1],mi=+m[2];
+    const ov=document.createElement("div");ov.className="ethov";const box=document.createElement("div");box.className="ethcal";ov.appendChild(box);
+    const close=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)close();});
+    const cur=()=>pad(h)+":"+pad(mi);
+    function draw(){
+      const mins=[];for(let i=0;i<60;i+=5)mins.push(i);
+      box.innerHTML='<div class="ethhd"><button type="button" id="tMinus">−1</button><b style="font-size:22px">🕒 '+window.fmt12(cur())+'</b><button type="button" id="tPlus">+1</button></div>'
+        +'<div style="text-align:center;font-size:11px;font-weight:700;color:#8a8478;margin:0 0 6px">HOUR</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'
+        +Array.from({length:24},(_,i)=>'<button type="button" class="dy'+(i===h?" sel":"")+'" data-h="'+i+'">'+pad(i)+'</button>').join("")+'</div>'
+        +'<div style="text-align:center;font-size:11px;font-weight:700;color:#8a8478;margin:10px 0 6px">MINUTES</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'
+        +mins.map(i=>'<button type="button" class="dy'+(i===mi?" sel":"")+'" data-m="'+i+'">'+pad(i)+'</button>').join("")+'</div>'
+        +'<div class="ethft"><button type="button" class="primary" id="tOk">OK</button><button type="button" class="gold" id="tNow">Now</button><button type="button" class="danger" id="tClr">Clear</button><button type="button" id="tX" style="background:#eee;color:#18382e">Close</button></div>';
+      box.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{h=+b.dataset.h;draw();});
+      box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=+b.dataset.m;draw();});
+      box.querySelector("#tMinus").onclick=()=>{mi--;if(mi<0){mi=59;h=(h+23)%24;}draw();};
+      box.querySelector("#tPlus").onclick=()=>{mi++;if(mi>59){mi=0;h=(h+1)%24;}draw();};
+      box.querySelector("#tNow").onclick=()=>{const n=new Date();h=n.getHours();mi=n.getMinutes();draw();};
+      box.querySelector("#tOk").onclick=()=>{setVal(cur());fire();close();};
+      box.querySelector("#tClr").onclick=()=>{setVal("");fire();close();};
+      box.querySelector("#tX").onclick=close;
+    }
+    draw();document.body.appendChild(ov);
+  }
+  btn.addEventListener("click",open);
+  // code that sets form.elements.deliveryTime.value = "15:30" (edit mode) keeps working and refreshes the button
+  Object.defineProperty(input,"value",{configurable:true,get(){return get();},set(v){setVal(v);}});
+  if(form)form.addEventListener("reset",()=>setTimeout(()=>{setVal("");},0));
+  show();input.parentNode.appendChild(btn);
+})();
 })();
 </script>
 <script>
@@ -336,7 +379,7 @@ function previewCard(){
  const v=vals(),f=photoInput.files?.[0],size=(v.length||v.width||v.height)?`L ${v.length||"—"}cm × W ${v.width||"—"}cm × H ${v.height||"—"}cm`:"";
  const product=[field("Product",v.product),field("Size",size),...(["material","color","style","design","handle","door","partition","drawer"].map(k=>field(k[0].toUpperCase()+k.slice(1),v[k]))),field("Additional features",v.additionalFeatures)].filter(Boolean).join("");
  const customer=[field("Name",v.customerName),field("Phone",v.phone),field("Location",v.location),field("Telegram",v.telegramUsername)].filter(Boolean).join("");
- const service=[field("Payment",v.payment?`${v.payment} Birr`:""),field("Advance",v.advance?`${v.advance} Birr`:""),field("Order Date",v.orderDate),field("Completion Date",v.completionDate),field("Delivery Type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType),field("Delivery Fee",v.deliveryFee?`${v.deliveryFee} Birr`:""),field("Delivery Date",v.deliveryDate)].filter(Boolean).join("");
+ const service=[field("Payment",v.payment?`${v.payment} Birr`:""),field("Advance",v.advance?`${v.advance} Birr`:""),field("Order Date",v.orderDate),field("Completion Date",v.completionDate),field("Delivery Type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType),field("Delivery Fee",v.deliveryFee?`${v.deliveryFee} Birr`:""),field("Delivery Date & Time",[v.deliveryDate,window.fmt12(v.deliveryTime)].filter(Boolean).join(" · "))].filter(Boolean).join("");
  preview.innerHTML=`<div class="order-card"><div class="order-head"><div><div class="brand">AMBAR FURNITURE</div><div class="tag">Customer · Telegram Order Card</div></div><div class="order-id">${esc(v.orderId||"Order code")}</div></div>${f&&photoUrl?`<div class="photo-wrap"><img class="order-photo" src="${photoUrl}" alt="Product"></div>`:"<div class='photo-wrap'>Select a product photo to display it here.</div>"}<div class="order-body"><div class="section-title">Product Information</div><div class="info-grid">${product}</div><div class="divider"></div><div class="section-title">Customer Information</div><div class="info-grid">${customer}</div><div class="section-title">Service Information</div><div class="info-grid">${service}</div><div class="divider"></div><div class="thanks">Thank you for choosing Ambar Furniture!</div></div></div>`;
 }
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();}
@@ -366,7 +409,7 @@ async function makeCard(v,file){
  const divider=()=>{x.strokeStyle="#e0dacd";x.lineWidth=2;x.beginPath();x.moveTo(pad,y);x.lineTo(W-pad,y);x.stroke();y+=30};
  section("Product information");line("Product",v.product);const size=(v.length||v.width||v.height)?`L ${v.length||"—"} × W ${v.width||"—"} × H ${v.height||"—"} cm`:"";line("Size",size);["Material","Color","Style","Design","Handle","Door","Partition","Drawer"].forEach(k=>line(k,v[k.toLowerCase()]));line("Extra features",v.additionalFeatures);
  divider();section("Customer information");line("Name",v.customerName);line("Phone",v.phone);line("Location",v.location);line("Telegram",v.telegramUsername);
- divider();section("Delivery & payment");line("Payment",v.payment?`${v.payment} Birr`:"");line("Advance",v.advance?`${v.advance} Birr`:"");line("Order date",v.orderDate);line("Completion date",v.completionDate);line("Delivery type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType);if(v.deliveryType==="By Ambar Delivery")line("Delivery fee",v.deliveryFee?`${v.deliveryFee} Birr`:"");line("Delivery date",v.deliveryDate);
+ divider();section("Delivery & payment");line("Payment",v.payment?`${v.payment} Birr`:"");line("Advance",v.advance?`${v.advance} Birr`:"");line("Order date",v.orderDate);line("Completion date",v.completionDate);line("Delivery type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType);if(v.deliveryType==="By Ambar Delivery")line("Delivery fee",v.deliveryFee?`${v.deliveryFee} Birr`:"");line("Delivery date & time",[v.deliveryDate,window.fmt12(v.deliveryTime)].filter(Boolean).join(" · "));
  const tg=x.createLinearGradient(pad,1790,W-pad,1864);tg.addColorStop(0,"#0f2f25");tg.addColorStop(1,"#1b4d3d");x.fillStyle=tg;rounded(x,pad,1790,W-pad*2,74,18);x.fillStyle="#ffa939";x.font="800 22px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1837);x.textAlign="left";
  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("Could not generate card image.")),"image/jpeg",0.95));
 }
@@ -393,7 +436,7 @@ previewCard();
 // The form is pre-filled; saving updates the SAME order (and the same Google Sheet row) instead of creating a new one.
 (function(){
 const editId=new URLSearchParams(location.search).get("edit");if(!editId)return;
-const FIELDS=["orderId","length","width","height","material","color","style","design","handle","door","partition","drawer","additionalFeatures","customerName","phone","location","telegramUsername","telegramPhone","payment","advance","orderDate","completionDate","deliveryType","deliveryService","deliveryFee","deliveryDate","productModel"];
+const FIELDS=["orderId","length","width","height","material","color","style","design","handle","door","partition","drawer","additionalFeatures","customerName","phone","location","telegramUsername","telegramPhone","payment","advance","orderDate","completionDate","deliveryType","deliveryService","deliveryFee","deliveryDate","deliveryTime","productModel"];
 const submitBtn=form.querySelector('button[type="submit"]');let order=null,saving=false;
 document.querySelector("header .sub").textContent="✏️ Edit order";
 submitBtn.textContent="💾 Save changes";photoInput.required=false;
