@@ -8,6 +8,8 @@
 //   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
 // ACCESS: main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home tile.
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 const safe = v => String(v == null ? "" : v).replace(/[^A-Za-z0-9-]/g, "-"); // what may travel inside a Telegram start parameter
 const isMain = a => a?.role === "owner" || a?.role === "open";
@@ -20,6 +22,26 @@ function register(app, ctx) {
   const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  CH12-E3
   const customerOf = id => callers().find(c => String(c.id) === String(id)) || null;
   const photoOf = p => (p && p.photo ? "/api/reports-photo/" + p.photo + ".jpg" : "");
+
+  // v214: the PRODUCT DESCRIPTION written by the main admin (QR Labels → tap the QR → write → Save). Shown on the scanned page. Saved per label payload.
+  const DESC_FILE = path.join(ctx.baseDir || __dirname, "qr-descriptions.json");
+  let descs = {};
+  try { descs = JSON.parse(fs.readFileSync(DESC_FILE, "utf8")) || {}; } catch {}
+  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_descriptions").maybeSingle(); if (data?.value && typeof data.value === "object") descs = { ...data.value, ...descs }; } catch {} })();
+  const saveDescs = async () => {
+    try { fs.mkdirSync(path.dirname(DESC_FILE), { recursive: true }); fs.writeFileSync(DESC_FILE, JSON.stringify(descs)); } catch {}
+    if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_descriptions", value: descs, updated_at: new Date().toISOString() }); } catch {} }
+  };
+  const descOf = payload => String(descs[payload] || "");
+  app.post("/api/qr/description", requireAccess, async (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can write the product description." });
+    const payload = String(req.body?.payload || "").trim();
+    if (!/^[op]_[A-Za-z0-9_-]+$/.test(payload) || payload.length > 120) return res.status(400).json({ ok: false, error: "Unknown label." });
+    const text = String(req.body?.text == null ? "" : req.body.text).replace(/\r/g, "").trim().slice(0, 3000);
+    if (text) descs[payload] = text; else delete descs[payload];
+    await saveDescs();
+    res.json({ ok: true, text });
+  });
 
   // v213: a scanned QR opens a normal WEB page (any phone browser, no Telegram). The link is signed so it cannot be guessed: /q/<payload>/<signature>
   const SECRET = String(process.env.QR_SECRET || ctx.secret || process.env.ADMIN_SETUP_KEY || "ambar-qr").trim();
@@ -51,19 +73,22 @@ function register(app, ctx) {
         const cust = customerOf(o.customerId);
         const base = { kind: "order", customerId: clip(o.customerId, 20), customerName: clip(o.customerName || cust?.name, 80), phone: clip(o.phone || cust?.phone, 30), orderId: clip(o.orderId, 30), orderRowId: o.id, status: clip(o.status, 20), productName: clip(o.product, 60), size: sizeText(o), date: clip(o.orderDate, 20) };
         const pcs = piecesOf(o);
-        if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)) });
+        if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)), written: descOf(orderPayload(o, p.code)) });
         else { // not sent to the workshop yet: the Product ID does not exist yet → label with the ids we have; make it again later to include the Product ID
           const model = clip(o.productModel || o.modelCode, 40);
-          outOrders.push({ ...base, key: "o:" + o.id, productId: "", code: "", model, pending: true, desc: clip([o.product, o.color, o.material].filter(Boolean).join(" · "), 80), payload: orderPayload(o, ""), link: linkFor(lb, orderPayload(o, "")) });
+          outOrders.push({ ...base, key: "o:" + o.id, productId: "", code: "", model, pending: true, desc: clip([o.product, o.color, o.material].filter(Boolean).join(" · "), 80), payload: orderPayload(o, ""), link: linkFor(lb, orderPayload(o, "")), written: descOf(orderPayload(o, "")) });
         }
       }
-      const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, status: p.status, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)) }));
+      const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, status: p.status, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)), written: descOf(productPayload(p)) }));
       res.set("Cache-Control", "no-store").json({ ok: true, mode: lb.kind, orders: outOrders, readymade });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
   // everything a scanned label shows (customer · order · product, or product only)
   function scanData(c) {
+    const r = scanData0(c); if (r.ok) r.description = descOf(c); return r;
+  }
+  function scanData0(c) {
     let m = /^o_([A-Za-z0-9-]+?)(?:_([A-Za-z0-9-]+))?$/.exec(c);
     if (m) {
       const o = orders().find(x => safe(x.orderId || x.id).toLowerCase() === m[1].toLowerCase());
