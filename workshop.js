@@ -666,19 +666,23 @@ function register(app, ctx) {
   router.post("/catalog/order-many", async (req, res) => {
     const list = (Array.isArray(req.body?.orders) ? req.body.orders : []).slice(0, 30);
     if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product." });
-    let sent = 0; const codes = [], errs = [];
-    for (const o of list) {
+    let sent = 0; const codes = [], errs = [], done = [];
+    for (let oi = 0; oi < list.length; oi++) {
+      const o = list[oi];
       const c = db.catalog.find(x => x.id === String(o?.id || ""));
       if (!c) { errs.push("A model was not found."); continue; }
       const items = (Array.isArray(o.items) ? o.items : []).map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
       if (!items.length) continue;
       if (items.some(x => !x.size)) { errs.push(c.model + ": type the measurement."); continue; }
+      let all = true; // v216: each prepared product carries its own material / colour / handle / note
+      const note = o.note != null ? o.note : req.body?.note, std = c.kind !== "custom";
       for (const it of items) {
-        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, capacity: it.capacity });
-        if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { errs.push(c.model + ": " + (r.error || "not sent")); break; }
+        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note, capacity: it.capacity, ...(std ? { material: o.material, color: o.color, handle: o.handle } : {}) });
+        if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { all = false; errs.push(c.model + ": " + (r.error || "not sent")); break; }
       }
+      if (all) done.push(oi);
     }
-    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
+    res.json({ ...view(req.actor), ok: sent > 0, done, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
   });
   router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
   router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
@@ -694,7 +698,7 @@ function register(app, ctx) {
     const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
   });
-  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v191" }));
+  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v216" }));
 
   // v187 Products page (Home → beside Stock view): Workshop · Stock · Sold Out products with ALL their info.
   // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
