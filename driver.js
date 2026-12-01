@@ -47,6 +47,8 @@ function register(app, ctx) {
   }
 
   // ── helpers ─────────────────────────────────────────────────────────────────────────────────
+  const DAYS_AM = ["እሁድ", "ሰኞ", "ማክሰኞ", "ረቡዕ", "ሃሙስ", "አርብ", "ቅዳሜ"]; // Sunday … Saturday
+  const dayAm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? DAYS_AM[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] : ""; };
   const keyOf = actor => String(actor?.telegramId || "") || "open";
   const isOwnerA = a => a?.role === "owner" || a?.role === "open";
   const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
@@ -166,7 +168,8 @@ function register(app, ctx) {
       id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "",
       orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
       customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
-      balance: pay, fee: o ? num(o.deliveryFee) : 0, deliveryDate: o ? clip(o.deliveryDate, 12) : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
+      total: o ? num(o.payment) : num(dv?.pay?.total), advance: o ? num(o.advance) : num(dv?.pay?.advance), paid: o ? !!o.paidFull || (num(o.payment) > 0 && pay === 0) : !!dv?.pay && num(dv.pay.total) > 0 && num(dv.pay.balance) === 0,
+      balance: o ? pay : num(dv?.pay?.balance), fee: o ? num(o.deliveryFee) : num(dv?.pay?.fee), deliveryDate: o ? clip(o.deliveryDate, 12) : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
     };
   }
   function lists() {
@@ -204,8 +207,10 @@ function register(app, ctx) {
       "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false, "Measurement: " + esc(b.desc || "—"),
       line("🧱", "Material", b.material), line("🎨", "Color", b.color), line("🔧", "Handle", b.handle),
       "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
-      b.balance > 0 || b.fee > 0 || b.deliveryDate || b.deliveryTime ? "" : false,
-      b.balance > 0 ? "💰 Balance to collect: " + esc(String(b.balance)) + " Birr" : false, b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false, b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) : false, b.deliveryTime ? "🕒 Delivery time: " + esc(b.deliveryTime) : false,
+      b.total > 0 || b.balance > 0 || b.paid || b.fee > 0 || b.deliveryDate || b.deliveryTime ? "" : false,
+      b.total > 0 ? "🏷 Product price: " + esc(String(b.total)) + " Birr" : false, b.advance > 0 ? "💵 Advance paid: " + esc(String(b.advance)) + " Birr" : false,
+      b.balance > 0 ? "💰 Remaining balance to collect: " + esc(String(b.balance)) + " Birr" : (b.paid ? "✅ Paid in full — nothing to collect" : false), b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false,
+      b.deliveryDate ? "📅 Delivery date: " + esc(b.deliveryDate) + (b.dayName ? " · <b>" + esc(b.dayName) + "</b>" : "") : false, b.deliveryTime ? "🕒 Delivery time: " + esc(b.deliveryTime) : false,
       clip(note, 300) ? "" : false, clip(note, 300) ? "📝 " + esc(clip(note, 300)) : false, "", "Sent by " + esc(clip(by, 60))
     ], max || 1000);
   }
@@ -230,7 +235,7 @@ function register(app, ctx) {
     const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
     const w = cleanWhen(when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
     const b = build(p); if (b.type !== AMBAR) return { ok: false, error: "This product is not set to By Ambar Delivery." };
-    b.deliveryDate = w.shown; b.deliveryTime = w.time;
+    b.deliveryDate = w.shown; b.deliveryTime = w.time; b.dayName = dayAm(w.date);
     const by = clip(actor?.name || "Admin", 60), buf = await photoBuf(p, orderOfProduct(p)), acc = accountOf(actor);
     let via = "", btnMsg = null, capHtml = "", err = "";
     if (acc?.ready) { // the product from the admin's own account, the ✅ Delivered button right under it from the bot
@@ -349,7 +354,9 @@ function register(app, ctx) {
   });
   function setDelivery(id, d, by) { // also used by Products / Customer ID right after a product is marked Sold Out
     const p = allProducts().find(x => x.id === String(id || "")); if (!p) return false;
-    db.delivery[p.id] = { type: d?.type === AMBAR ? AMBAR : SELF, service: /^express$/i.test(String(d?.service || "")) ? "Express" : "Economy", sold: p.sold ? p.sold.at : "", by: clip(by, 60), at: stamp() };
+    const soldAt = p.sold ? p.sold.at : "", old = db.delivery[p.id] && db.delivery[p.id].sold === soldAt ? db.delivery[p.id].pay : undefined, n = v => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
+    const pay = d?.pay && typeof d.pay === "object" ? { total: n(d.pay.total), advance: n(d.pay.advance), balance: n(d.pay.balance), fee: n(d.pay.fee) } : old; // v220: price · advance · remaining balance · delivery fee typed when the product was sold
+    db.delivery[p.id] = { type: d?.type === AMBAR ? AMBAR : SELF, service: /^express$/i.test(String(d?.service || "")) ? "Express" : "Economy", sold: soldAt, by: clip(by, 60), at: stamp(), ...(pay ? { pay } : {}) };
     persist(); return true;
   }
 
