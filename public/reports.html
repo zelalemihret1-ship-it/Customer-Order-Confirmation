@@ -771,7 +771,7 @@ async function tgPickGroups(){
   const d=await api("/api/reports/tg/groups");
   if(!d.ok){box.innerHTML="";say("tgMsg",d.error||"Could not read your groups.","bad");return;}
   TGG=d.groups||[];
-  box.innerHTML=TGG.length?'<label>Group or channel</label><select id="tgGsel"><option value="">— choose —</option>'+TGG.map((g,i)=>'<option value="'+i+'">'+(g.broadcast?'📢 ':'👥 ')+esc(g.title)+'</option>').join("")+'</select><div id="tgTopic"></div>':'<p class="hint">Your Telegram account is not in any group or channel yet.</p>';
+  box.innerHTML=TGG.length?'<label>Groups and channels <em style="font-weight:400">(tick one or more)</em></label><input id="tgGfilter" type="text" placeholder="Search…" autocomplete="off"><div class="tgpick" id="tgGlist" style="max-height:260px;overflow:auto">'+TGG.map((g,i)=>'<label class="tgopt" data-gt="'+esc(String(g.title||g.id).toLowerCase())+'"><input type="checkbox" name="tgg" value="'+i+'"><span class="tn">'+(g.broadcast?'📢 ':'👥 ')+esc(g.title||g.id)+'</span></label>').join("")+'</div><button class="b sm" type="button" id="tgGadd">➕ Add selected groups</button><div id="tgTopic"></div><p class="hint">To send to a topic of a group, add the group, then press <b>🗂 Topic</b> beside it.</p>':'<p class="hint">Your Telegram account is not in any group or channel yet.</p>';
 }
 async function tgGroupChosen(i){
   const g=TGG[Number(i)],tp=$("tgTopic");if(!g){tp.innerHTML="";return;}
@@ -783,6 +783,10 @@ $("tgOv").addEventListener("change",e=>{
   if(e.target.id==="tgDm"){$("tgPrivate").style.display=e.target.checked?"":"none";}
   if(e.target.id==="tgGsel")tgGroupChosen(e.target.value);
 });
+$("tgOv").addEventListener("input",e=>{
+  if(e.target.id!=="tgGfilter")return;const q=e.target.value.trim().toLowerCase();
+  document.querySelectorAll("#tgGlist .tgopt").forEach(l=>{l.style.display=!q||l.dataset.gt.includes(q)?"":"none";});
+});
 $("tgOv").addEventListener("click",async e=>{
   const id=e.target.id;
   if(e.target===$("tgOv")||e.target.dataset.x){$("tgOv").classList.remove("on");return;}
@@ -793,6 +797,9 @@ $("tgOv").addEventListener("click",async e=>{
     ch.forEach(f=>{const t=Number(f.value);if(!TGT.some(x=>String(x.chat)===String(c.chat)&&(x.topic||0)===t))TGT.push({chat:c.chat,title:c.title,topic:t,topicTitle:t?f.dataset.t||"":""});});tgDrawTargets();tgPersist();box.innerHTML="";const gs=$("tgGsel");if(gs)gs.value="";say("tgMsg","✅ Added "+c.title+" ("+ch.length+" selection"+(ch.length>1?"s":"")+").","ok");return;}
   if(id==="tgAll"||id==="tgNone"){document.querySelectorAll('#tgBox input[name=tgto]').forEach(b=>b.checked=id==="tgAll");return;}
   if(id==="tgLoad"){tgPickGroups();return;}
+  if(id==="tgGadd"){const ch=[...document.querySelectorAll('#tgGlist input[name=tgg]:checked')];if(!ch.length){say("tgMsg","Tick at least one group or channel.","bad");return;}
+    let n=0;ch.forEach(c=>{const g=TGG[Number(c.value)];if(!g)return;if(!TGT.some(x=>String(x.chat)===String(g.id)&&!(x.topic||0))){TGT.push({chat:g.id,title:g.title,topic:0,topicTitle:""});n++;}c.checked=false;});
+    tgDrawTargets();tgPersist();say("tgMsg","✅ Added "+n+" group"+(n===1?"":"s")+(n<ch.length?" ("+(ch.length-n)+" already in the list)":"")+".","ok");return;}
   if(id==="tgSdAll"||id==="tgSdNone"){document.querySelectorAll('#tgBox input[name=tgsd]').forEach(b=>b.checked=id==="tgSdAll");return;}
   if(id==="tgLinkAdd"){const v=$("tgLink").value.trim();if(!v)return;const m=/^(?:(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/)?(c\/\d+|[A-Za-z][A-Za-z0-9_]{3,31}|@[A-Za-z][A-Za-z0-9_]{3,31}|-100\d+)(?:\/(\d+))?/.exec(v);if(!m){say("tgMsg","This link cannot be read. Use the group list above, a @username, or a topic link like https://t.me/c/1234567890/5","bad");return;}
     let chat=m[1].replace(/^@/,"");if(chat.startsWith("c/"))chat="-100"+chat.slice(2);tgAddTarget({chat,title:/^-/.test(chat)?"Group "+chat:"@"+chat,topic:m[2]?Number(m[2]):0,topicTitle:m[2]?"topic "+m[2]:""});$("tgLink").value="";say("tgMsg","✅ Added.","ok");return;}
