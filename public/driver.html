@@ -132,8 +132,8 @@ function row(p){
   const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
   return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+'</div>'+
     '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
-    (p.balance>0?'<br>💰 Balance '+esc(p.balance)+' Birr':'')+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate?'<br>📅 '+esc(p.deliveryDate):'')+(sent&&p.whenDate?'<br>📅 '+esc(p.whenDate)+' · 🕒 '+esc(p.whenTime):'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
-    '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
+    (p.balance>0?'<br>💰 Balance '+esc(p.balance)+' Birr':'')+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+(p.whenDate?'<br>📅 <b>'+esc(ethTxt(p.whenDate))+'</b> · 🕒 <b>'+esc(p.whenTime)+'</b> <span style="color:var(--muted)">'+esc(gTxt(p.whenDate))+'</span>':'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
+    '<div class="rt"><button class="btn sm sec" data-sc="'+esc(p.id)+'" type="button">📅 Date &amp; time</button><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
 }
 function chooserRow(p){
   const cu=p.customer||{};
@@ -175,19 +175,25 @@ function ethPicker(cur,onPick){
   draw();document.body.appendChild(ov);}
 function sendSheet(p){
   const cu=p.customer||{};
-  open('<div class="hd"><b>🚚 Send to driver</b><button class="x" type="button">✕</button></div>'+
+  open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
    '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
    '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
    '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small></span><span>📅</span></button>'+
    '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span style="font-size:20px">🕒</span><input type="time" id="drTime" value="'+esc(tDef(p))+'" style="flex:1;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"></div>'+
+   '<div class="btns" style="margin-top:8px" id="drDayChips"><button type="button" class="btn sm sec" data-add="0">Today</button><button type="button" class="btn sm sec" data-add="1">Tomorrow</button><button type="button" class="btn sm sec" data-add="2">In 2 days</button><button type="button" class="btn sm sec" data-add="7">Next week</button></div>'+
+   '<div class="btns" style="margin-top:6px" id="drTimeChips">'+["08:00","09:00","10:00","12:00","14:00","16:00"].map(t=>'<button type="button" class="btn sm sec" data-tm="'+t+'">'+t+'</button>').join("")+'</div>'+
    '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
-   '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button></div>');
+   '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
   let dd=dDef(p);
   const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
   const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
   $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  const addDays=(iso,n)=>{const d=new Date(iso+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  $("drDayChips").onclick=e=>{const b=e.target.closest("[data-add]");if(b){dd=addDays(ethNow().date,+b.dataset.add);showD();}};
+  $("drTimeChips").onclick=e=>{const b=e.target.closest("[data-tm]");if(b)$("drTime").value=b.dataset.tm;};
+  $("drSave").onclick=async()=>{if(BUSY)return;const tt=$("drTime").value;if(!dd||!tt){fm("Choose the date and the time first.","bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
   $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),tt=$("drTime").value;
     if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drTime"))$("drTime").style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
     const d=await api("/api/driver/send",{id:p.id,note,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
@@ -206,9 +212,9 @@ function deliverySheet(p){
 }
 $("out").addEventListener("click",e=>{
   if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):sendSheet(p);}return;}} // tap the product → choose date & time (Ethiopia) → send
-  const s=e.target.closest("[data-send]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
+  const s=e.target.closest("[data-send],[data-sc]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
   if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
-  if(s){const p=find(s.dataset.send);if(p)sendSheet(p);}
+  if(s){const p=find(s.dataset.send||s.dataset.sc);if(p)sendSheet(p);}
   if(d){const p=find(d.dataset.dv);if(p)deliverySheet(p);}
 });
 $("btnDone").onclick=()=>{
