@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en" data-notabs>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d30">
+<title>Ambar Furniture — QR Labels</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
+(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
+</script>
+<link rel="stylesheet" href="/app.css?v=118">
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px;box-shadow:0 6px 24px rgba(8,30,22,.25)}
+header .in{max-width:820px;margin:auto;display:flex;align-items:center;gap:12px}
+header a.back{color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;white-space:nowrap}
+header h1{margin:0;font-size:18px;line-height:1.15}header .sub{font-size:11.5px;opacity:.7;margin-top:2px}
+main{max-width:820px;margin:auto;padding:14px 14px 120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:2px 0 8px}
+.msg{display:none;border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:12px;line-height:1.5;border:1px solid transparent}
+.msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
+.btn.sec{background:#edf0f4;color:var(--brand)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn:disabled{opacity:.45}
+input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:11px 4px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.wait{background:var(--warnbg);color:var(--warn)}
+.empty{text-align:center;color:var(--muted);padding:26px 8px;font-size:13.5px;line-height:1.6}
+.row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--brand2)}
+.row .q{width:64px;height:64px;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;cursor:pointer}.row .q svg{width:100%;height:100%;display:block}
+.row .mid{flex:1;min-width:0}.row .t{font-weight:800;font-size:14.5px;word-break:break-word}.row .m{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5;word-break:break-word}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(16,24,40,.1);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:820px;margin:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bar select{width:auto;padding:9px 10px;font-size:13px}.bar .n{font-weight:800;font-size:13px;flex:1;min-width:90px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:14px}.kv dt{color:var(--muted);font-size:12.5px;font-weight:700}.kv dd{margin:0;font-weight:600;word-break:break-word}
+.card h2{margin:0 0 8px;font-size:15.5px}
+.shot{width:100%;max-height:260px;object-fit:cover;border-radius:14px;background:#eef0f3;margin-bottom:10px}
+/* ── the label itself (screen preview + print) : 70 × 40 mm ── */
+.lab{width:70mm;height:40mm;background:#fff;color:#000;display:flex;align-items:center;gap:2.5mm;padding:2.5mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
+.lab .qr{width:33mm;height:33mm;flex:none}.lab .qr svg{width:100%;height:100%;display:block}
+.lab .tx{flex:1;min-width:0;line-height:1.25}
+.lab .nm{font-size:11pt;font-weight:800;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.lab .id{font-size:9.5pt;margin-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lab .id i{font-style:normal;font-size:7pt;color:#444;display:inline-block;min-width:11mm}.lab .id b{font-weight:800}
+.lab .pid{font-size:15pt;font-weight:900;letter-spacing:.3px;word-break:break-all;line-height:1.1}
+.lab .ds{font-size:8pt;margin-top:1.2mm;color:#222;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
+.lab .wait{font-size:8pt;font-style:italic;color:#555}
+.pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
+#printArea{display:none}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:18px}.ov.on{display:flex}
+.ov .box{background:#fff;border-radius:18px;padding:14px;max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center}.ov img{max-width:100%;border:1px solid var(--line)}
+@media print{
+  body{background:#fff}header,main,.bar,.ov{display:none!important}
+  #printArea{display:block}
+  #printArea.sticker .lab{page-break-after:always}#printArea.sticker .lab:last-child{page-break-after:auto}
+  #printArea.sheet{display:grid!important;grid-template-columns:repeat(2,70mm);gap:4mm 6mm;justify-content:center;padding-top:8mm}
+}
+</style>
+</head>
+<body>
+<header><div class="in"><a class="back" href="/home.html" id="bk">← Home</a><div><h1 id="ttl">🏷 QR Labels</h1><div class="sub" id="sub">Order label · Readymade product label</div></div></div></header>
+<main>
+  <div class="msg" id="msg"></div>
+
+  <!-- scanned label -->
+  <div id="scan" hidden></div>
+
+  <!-- label maker -->
+  <div id="maker" hidden>
+    <div class="seg"><button type="button" id="tabO" class="on">🧾 Customer orders</button><button type="button" id="tabP">🛋 Readymade products</button></div>
+    <div class="card" style="padding:12px">
+      <input type="text" id="q" placeholder="🔎 Search name, customer ID, order ID, product ID…" autocomplete="off">
+      <p class="hint" id="how"></p>
+      <div id="list"></div>
+      <div class="empty" id="more" hidden><button class="btn sec sm" type="button" id="moreBtn">Show more</button></div>
+    </div>
+  </div>
+</main>
+
+<div class="bar" id="bar" hidden><div class="in">
+  <span class="n" id="cnt">0 selected</span>
+  <select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option></select>
+  <button class="btn sec sm" type="button" id="btnImg" disabled>🖼 Save image</button>
+  <button class="btn sm" type="button" id="btnPrint" disabled>🖨 Print</button>
+</div></div>
+
+<div class="ov" id="ov"><div class="box"><div id="ovBody"></div><div style="margin-top:10px"><button class="btn sec" type="button" id="ovX">Close</button></div></div></div>
+<div id="printArea"></div>
+
+<script src="/qrcode.js?v=212"></script>
+<script src="/app.js?v=118"></script>
+<script>
+const $=id=>document.getElementById(id);
+const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(t,k)=>{const m=$("msg");m.className="msg "+(k||"bad");m.textContent=t;};
+let DATA={orders:[],readymade:[]},TAB="orders",SEL=new Set(),SHOW=40;
+const qrSvg=(link,quiet)=>{try{return QRMini.svg(link,{quiet:quiet==null?1:quiet});}catch(e){return '<div style="font-size:10px;padding:4px">QR too long</div>';}};
+
+// ── one label (order label has customer name + the 3 ids; readymade label has only the product id) ──
+function labelHtml(l){
+  const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
+  if(l.kind==="order"){
+    const pid=l.productId?'<div class="id"><i>Product</i> <b>'+eh(l.productId)+'</b></div>':'<div class="id"><i>Model</i> <b>'+eh(l.model||"—")+'</b></div><div class="wait">Product ID: after workshop</div>';
+    return '<div class="lab">'+qr+'<div class="tx"><div class="nm">'+eh(l.customerName||"Customer")+'</div>'
+      +'<div class="id"><i>Customer</i> <b>'+eh(l.customerId)+'</b></div><div class="id"><i>Order</i> <b>'+eh(l.orderId)+'</b></div>'+pid
+      +(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
+  }
+  return '<div class="lab">'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div>'+(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
+}
+// the same label as a PNG (for printers / label apps that want an image): 700 × 400 px = 70 × 40 mm at 254 dpi
+function labelCanvas(l){
+  const W=700,H=400,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
+  const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.floor(330/(n+q*2)),side=mod*(n+q*2),ox=25+Math.floor((330-side)/2),oy=Math.floor((H-side)/2);
+  for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
+  const tx=385,tw=W-tx-20,fit=(t,px,wt)=>{let s=px;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>18&&x.measureText(t).width>tw){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
+  x.textBaseline="top";
+  if(l.kind==="order"){
+    let y=50;x.fillText(fit(l.customerName||"Customer",44,"800"),tx,y);y+=70;
+    [["Customer",l.customerId],["Order",l.orderId],[l.productId?"Product":"Model",l.productId||l.model||"—"]].forEach(r=>{x.font="700 22px Arial";x.fillStyle="#444";x.fillText(r[0],tx,y+6);x.fillStyle="#000";x.fillText(fit(String(r[1]),34,"800"),tx+112,y);y+=52;});
+  }else{
+    x.fillText(fit(l.productId,64,"900"),tx,110);
+    if(l.desc){x.font="700 26px Arial";x.fillStyle="#222";const w=l.desc.split(" ");let line="",y=210;for(const t of w){const nx=line?line+" "+t:t;if(x.measureText(nx).width>tw&&line){x.fillText(line,tx,y);y+=34;line=t;if(y>330)break;}else line=nx;}if(line&&y<=330)x.fillText(line,tx,y);}
+  }
+  return c;
+}
+
+// ── list ──
+const items=()=>TAB==="orders"?DATA.orders:DATA.readymade;
+const hay=l=>[l.customerName,l.customerId,l.orderId,l.productId,l.model,l.desc,l.phone,l.productName,l.status].join(" ").toLowerCase();
+function draw(){
+  const q=$("q").value.trim().toLowerCase(),all=items().filter(l=>!q||hay(l).includes(q)),shown=all.slice(0,SHOW);
+  $("how").textContent=TAB==="orders"
+    ?"Label: customer name · Customer ID · Order ID · Product ID with model. Scanning the QR opens the full customer, order and product information."
+    :"Label: Product ID with model only. Scanning the QR opens the product description.";
+  $("list").innerHTML=shown.length?shown.map(l=>{
+    const st=l.kind==="order"?(l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':'<span class="pill ok">Product ID ready</span>'):'<span class="pill '+(l.status==="stock"?"ok":l.status==="sold"?"bad":"wait")+'">'+({stock:"In stock",sold:"Sold out",workflow:"In workshop"}[l.status]||eh(l.status))+'</span>';
+    const t=l.kind==="order"?eh(l.customerName||"Customer")+' · '+eh(l.customerId):eh(l.productId);
+    const m=l.kind==="order"?'Order <b>'+eh(l.orderId)+'</b> · '+(l.productId?'Product <b>'+eh(l.productId)+'</b>':'Model <b>'+eh(l.model||"—")+'</b>')+(l.desc?'<br>'+eh(l.desc):""):eh(l.desc);
+    return '<div class="row"><input type="checkbox" data-k="'+eh(l.key)+'"'+(SEL.has(l.key)?" checked":"")+'><div class="q" data-v="'+eh(l.key)+'" title="Preview">'+qrSvg(l.link,1)+'</div><div class="mid"><div class="t">'+t+'</div><div class="m">'+m+'</div><div style="margin-top:4px">'+st+'</div></div></div>';
+  }).join(""):'<div class="empty">'+(items().length?"Nothing matches your search.":TAB==="orders"?"No customer orders yet.":"No readymade products yet.")+'</div>';
+  $("more").hidden=all.length<=SHOW;
+  count();
+}
+function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint").disabled=$("btnImg").disabled=!n;}
+const chosen=()=>[...DATA.orders,...DATA.readymade].filter(l=>SEL.has(l.key));
+$("list").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;e.target.checked?SEL.add(k):SEL.delete(k);count();});
+$("list").addEventListener("click",e=>{const v=e.target.closest(".q");if(!v)return;const l=[...DATA.orders,...DATA.readymade].find(x=>x.key===v.dataset.v);if(!l)return;
+  $("ovBody").innerHTML='<div class="pv">'+labelHtml(l)+'</div><p class="hint" style="margin-top:10px">QR opens:<br><b style="word-break:break-all">'+eh(l.link)+'</b></p>';$("ov").classList.add("on");});
+$("ovX").onclick=()=>$("ov").classList.remove("on");$("ov").addEventListener("click",e=>{if(e.target===$("ov"))$("ov").classList.remove("on");});
+$("q").addEventListener("input",()=>{SHOW=40;draw();});
+$("moreBtn").onclick=()=>{SHOW+=40;draw();};
+function tab(t){TAB=t;SHOW=40;$("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t!=="orders");draw();}
+$("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");
+$("btnPrint").onclick=()=>{
+  const L=chosen();if(!L.length)return;const lay=$("lay").value,pa=$("printArea");
+  pa.className=lay;pa.innerHTML=L.map(labelHtml).join("");
+  let st=document.getElementById("pgStyle");if(!st){st=document.createElement("style");st.id="pgStyle";document.head.appendChild(st);}
+  st.textContent=lay==="sticker"?"@page{size:70mm 40mm;margin:0}":"@page{size:A4;margin:8mm}";
+  try{window.print();}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app.","warn");}
+};
+$("btnImg").onclick=()=>{
+  const L=chosen();if(!L.length)return;
+  $("ovBody").innerHTML='<b>Press and hold an image to save it</b><p class="hint">Each image is one label (70 × 40 mm).</p>'+L.slice(0,12).map(l=>{const u=labelCanvas(l).toDataURL("image/png");return '<p><img src="'+u+'" alt="label"><br><a href="'+u+'" download="label-'+eh((l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_"))+'.png" style="font-size:13px;font-weight:700">⬇ Download</a></p>';}).join("")+(L.length>12?'<p class="hint">Showing the first 12 — save these, then select the rest.</p>':"");
+  $("ov").classList.add("on");
+};
+
+// ── a scanned label: full information ──
+const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd>'+eh(r[1])+'</dd>').join("")+'</dl>';
+const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
+function showScan(d){
+  $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
+  const prod=p=>'<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+(p.photo?'<img class="shot" src="'+eh(p.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Status",ST[p.status]||p.status],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
+  let h="";
+  if(d.type==="order"){
+    const c=d.customer,o=d.order;
+    h+='<div class="card"><h2>👤 Customer '+eh(c.id)+'</h2>'+KV([["Name",c.name],["Customer ID",c.id],["Phone",c.phone],["Other phone",c.additionalPhone],["Telegram",c.username],["Location",c.location],["Status",c.status],["Sales",c.salesName],["Total spend",c.totalSpend],["All orders",c.orderIds],["Last conversation",c.lastConversation]])+'</div>';
+    h+='<div class="card"><h2>🧾 Order '+eh(o.orderId)+'</h2>'+(o.photo&&!d.product?'<img class="shot" src="'+eh(o.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Order ID",o.orderId],["Status",o.status],["Product",o.product],["Model",o.productModel],["Size (L×W×H)",o.size],["Material",o.material],["Colour",o.color],["Style",o.style],["Design",o.design],["Handle",o.handle],["Door",o.door],["Partition",o.partition],["Drawer",o.drawer],["Extra features",o.additionalFeatures],["Price / payment",o.payment],["Advance paid",o.advance],["Order date",o.orderDate],["Completion date",o.completionDate],["Delivery",o.deliveryType],["Delivery service",o.deliveryService],["Delivery fee",o.deliveryFee],["Delivery date",o.deliveryDate]])+'</div>';
+    h+=d.product?prod(d.product):'<div class="card"><h2>🛋 Product</h2><p class="hint">This order has not been sent to the workshop yet, so it has no Product ID. It gets one (type + number, with the model) when it is sent.</p></div>';
+  }else h=prod(d.product);
+  h+='<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
+  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
+}
+async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));if(r.status===403||r.status===401)d.ok=false;return d;}
+(async()=>{
+  let c=new URLSearchParams(location.search).get("c")||"";
+  if(!c){try{c=Telegram.WebApp.initDataUnsafe.start_param||"";}catch{}}
+  if(c&&!/^[op]_/.test(c))c="";
+  try{
+    if(c){const d=await api("/api/qr/scan?c="+encodeURIComponent(c));if(d.ok){showScan(d);return;}say(d.error||"Could not open this label.");$("maker").hidden=false;$("bar").hidden=false;}
+    else{$("maker").hidden=false;$("bar").hidden=false;}
+    const d=await api("/api/qr/list");
+    if(!d.ok){$("maker").hidden=true;$("bar").hidden=true;say(d.error||"Could not load the labels.");return;}
+    DATA=d;
+    if(d.mode==="web"&&!/^https:/.test(location.origin))say("The QR will open the web page link. For Telegram, set BOT_USERNAME or QR_APP_LINK on the server.","warn");
+    draw();
+  }catch(e){say("Could not reach the server. Try again.");}
+})();
+</script>
+<script src="/emoji.js?v=197" defer></script>
+</body>
+</html>
