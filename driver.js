@@ -169,7 +169,7 @@ function register(app, ctx) {
       orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
       customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
       total: o ? num(o.payment) : num(dv?.pay?.total), advance: o ? num(o.advance) : num(dv?.pay?.advance), paid: o ? !!o.paidFull || (num(o.payment) > 0 && pay === 0) : !!dv?.pay && num(dv.pay.total) > 0 && num(dv.pay.balance) === 0,
-      balance: o ? pay : num(dv?.pay?.balance), fee: o ? num(o.deliveryFee) : num(dv?.pay?.fee), deliveryDate: o ? clip(o.deliveryDate, 12) : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
+      balance: o ? pay : num(dv?.pay?.balance), fee: o ? num(o.deliveryFee) : num(dv?.pay?.fee), deliveryDate: o ? clip(o.deliveryDate, 12) : "", orderTime: o && /^\d{2}:\d{2}$/.test(String(o.deliveryTime || "")) ? o.deliveryTime : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
     };
   }
   function lists() {
