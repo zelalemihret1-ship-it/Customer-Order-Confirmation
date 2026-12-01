@@ -2998,6 +2998,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
   try {
     await supabaseReady;
     const order = { ...req.body };
+    order.deliveryTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(order.deliveryTime || "").trim()) ? String(order.deliveryTime).trim() : ""; // delivery time HH:MM (24h)
     order.createdByName = req.actor?.name || "";
     order.createdByTelegramId = req.actor?.telegramId || "";
     order.createdByRole = req.actor?.role || "admin";
@@ -3113,7 +3114,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
 
 // ── Edit an existing order (✏️ button in the admin bot). The Google Sheet row of the SAME order is updated, never a new row. ──
 const EDITABLE_FIELDS = ["orderId", "product", "length", "width", "height", "material", "color", "style", "design", "handle", "door", "partition", "drawer", "additionalFeatures",
-  "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate", "productModel"];
+  "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate", "deliveryTime", "productModel"];
 app.get("/api/orders/models", (req, res) => { try { res.json({ ok: true, models: workshopModule.standardModels() }); } catch (e) { res.json({ ok: true, models: [] }); } }); // v193l: Standard products for the Product model picker
 app.get("/api/orders/:id", async (req, res) => {
   try {
@@ -3152,6 +3153,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       if (!(k in body)) continue;
       let nv = String(body[k] ?? "").trim();
       if (k === "orderId") { nv = nv.slice(0, 40); if (!nv) return res.status(400).json({ ok: false, error: "Order code cannot be empty." }); }
+      if (k === "deliveryTime" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(nv)) nv = "";
       if (k === "orderDate" || k === "completionDate" || k === "deliveryDate") { nv = ethDate(nv); if (ethDate(order[k]) === nv) continue; } // old Gregorian date == same Ethiopian date → not a change
       if (String(order[k] ?? "") !== nv) { order[k] = nv; changed.push(k); }
     }
