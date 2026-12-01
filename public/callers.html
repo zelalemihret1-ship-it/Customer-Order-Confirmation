@@ -331,10 +331,10 @@ $("cvOv").addEventListener("click",e=>{
 });
 
 // 🛠 Send to workshop (top of the customer details, beside the Customer ID): after making an order, send that order's product — or a readymade product — with this customer's info to the workshop Telegram group
-let WS=null,WSTAB="order",WSPICK=new Set(),WSCONF=null,WSBUSY=false,WSDEL={type:"Self Pick Up",service:"Economy"}; // v194: Sold Out → how the customer gets it
+let WS=null,WSTAB="order",WSPICK=new Set(),WSCONF=null,WSBUSY=false,WSDEL={type:"Self Pick Up",service:"Economy"}; let WSPAY={}; // v220: per product → {total,advance,balance,fee,be} // v194: Sold Out → how the customer gets it
 const wsClose=()=>{$("wsOv").classList.remove("on");WS=null;WSCONF=null;};
 async function openWs(c){
-  WS={c,data:null};WSTAB="order";WSPICK=new Set();WSCONF=null;
+  WS={c,data:null};WSTAB="order";WSPICK=new Set();WSCONF=null;WSPAY={};
   $("wsBox").innerHTML='<div class="hd"><span class="cid">'+esc(c.id)+'</span><button class="x" type="button" data-wx="1" aria-label="Close">✕</button></div><div class="empty">Loading…</div>';
   $("wsOv").classList.add("on");
   const d=await api("/api/workshop/customer/"+encodeURIComponent(c.id));
@@ -369,9 +369,33 @@ function wsDraw(msg,kind){
    (msg?'<div class="notice '+kind+'" style="display:block">'+esc(msg)+'</div>':'')+
    (T==="order"?(orders||'<div class="empty">No order for this customer yet.<br>Make an order first, then come back here.</div>'):(stock||'<div class="empty">No product in stock.</div>'))+
    (T==="order"?'':'<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">🚚 How does the customer get it?</div><select id="wsDType" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px"><option value="Self Pick Up"'+(WSDEL.type!=="By Ambar Delivery"?' selected':'')+'>🏠 Self Pick Up</option><option value="By Ambar Delivery"'+(WSDEL.type==="By Ambar Delivery"?' selected':'')+'>🚚 By Ambar Delivery</option></select>'+(WSDEL.type==="By Ambar Delivery"?'<select id="wsDSvc" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px;margin-top:6px"><option value="Economy"'+(WSDEL.service!=="Express"?' selected':'')+'>Economy</option><option value="Express"'+(WSDEL.service==="Express"?' selected':'')+'>Express</option></select>':''))+
+   (T==="order"?'':payBlocks(d))+
    '<textarea id="wsNote" placeholder="Extra note (optional)" style="min-height:56px;margin-top:10px"></textarea>'+
    (T==="order"?'<div class="acts2"><button class="mk" id="wsGo" type="button" style="grid-column:1/-1" '+(gOk?"":"disabled")+'>🧾 Order confirmation & send to workshop</button></div>':'<div class="acts2"><button class="mk" id="wsGo" type="button" style="grid-column:1/-1" '+(gOk?"":"disabled")+'>🔴 Send'+(WSPICK.size?' ('+WSPICK.size+')':'')+' to Sold Out group</button></div>');
 }
+
+// v220: Sold Out — for every chosen product: product balance (price), advance, remaining balance (auto, can be changed) and the delivery fee (when it goes by Ambar Delivery)
+const nz=v=>{const x=parseFloat(String(v==null?"":v).replace(/,/g,""));return Number.isFinite(x)&&x>0?x:0;};
+const fmtN=n=>String(Math.round(n*100)/100);
+function payBlocks(d){
+  const ids=[...WSPICK].filter(k=>k.startsWith("p:")).map(k=>k.slice(2)),amb=WSDEL.type==="By Ambar Delivery";
+  if(!ids.length)return"";
+  const inp=(id,f,label,val,ph)=>'<label style="flex:1;min-width:120px;font-size:12px;font-weight:700;color:#6d675d">'+label+'<input type="number" inputmode="decimal" min="0" step="any" data-pid="'+esc(id)+'" data-pf="'+f+'" value="'+esc(val)+'" placeholder="'+ph+'" style="width:100%;margin-top:3px;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px"></label>';
+  return '<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">💰 Payment (Birr)</div>'+ids.map(id=>{
+    const p=(d.stock||[]).find(x=>String(x.id)===id);if(!p)return"";
+    const q=WSPAY[id]||(WSPAY[id]={total:"",advance:"",balance:"",fee:"",be:false});
+    return '<div style="border:1.5px solid #e1e5eb;border-radius:12px;padding:10px;margin-bottom:8px"><b style="font-size:13.5px">'+esc((p.code||"")+(p.model?"-"+p.model:""))+'</b>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+inp(id,"total","🏷 Product balance (price)",q.total,"0")+inp(id,"advance","💵 Advance",q.advance,"0")+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+inp(id,"balance","💰 Remaining balance",q.balance,"0")+(amb?inp(id,"fee","🚚 Delivery fee",q.fee,"0"):'')+'</div></div>';
+  }).join("");
+}
+$("wsOv").addEventListener("input",e=>{
+  const id=e.target.dataset&&e.target.dataset.pid,f=e.target.dataset&&e.target.dataset.pf;if(!id||!f)return;
+  const q=WSPAY[id]||(WSPAY[id]={total:"",advance:"",balance:"",fee:"",be:false});q[f]=e.target.value;
+  if(f==="balance")q.be=true;
+  if((f==="total"||f==="advance")&&!q.be){q.balance=q.total===""?"":fmtN(Math.max(0,nz(q.total)-nz(q.advance)));const b=document.querySelector('[data-pid="'+id+'"][data-pf="balance"]');if(b)b.value=q.balance;}
+});
+const payOut=ids=>{const o={},amb=WSDEL.type==="By Ambar Delivery";for(const id of ids){const q=WSPAY[id];if(!q)continue;const total=nz(q.total),advance=nz(q.advance),balance=q.balance===""?Math.max(0,total-advance):nz(q.balance);o[id]={total,advance,balance,fee:amb?nz(q.fee):0};}return o;};
 async function wsSend(b){
   const pick=[...WSPICK].filter(k=>k.startsWith(WSTAB==="order"?"o:":"p:")).map(k=>k.slice(2)),note=(WSCONF&&WSCONF.note)||"";
   b.disabled=true;b.textContent="Sending…";
@@ -379,7 +403,7 @@ async function wsSend(b){
   if(WSTAB==="order"){const ord=WS.data.orders.find(x=>String(x.id)===pick[0]);
     r=await api("/api/workshop/send-order","POST",{id:pick[0],note,again:!!(ord&&ord.sent)});
     if(r.ok&&ord){ord.sent={at:"just now"};}}
-  else{r=await api("/api/workshop/send-sold","POST",{ids:pick,customerId:WS.c.id,note,delivery:WSDEL});if(r.ok){WS.data.stock=(WS.data.stock||[]).filter(x=>!pick.includes(String(x.id)));}}
+  else{r=await api("/api/workshop/send-sold","POST",{ids:pick,customerId:WS.c.id,note,delivery:{...WSDEL,pay:payOut(pick)}});if(r.ok){WS.data.stock=(WS.data.stock||[]).filter(x=>!pick.includes(String(x.id)));pick.forEach(id=>delete WSPAY[id]);}}
   WSCONF=null;
   if(r.ok){WSPICK=new Set();wsDraw("✅ "+(r.message||"Sent."),"ok");}
   else wsDraw(r.error||"Could not send.","bad");
@@ -398,6 +422,7 @@ $("wsOv").addEventListener("click",async e=>{
   if(e.target.closest("#wsGo")){
     const pick=[...WSPICK].filter(k=>k.startsWith(WSTAB==="order"?"o:":"p:")).map(k=>k.slice(2));
     if(!pick.length){wsDraw(WSTAB==="order"?"Tap the order to send.":"Tap at least one product to sell.","bad");return;}
+    if(WSTAB!=="order"){for(const id of pick){const q=WSPAY[id];if(q&&nz(q.advance)>nz(q.total)&&nz(q.total)>0){const pr=(WS.data.stock||[]).find(x=>String(x.id)===id);wsDraw("The advance is more than the product balance"+(pr?" ("+pr.code+")":"")+".","bad");return;}}}
     WSCONF={note:$("wsNote").value.trim()};
     if(WSTAB==="order"){wsDraw();return;} // new product: prepare the confirmation first
     await wsSend($("wsGo")); // readymade: no confirmation step → straight to the Sold Out group
