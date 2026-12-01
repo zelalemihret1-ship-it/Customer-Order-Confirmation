@@ -26,6 +26,7 @@ main{max-width:820px;margin:auto;padding:14px 14px 120px}
 .msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
 .btn.sec{background:#edf0f4;color:var(--brand)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn:disabled{opacity:.45}
+textarea{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;font-family:inherit;resize:vertical}
 input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
 .seg{display:flex;gap:6px;margin-bottom:12px}.seg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:11px 4px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.wait{background:var(--warnbg);color:var(--warn)}
@@ -140,7 +141,7 @@ function draw(){
     const st=l.kind==="order"?(l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':'<span class="pill ok">Product ID ready</span>'):'<span class="pill '+(l.status==="stock"?"ok":l.status==="sold"?"bad":"wait")+'">'+({stock:"In stock",sold:"Sold out",workflow:"In workshop"}[l.status]||eh(l.status))+'</span>';
     const t=l.kind==="order"?eh(l.customerName||"Customer")+' · '+eh(l.customerId):eh(l.productId);
     const m=l.kind==="order"?'Order <b>'+eh(l.orderId)+'</b> · '+(l.productId?'Product <b>'+eh(l.productId)+'</b>':'Model <b>'+eh(l.model||"—")+'</b>')+(l.desc?'<br>'+eh(l.desc):""):eh(l.desc);
-    return '<div class="row"><input type="checkbox" data-k="'+eh(l.key)+'"'+(SEL.has(l.key)?" checked":"")+'><div class="q" data-v="'+eh(l.key)+'" title="Preview">'+qrSvg(l.link,1)+'</div><div class="mid"><div class="t">'+t+'</div><div class="m">'+m+'</div><div style="margin-top:4px">'+st+'</div></div></div>';
+    return '<div class="row"><input type="checkbox" data-k="'+eh(l.key)+'"'+(SEL.has(l.key)?" checked":"")+'><div class="q" data-v="'+eh(l.key)+'" title="Tap to open details and write the description">'+qrSvg(l.link,1)+'</div><div class="mid"><div class="t">'+t+'</div><div class="m">'+m+'</div><div style="margin-top:4px">'+st+'</div></div></div>';
   }).join(""):'<div class="empty">'+(items().length?"Nothing matches your search.":TAB==="orders"?"No customer orders yet.":"No readymade products yet.")+'</div>';
   $("more").hidden=all.length<=SHOW;
   count();
@@ -149,7 +150,9 @@ function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint
 const chosen=()=>[...DATA.orders,...DATA.readymade].filter(l=>SEL.has(l.key));
 $("list").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;e.target.checked?SEL.add(k):SEL.delete(k);count();});
 $("list").addEventListener("click",e=>{const v=e.target.closest(".q");if(!v)return;const l=[...DATA.orders,...DATA.readymade].find(x=>x.key===v.dataset.v);if(!l)return;
-  $("ovBody").innerHTML='<div class="pv">'+labelHtml(l)+'</div><p class="hint" style="margin-top:10px">QR opens:<br><b style="word-break:break-all">'+eh(l.link)+'</b></p>';$("ov").classList.add("on");});
+  $("ovBody").innerHTML='<div class="pv">'+labelHtml(l)+'</div><div style="text-align:left;margin-top:10px"><b>📝 Product description</b><p class="hint">Written by you. It is shown on the page people see after scanning this QR.</p><textarea id="dsc" rows="6" maxlength="3000" placeholder="Write the product description here…"></textarea><button class="btn" type="button" id="dscSave" style="width:100%;margin-top:8px">💾 Save description</button><div class="hint" id="dscMsg"></div></div><p class="hint" style="margin-top:6px;word-break:break-all">QR opens: '+eh(l.link)+'</p>';$("ov").classList.add("on");
+  $("dsc").value=l.written||"";
+  $("dscSave").onclick=async()=>{const b=$("dscSave"),m=$("dscMsg");b.disabled=true;m.textContent="Saving…";try{const d=await (await fetch("/api/qr/description",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({payload:l.payload,text:$("dsc").value})})).json();if(d.ok){l.written=d.text;m.textContent="✅ Saved.";}else m.textContent=d.error||"Could not save.";}catch(e){m.textContent="Could not reach the server.";}b.disabled=false;};});
 $("ovX").onclick=()=>$("ov").classList.remove("on");$("ov").addEventListener("click",e=>{if(e.target===$("ov"))$("ov").classList.remove("on");});
 $("q").addEventListener("input",()=>{SHOW=40;draw();});
 $("moreBtn").onclick=()=>{SHOW+=40;draw();};
@@ -171,6 +174,7 @@ $("btnImg").onclick=()=>{
 // ── a scanned label: full information ──
 const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd>'+eh(r[1])+'</dd>').join("")+'</dl>';
 const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
+const dsc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
   const prod=p=>'<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+(p.photo?'<img class="shot" src="'+eh(p.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Status",ST[p.status]||p.status],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
@@ -178,9 +182,8 @@ function showScan(d){
   if(d.type==="order"){
     const c=d.customer,o=d.order;
     h+='<div class="card"><h2>👤 Customer '+eh(c.id)+'</h2>'+KV([["Name",c.name],["Customer ID",c.id],["Phone",c.phone],["Other phone",c.additionalPhone],["Telegram",c.username],["Location",c.location],["Status",c.status],["Sales",c.salesName],["Total spend",c.totalSpend],["All orders",c.orderIds],["Last conversation",c.lastConversation]])+'</div>';
-    h+='<div class="card"><h2>🧾 Order '+eh(o.orderId)+'</h2>'+(o.photo&&!d.product?'<img class="shot" src="'+eh(o.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Order ID",o.orderId],["Status",o.status],["Product",o.product],["Model",o.productModel],["Size (L×W×H)",o.size],["Material",o.material],["Colour",o.color],["Style",o.style],["Design",o.design],["Handle",o.handle],["Door",o.door],["Partition",o.partition],["Drawer",o.drawer],["Extra features",o.additionalFeatures],["Price / payment",o.payment],["Advance paid",o.advance],["Order date",o.orderDate],["Completion date",o.completionDate],["Delivery",o.deliveryType],["Delivery service",o.deliveryService],["Delivery fee",o.deliveryFee],["Delivery date",o.deliveryDate]])+'</div>';
-    h+=d.product?prod(d.product):'<div class="card"><h2>🛋 Product</h2><p class="hint">This order has not been sent to the workshop yet, so it has no Product ID. It gets one (type + number, with the model) when it is sent.</p></div>';
-  }else h=prod(d.product);
+    h+=dsc(d.description);
+  }else h=prod(d.product)+dsc(d.description);
   h+='<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
   $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
 }
