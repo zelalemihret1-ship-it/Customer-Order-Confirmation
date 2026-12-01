@@ -119,9 +119,9 @@ function labelHtml(l,sz){
     const pid=l.productId?'<div class="id"><i>Product</i> <b>'+eh(l.productId)+'</b></div>':'<div class="id"><i>Model</i> <b>'+eh(l.model||"—")+'</b></div><div class="wait">Product ID: after workshop</div>';
     return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="nm">'+eh(l.customerName||"Customer")+'</div>'
       +'<div class="id"><i>Customer</i> <b>'+eh(l.customerId)+'</b></div><div class="id"><i>Order</i> <b>'+eh(l.orderId)+'</b></div>'+pid
-      +(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
+      +'</div></div>';
   }
-  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div>'+(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
+  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div></div></div>';
 }
 // the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
 function labelCanvas(l,sz){
@@ -139,7 +139,6 @@ function labelCanvas(l,sz){
     [["Customer",l.customerId],["Order",l.orderId],[l.productId?"Product":"Model",l.productId||l.model||"—"]].forEach(r=>{if(y+F(34)>bottom)return;x.font="700 "+F(22)+"px Arial";x.fillStyle="#444";x.fillText(r[0],tx,y+F(6));x.fillStyle="#000";x.fillText(fit(String(r[1]),34,"800"),tx+F(112),y);y+=F(52);});
   }else{
     let y=g.pt?top:Math.round(110*k);x.fillStyle="#000";x.fillText(fit(l.productId,64,"900"),tx,y);y+=F(100);
-    if(l.desc){x.font="700 "+F(26)+"px Arial";x.fillStyle="#222";const w=l.desc.split(" ");let line="";for(const t of w){const nx=line?line+" "+t:t;if(x.measureText(nx).width>tw&&line){if(y+F(34)>bottom)break;x.fillText(line,tx,y);y+=F(34);line=t;}else line=nx;}if(line&&y+F(34)<=bottom)x.fillText(line,tx,y);}
   }
   return c;
 }
