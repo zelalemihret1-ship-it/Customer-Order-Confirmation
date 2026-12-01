@@ -72,6 +72,7 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
   <!-- label maker -->
   <div id="maker" hidden>
     <div class="seg"><button type="button" id="tabO" class="on">🧾 Customer orders</button><button type="button" id="tabP">🛋 Readymade products</button></div>
+    <div class="seg" id="seg2"><button type="button" id="gU" class="on">🆕 Unprinted <span id="nU"></span></button><button type="button" id="gP">✅ Printed <span id="nP"></span></button></div>
     <div class="card" style="padding:12px">
       <input type="text" id="q" placeholder="🔎 Search name, customer ID, order ID, product ID…" autocomplete="off">
       <p class="hint" id="how"></p>
@@ -84,6 +85,7 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 <div class="bar" id="bar" hidden><div class="in">
   <span class="n" id="cnt">0 selected</span>
   <select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option></select>
+  <button class="btn sec sm" type="button" id="btnMark" disabled>✔ Mark printed</button>
   <button class="btn sec sm" type="button" id="btnImg" disabled>🖼 Save image</button>
   <button class="btn sm" type="button" id="btnPrint" disabled>🖨 Print</button>
 </div></div>
@@ -130,7 +132,9 @@ function labelCanvas(l){
 }
 
 // ── list ──
-const items=()=>TAB==="orders"?DATA.orders:DATA.readymade;
+let GRP="un";
+const base=()=>TAB==="orders"?DATA.orders:DATA.readymade;
+const items=()=>base().filter(l=>GRP==="pr"?l.printed:!l.printed);
 const hay=l=>[l.customerName,l.customerId,l.orderId,l.productId,l.model,l.desc,l.phone,l.productName,l.status].join(" ").toLowerCase();
 function draw(){
   const q=$("q").value.trim().toLowerCase(),all=items().filter(l=>!q||hay(l).includes(q)),shown=all.slice(0,SHOW);
@@ -138,32 +142,36 @@ function draw(){
     ?"Label: customer name · Customer ID · Order ID · Product ID with model. Scanning the QR opens the full customer, order and product information on a web page."
     :"Label: Product ID with model only. Scanning the QR opens the product description.";
   $("list").innerHTML=shown.length?shown.map(l=>{
-    const st=l.kind==="order"?(l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':'<span class="pill ok">Product ID ready</span>'):'<span class="pill '+(l.status==="stock"?"ok":l.status==="sold"?"bad":"wait")+'">'+({stock:"In stock",sold:"Sold out",workflow:"In workshop"}[l.status]||eh(l.status))+'</span>';
+    const st=l.kind==="order"&&l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':"";
     const t=l.kind==="order"?eh(l.customerName||"Customer")+' · '+eh(l.customerId):eh(l.productId);
     const m=l.kind==="order"?'Order <b>'+eh(l.orderId)+'</b> · '+(l.productId?'Product <b>'+eh(l.productId)+'</b>':'Model <b>'+eh(l.model||"—")+'</b>')+(l.desc?'<br>'+eh(l.desc):""):eh(l.desc);
-    return '<div class="row"><input type="checkbox" data-k="'+eh(l.key)+'"'+(SEL.has(l.key)?" checked":"")+'><div class="q" data-v="'+eh(l.key)+'" title="Tap to open details and write the description">'+qrSvg(l.link,1)+'</div><div class="mid"><div class="t">'+t+'</div><div class="m">'+m+'</div><div style="margin-top:4px">'+st+'</div></div></div>';
+    return '<div class="row"><input type="checkbox" data-k="'+eh(l.key)+'"'+(SEL.has(l.key)?" checked":"")+'><div class="q" data-v="'+eh(l.key)+'" title="Tap to open details and write the description">'+qrSvg(l.link,1)+'</div><div class="mid"><div class="t">'+t+'</div><div class="m">'+m+'</div>'+(st?'<div style="margin-top:4px">'+st+'</div>':"")+'</div></div>';
   }).join(""):'<div class="empty">'+(items().length?"Nothing matches your search.":TAB==="orders"?"No customer orders yet.":"No readymade products yet.")+'</div>';
   $("more").hidden=all.length<=SHOW;
   count();
 }
-function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint").disabled=$("btnImg").disabled=!n;}
+function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint").disabled=$("btnImg").disabled=$("btnMark").disabled=!n;$("btnMark").textContent=GRP==="pr"?"↩ Unprinted":"✔ Mark printed";$("nU").textContent="("+base().filter(l=>!l.printed).length+")";$("nP").textContent="("+base().filter(l=>l.printed).length+")";}
 const chosen=()=>[...DATA.orders,...DATA.readymade].filter(l=>SEL.has(l.key));
 $("list").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;e.target.checked?SEL.add(k):SEL.delete(k);count();});
 $("list").addEventListener("click",e=>{const v=e.target.closest(".q");if(!v)return;const l=[...DATA.orders,...DATA.readymade].find(x=>x.key===v.dataset.v);if(!l)return;
-  $("ovBody").innerHTML='<div class="pv">'+labelHtml(l)+'</div><div style="text-align:left;margin-top:10px"><b>📝 Product description</b><p class="hint">Written by you. It is shown on the page people see after scanning this QR.</p><textarea id="dsc" rows="6" maxlength="3000" placeholder="Write the product description here…"></textarea><button class="btn" type="button" id="dscSave" style="width:100%;margin-top:8px">💾 Save description</button><div class="hint" id="dscMsg"></div></div><p class="hint" style="margin-top:6px;word-break:break-all">QR opens: '+eh(l.link)+'</p>';$("ov").classList.add("on");
+  $("ovBody").innerHTML=(l.photo?'<img src="'+eh(l.photo)+'" alt="" style="height:90px;width:auto;max-width:100%;border-radius:10px;margin-bottom:8px;border:1px solid var(--line)" onerror="this.remove()">':"")+'<div class="pv">'+labelHtml(l)+'</div><div style="text-align:left;margin-top:10px"><b>📝 Product description</b><p class="hint">Written by you. It is shown on the page people see after scanning this QR.</p><textarea id="dsc" rows="6" maxlength="3000" placeholder="Write the product description here…"></textarea><button class="btn" type="button" id="dscSave" style="width:100%;margin-top:8px">💾 Save description</button><div class="hint" id="dscMsg"></div></div><p class="hint" style="margin-top:6px;word-break:break-all">QR opens: '+eh(l.link)+'</p>';$("ov").classList.add("on");
   $("dsc").value=l.written||"";
   $("dscSave").onclick=async()=>{const b=$("dscSave"),m=$("dscMsg");b.disabled=true;m.textContent="Saving…";try{const d=await (await fetch("/api/qr/description",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({payload:l.payload,text:$("dsc").value})})).json();if(d.ok){l.written=d.text;m.textContent="✅ Saved.";}else m.textContent=d.error||"Could not save.";}catch(e){m.textContent="Could not reach the server.";}b.disabled=false;};});
 $("ovX").onclick=()=>$("ov").classList.remove("on");$("ov").addEventListener("click",e=>{if(e.target===$("ov"))$("ov").classList.remove("on");});
 $("q").addEventListener("input",()=>{SHOW=40;draw();});
 $("moreBtn").onclick=()=>{SHOW+=40;draw();};
-function tab(t){TAB=t;SHOW=40;$("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t!=="orders");draw();}
+function grp(g){GRP=g;SHOW=40;SEL.clear();$("gU").classList.toggle("on",g==="un");$("gP").classList.toggle("on",g==="pr");draw();}
+$("gU").onclick=()=>grp("un");$("gP").onclick=()=>grp("pr");
+async function setPrinted(L,val){try{const d=await (await fetch("/api/qr/printed",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({payloads:L.map(l=>l.payload),printed:val})})).json();if(d.ok){L.forEach(l=>l.printed=val);L.forEach(l=>SEL.delete(l.key));draw();say(val?"✅ Moved to Printed.":"↩ Moved back to Unprinted.","ok");}else say(d.error||"Could not save.");}catch(e){say("Could not reach the server.");}}
+$("btnMark").onclick=()=>{const L=chosen();if(L.length)setPrinted(L,GRP!=="pr");};
+function tab(t){TAB=t;SHOW=40;SEL.clear();$("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t!=="orders");draw();}
 $("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");
 $("btnPrint").onclick=()=>{
   const L=chosen();if(!L.length)return;const lay=$("lay").value,pa=$("printArea");
   pa.className=lay;pa.innerHTML=L.map(labelHtml).join("");
   let st=document.getElementById("pgStyle");if(!st){st=document.createElement("style");st.id="pgStyle";document.head.appendChild(st);}
   st.textContent=lay==="sticker"?"@page{size:70mm 40mm;margin:0}":"@page{size:A4;margin:8mm}";
-  try{window.print();}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app.","warn");}
+  try{window.print();if(GRP!=="pr")setPrinted(L,true);}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app, then press ✔ Mark printed.","warn");}
 };
 $("btnImg").onclick=()=>{
   const L=chosen();if(!L.length)return;
@@ -177,7 +185,7 @@ const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the worksh
 const dsc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
-  const prod=p=>'<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+(p.photo?'<img class="shot" src="'+eh(p.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Status",ST[p.status]||p.status],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
+  const prod=p=>'<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+(p.photo?'<img class="shot" src="'+eh(p.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
   let h="";
   if(d.type==="order"){
     const c=d.customer,o=d.order;
