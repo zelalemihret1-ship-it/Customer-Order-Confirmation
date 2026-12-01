@@ -233,7 +233,7 @@ button.tile{appearance:none}
 <symbol id="d-group" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="url(#sky-s)" transform="translate(0 3)"/><circle cx="32" cy="32" r="27" fill="url(#sky-r)"/>
 <g class="fly"><polygon points="14,31 50,15 41,48 31,39" fill="#fff"/><polygon points="50,15 41,48 31,39" fill="#cfe6f7"/><polygon points="31,39 33,50 38,43" fill="#9cc6e6"/></g>
 <ellipse cx="25" cy="14" rx="13" ry="4" fill="#fff" opacity=".35" transform="rotate(-20 25 14)"/></symbol>
-<symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<symbol id="d-qr" viewBox="0 0 64 64"><rect x="9" y="12" width="46" height="46" rx="9" fill="url(#gry-s)" transform="translate(0 3)"/><rect x="9" y="10" width="46" height="46" rx="9" fill="url(#wh-f)"/><g fill="#14231e"><rect x="16" y="17" width="12" height="12" rx="2"/><rect x="36" y="17" width="12" height="12" rx="2"/><rect x="16" y="37" width="12" height="12" rx="2"/><rect x="36" y="37" width="5" height="5"/><rect x="43" y="44" width="5" height="5"/><rect x="43" y="37" width="5" height="5"/></g><g fill="#fff"><rect x="19" y="20" width="6" height="6" rx="1"/><rect x="39" y="20" width="6" height="6" rx="1"/><rect x="19" y="40" width="6" height="6" rx="1"/></g><ellipse cx="30" cy="12" rx="16" ry="2.5" fill="url(#gloss)" opacity=".6"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 <div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="stempty">Loading stock…</div></div></div></div>
 <div class="stov" id="stOv"><div class="stsh" id="stSh" style="position:relative"></div></div>
 <div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
@@ -247,6 +247,8 @@ button.tile{appearance:none}
   <a class="matAlert" id="matAlert" href="/material.html"></a>
 
 
+
+  <a class="big hide" id="qrTile" href="/qrlabels.html" style="flex-direction:row;align-items:center;min-height:0;margin-bottom:12px"><svg class="d3" viewBox="0 0 64 64"><use href="#d-qr"/></svg><div><b>🏷 QR Labels</b><span class="d">Order label · Customer ID · Order ID · Product ID — and readymade product labels</span></div></a>
 
   <div class="duo">
     <a class="big first" data-perm="orders" href="/orders.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Customer Order Confirmation</b><span class="d">Create an order card and send it</span></div></a>
@@ -302,6 +304,8 @@ button.tile{appearance:none}
 
 <script>
 const $=id=>document.getElementById(id);
+// v212: a scanned QR label opens the Mini App with ?startapp=o_… / p_… → go straight to the label information (QR Labels page)
+try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.start_param)||"";if(/^[op]_[A-Za-z0-9_-]+$/.test(sp)){location.replace("/qrlabels.html?c="+encodeURIComponent(sp)+location.hash);}}catch{}
 // v197 logo photo: shown for everyone, changed by main admins (tap the logo)
 (function(){
   const logo=$("logo"),img=$("logoImg");let can=false;
@@ -398,6 +402,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
        if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
+      const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v212: QR Labels = main admin only (original + assigned main admins)
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
       // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
       const tgOk=m.groupsAccess===true&&!m.viewer&&(full||have.indexOf("tggroups")>-1);
