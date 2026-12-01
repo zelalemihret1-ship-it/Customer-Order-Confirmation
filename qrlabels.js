@@ -5,8 +5,9 @@
 //   • READYMADE product label: Product ID with model only                                         e.g.  CH12-E3
 //                             Scanning the QR opens the product description.
 // QR PAYLOAD (short, safe for a Telegram "startapp" link):   o_<orderId>_<productCode>   or   o_<orderId>   or   p_<productCode>
-//   The QR holds a LINK. Priority: QR_APP_LINK env (your Mini App link, e.g. https://t.me/YourBot/app) → https://t.me/<bot>?startapp=<payload> → <PUBLIC_BASE_URL>/qrlabels.html?c=<payload>
+//   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
 // ACCESS: main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home tile.
+const crypto = require("crypto");
 const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 const safe = v => String(v == null ? "" : v).replace(/[^A-Za-z0-9-]/g, "-"); // what may travel inside a Telegram start parameter
 const isMain = a => a?.role === "owner" || a?.role === "open";
@@ -20,16 +21,15 @@ function register(app, ctx) {
   const customerOf = id => callers().find(c => String(c.id) === String(id)) || null;
   const photoOf = p => (p && p.photo ? "/api/reports-photo/" + p.photo + ".jpg" : "");
 
-  let cachedBase = null;
-  async function linkBase() { // resolved once per request: where a scanned QR should lead
-    const app_ = String(process.env.QR_APP_LINK || "").trim().replace(/\/+$/, "");
-    if (app_) return { kind: "startapp", base: app_ };
-    let bot = ""; try { bot = typeof ctx.botUsername === "function" ? await ctx.botUsername() : ""; } catch {}
-    if (bot) return { kind: "startapp", base: "https://t.me/" + String(bot).replace(/^@/, "") };
-    const web = String(ctx.publicBaseUrl || "").replace(/\/+$/, "");
+  // v213: a scanned QR opens a normal WEB page (any phone browser, no Telegram). The link is signed so it cannot be guessed: /q/<payload>/<signature>
+  const SECRET = String(process.env.QR_SECRET || ctx.secret || process.env.ADMIN_SETUP_KEY || "ambar-qr").trim();
+  const sign = payload => crypto.createHmac("sha256", SECRET).update(String(payload)).digest("hex").slice(0, 16);
+  const signedOk = (payload, sig) => { const a = Buffer.from(sign(payload)), b = Buffer.from(String(sig || "")); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  async function linkBase(req) { // where a scanned QR leads: the public web address of this app
+    const web = String(process.env.QR_WEB_URL || ctx.publicBaseUrl || "").trim().replace(/\/+$/, "") || (req ? req.protocol + "://" + req.get("host") : "");
     return { kind: "web", base: web };
   }
-  const linkFor = (lb, payload) => lb.kind === "startapp" ? lb.base + "?startapp=" + payload : (lb.base || "") + "/qrlabels.html?c=" + payload;
+  const linkFor = (lb, payload) => lb.base + "/q/" + payload + "/" + sign(payload);
 
   const orderPayload = (o, code) => "o_" + safe(o.orderId || o.id) + (code ? "_" + safe(code) : "");
   const productPayload = p => "p_" + safe(p.code);
@@ -44,7 +44,7 @@ function register(app, ctx) {
   app.get("/api/qr/list", requireAccess, async (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 QR Labels are only for the main admin." });
     try {
-      const lb = await linkBase(); cachedBase = lb;
+      const lb = await linkBase(req); cachedBase = lb;
       const outOrders = [];
       for (const o of [...orders()].sort((a, b) => Number(b.id || 0) - Number(a.id || 0))) {
         if (!o.orderId) continue;
@@ -62,31 +62,41 @@ function register(app, ctx) {
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
-  // GET /api/qr/scan?c=<payload> → everything a scanned label should show
-  app.get("/api/qr/scan", requireAccess, (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Scanning labels is only for the main admin." });
-    const c = String(req.query.c || "").trim();
+  // everything a scanned label shows (customer · order · product, or product only)
+  function scanData(c) {
     let m = /^o_([A-Za-z0-9-]+?)(?:_([A-Za-z0-9-]+))?$/.exec(c);
     if (m) {
       const o = orders().find(x => safe(x.orderId || x.id).toLowerCase() === m[1].toLowerCase());
-      if (!o) return res.json({ ok: false, error: "This order was not found. It may have been deleted." });
+      if (!o) return { ok: false, error: "This order was not found. It may have been deleted." };
       const cust = customerOf(o.customerId), pcs = piecesOf(o);
       const p = m[2] ? (pcs.find(x => safe(x.code).toLowerCase() === m[2].toLowerCase()) || products().find(x => safe(x.code).toLowerCase() === m[2].toLowerCase())) : null;
-      const pay = clip(o.payment, 30), adv = clip(o.advance, 30);
-      return res.json({ ok: true, type: "order",
+      return { ok: true, type: "order",
         customer: cust ? { id: cust.id, name: cust.name, phone: cust.phone, additionalPhone: cust.additionalPhone || "", username: cust.username || "", location: cust.location || "", status: cust.customerStatus || "", lastConversation: clip(cust.lastConversation, 300), orderIds: cust.orderId || "", totalSpend: cust.totalSpend || "", salesName: cust.salesName || "" }
           : { id: clip(o.customerId, 20), name: clip(o.customerName, 80), phone: clip(o.phone, 30), username: clip(o.telegramUsername, 40), location: clip(o.location, 120) },
-        order: { orderId: o.orderId, status: o.status || "", product: o.product || "", productModel: o.productModel || "", size: sizeText(o), material: o.material || "", color: o.color || "", style: o.style || "", design: o.design || "", handle: o.handle || "", door: o.door || "", partition: o.partition || "", drawer: o.drawer || "", additionalFeatures: o.additionalFeatures || "", payment: pay, advance: adv, orderDate: o.orderDate || "", completionDate: o.completionDate || "", deliveryType: o.deliveryType || "", deliveryService: o.deliveryService || "", deliveryFee: o.deliveryFee || "", deliveryDate: o.deliveryDate || "", photo: o.photo || "" },
-        product: p ? { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, photo: photoOf(p) } : null });
+        order: { orderId: o.orderId, status: o.status || "", product: o.product || "", productModel: o.productModel || "", size: sizeText(o), material: o.material || "", color: o.color || "", style: o.style || "", design: o.design || "", handle: o.handle || "", door: o.door || "", partition: o.partition || "", drawer: o.drawer || "", additionalFeatures: o.additionalFeatures || "", payment: clip(o.payment, 30), advance: clip(o.advance, 30), orderDate: o.orderDate || "", completionDate: o.completionDate || "", deliveryType: o.deliveryType || "", deliveryService: o.deliveryService || "", deliveryFee: o.deliveryFee || "", deliveryDate: o.deliveryDate || "", photo: o.photo || "" },
+        product: p ? { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, photo: photoOf(p) } : null };
     }
     m = /^p_([A-Za-z0-9-]+)$/.exec(c);
     if (m) {
       const p = products().find(x => safe(x.code).toLowerCase() === m[1].toLowerCase());
-      if (!p) return res.json({ ok: false, error: "This product was not found. It may have been deleted." });
-      return res.json({ ok: true, type: "product", product: { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, orderType: p.orderType, photo: photoOf(p) } });
+      if (!p) return { ok: false, error: "This product was not found. It may have been deleted." };
+      return { ok: true, type: "product", product: { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, orderType: p.orderType, photo: photoOf(p) } };
     }
-    res.json({ ok: false, error: "This QR code is not an AMBAR label." });
+    return { ok: false, error: "This QR code is not an AMBAR label." };
+  }
+  // admin (inside the app): GET /api/qr/scan?c=<payload>
+  app.get("/api/qr/scan", requireAccess, (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Scanning labels is only for the main admin." });
+    res.json(scanData(String(req.query.c || "").trim()));
   });
+  // public web (any browser, no Telegram): only a link carrying the right signature opens
+  app.get("/api/qr/public", (req, res) => {
+    const c = String(req.query.c || "").trim();
+    res.set("Cache-Control", "no-store");
+    if (!signedOk(c, req.query.s)) return res.status(403).json({ ok: false, error: "This QR link is not valid." });
+    res.json(scanData(c));
+  });
+  app.get("/q/:payload/:sig", (req, res) => res.set("Cache-Control", "no-store").sendFile(require("path").join(__dirname, "public", "qrview.html")));
   return { linkMode: () => cachedBase && cachedBase.kind };
 }
 module.exports = { register };
