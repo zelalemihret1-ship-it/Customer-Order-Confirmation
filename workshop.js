@@ -1,3 +1,4 @@
+// v226: the two-step flow is back — workshop "Finished product" → the pieces go to the FINISHING group (stage "In finishing"); finishing "Finished" → Stock. The finishing group must be chosen.
 // v188: Standard / Custom are a CATALOG (saved models). Ordering one (quantity + measurement) creates the products in Reports → Workflow and posts each to the WORKSHOP group with a "Finished product" button; pressing it posts the product to the FINISHING group with a "Finished" button; pressing that puts the product In Stock. Buttons need the AMBAR bot (admin in both groups).
 // v187: Workshop sends ONLY to the workshop group (the Sold Out group is no longer part of this page) · Standard / Custom products carry full info (material, color, handle, shoe capacity …) and start in Workflow = "Workshop products" · Sent tab lists the sent products · new Products page (Home → beside Stock view): Workshop · Stock · Sold, list / large, advance + restock.
 // v178: NON-STOCK orders are sent to the workshop only AFTER the customer confirmed · Workshop → Readymade lists/sends only the Standard saved + Custom products (not the stock) · a product that IS in stock goes, linked with the customer's info, to the SOLD OUT group (+ topic) the admin selected and is marked Sold Out.
@@ -238,7 +239,7 @@ function register(app, ctx) {
   const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
-    const fg = finGroupOf(actor) || null; // v222: the finishing group is no longer needed — "Finished product" goes straight to Stock
+    const fg = finGroupOf(actor) || null; // v226: the finishing group receives the pieces when the workshop presses "Finished product"
     if (o.status === "Rejected") return { ok: false, error: "The customer REJECTED this order." };
     if (o.workshopSent && !again) return { ok: false, code: "ALREADY", error: `This order was already sent to the workshop (${o.workshopSent.at || ""}).` };
     const cust = customerOfOrder(o), buf = await orderPhotoBuf(o), by = clip(actor?.name || "Admin", 60);
@@ -330,7 +331,7 @@ function register(app, ctx) {
       "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
-      done.length ? "📦 In Stock (" + done.length + "): " + esc(done.join(", ")) : false,
+      done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
       gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
       "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
       i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
@@ -338,7 +339,7 @@ function register(app, ctx) {
   }
   const kbMain = b => {
     const n = pendingIdx(b).length;
-    if (!n) return { inline_keyboard: [[{ text: "✔ All finished · in Stock", callback_data: "ws:n:" }]] };
+    if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to Finishing", callback_data: "ws:n:" }]] };
     return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
   };
   const kbPick = b => {
@@ -415,9 +416,29 @@ function register(app, ctx) {
     }
     await answer(""); return true;
   }
+  // v226: workshop "Finished product" → the chosen pieces are posted in the FINISHING group (with a "Finished" button) and get the stage "In finishing"
+  async function sendToFinishing(info, pieces, who, key, fin) {
+    const g = fin || sharedGroup("finGroup") || (db.admins[key] || {}).finGroup || null;
+    if (!g) return { ok: false, error: "First choose the finishing group (Workshop page → Finishing group)." };
+    const fb = newBatch({ stage: "finishing", info, pieces: pieces.map(x => ({ id: x.id, code: x.code })), by: who, key: key || "", fin: g });
+    let buf = null; try { buf = info.photo ? await R().wsPhotoBuf(info.photo) : null; } catch {}
+    try { await botPost(g, buf, batchCaption(fb), kbMain(fb)); }
+    catch (e) { delete db.batches[fb.id]; persist(); return { ok: false, error: botFriendly(e) }; } // nothing was posted → nothing moves
+    for (const x of pieces) { R().wsSetStage(x.id, "finishing", who); const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.workshopDoneBy = who; j.workshopDoneAt = stamp(); j.batch = fb.id; } }
+    persist(); return { ok: true };
+  }
   async function completeBatch(cb, b, sel, who, answer) {
     const chosen = sel.map(i => b.pieces[i]).filter(Boolean);
-    let ok = 0, err = ""; // v222: Finished product → Stock immediately
+    let ok = 0, err = "";
+    if (b.stage !== "finishing") { // workshop → finishing group
+      const r = await sendToFinishing(b.info || {}, chosen, who, b.key, b.fin);
+      if (!r.ok) { b.mode = "main"; b.sel = []; persist(); await editBatchMsg(cb, b, false); await answer(r.error, true); return true; }
+      for (const x of chosen) x.done = true;
+      b.mode = "main"; b.sel = []; persist();
+      await editBatchMsg(cb, b, true);
+      await answer("✅ " + chosen.length + " piece" + (chosen.length === 1 ? "" : "s") + " finished — sent to Finishing");
+      return true;
+    }
     for (const x of chosen) { const r = R().wsFinish(x.id, who); if (r.ok) { ok++; x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "done"; j.doneBy = who; j.doneAt = stamp(); } } else if (!err) err = r.error || "Could not finish."; }
     b.mode = "main"; b.sel = []; persist();
     await editBatchMsg(cb, b, true);
@@ -438,6 +459,15 @@ function register(app, ctx) {
     const mark = text => { if (chat && mid) ctx.tgApi.call("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text, callback_data: "ws:n:" }]] } }).catch(() => {}); };
     if (!job || !st) { await answer("This product was not found any more.", true); return true; }
     if (st.status !== "workflow") { await answer("Already done — this product is in " + (st.status === "stock" ? "Stock" : "the " + st.status + " list") + ".", true); mark("✔ Already in Stock"); return true; }
+    if (m[1] === "f") { // workshop post → finishing group
+      const p = allProducts().find(x => x.id === id) || {};
+      if (p.stage === "finishing") { await answer("Already sent to Finishing.", true); mark("✔ Sent to Finishing"); return true; }
+      const info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" };
+      const r = await sendToFinishing(info, [{ id, code: p.code || "" }], who, job.key, job.fin);
+      if (!r.ok) { await answer(r.error, true); return true; }
+      await answer("✅ Finished — sent to Finishing"); mark("✔ Sent to Finishing (" + who + ")");
+      return true;
+    }
     const r = R().wsFinish(id, who);
     if (!r.ok) { await answer(r.error || "Could not finish.", true); return true; }
     job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist();
@@ -556,7 +586,7 @@ function register(app, ctx) {
     const o = findOrder(req.body?.id);
     if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
     const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
-    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → Stock.` : undefined });
+    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → Finishing ✅ Finished → Stock.` : undefined });
   });
   router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
   // ♻️ Restock: a Sold Out product returns to In Stock
