@@ -32,6 +32,23 @@ function register(app, ctx) {
     try { fs.mkdirSync(path.dirname(DESC_FILE), { recursive: true }); fs.writeFileSync(DESC_FILE, JSON.stringify(descs)); } catch {}
     if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_descriptions", value: descs, updated_at: new Date().toISOString() }); } catch {} }
   };
+  // v215: printed / unprinted groups. Printing marks a label as printed; the admin can also move labels by hand (printed somewhere else, or placed already).
+  const PR_FILE = path.join(ctx.baseDir || __dirname, "qr-printed.json");
+  let printed = {};
+  try { printed = JSON.parse(fs.readFileSync(PR_FILE, "utf8")) || {}; } catch {}
+  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_printed").maybeSingle(); if (data?.value && typeof data.value === "object") printed = { ...data.value, ...printed }; } catch {} })();
+  const savePrinted = async () => {
+    try { fs.mkdirSync(path.dirname(PR_FILE), { recursive: true }); fs.writeFileSync(PR_FILE, JSON.stringify(printed)); } catch {}
+    if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_printed", value: printed, updated_at: new Date().toISOString() }); } catch {} }
+  };
+  app.post("/api/qr/printed", requireAccess, async (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can do this." });
+    const list = (Array.isArray(req.body?.payloads) ? req.body.payloads : []).map(x => String(x || "")).filter(x => /^[op]_[A-Za-z0-9_-]+$/.test(x) && x.length <= 120).slice(0, 500);
+    if (!list.length) return res.status(400).json({ ok: false, error: "Choose at least one label." });
+    for (const k of list) { if (req.body?.printed === false) delete printed[k]; else printed[k] = new Date().toISOString(); }
+    await savePrinted();
+    res.json({ ok: true, count: list.length });
+  });
   const descOf = payload => String(descs[payload] || "");
   app.post("/api/qr/description", requireAccess, async (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can write the product description." });
@@ -73,13 +90,13 @@ function register(app, ctx) {
         const cust = customerOf(o.customerId);
         const base = { kind: "order", customerId: clip(o.customerId, 20), customerName: clip(o.customerName || cust?.name, 80), phone: clip(o.phone || cust?.phone, 30), orderId: clip(o.orderId, 30), orderRowId: o.id, status: clip(o.status, 20), productName: clip(o.product, 60), size: sizeText(o), date: clip(o.orderDate, 20) };
         const pcs = piecesOf(o);
-        if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)), written: descOf(orderPayload(o, p.code)) });
+        if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)), written: descOf(orderPayload(o, p.code)), printed: !!printed[orderPayload(o, p.code)], photo: photoOf(p) || (o.photo || "") });
         else { // not sent to the workshop yet: the Product ID does not exist yet → label with the ids we have; make it again later to include the Product ID
           const model = clip(o.productModel || o.modelCode, 40);
-          outOrders.push({ ...base, key: "o:" + o.id, productId: "", code: "", model, pending: true, desc: clip([o.product, o.color, o.material].filter(Boolean).join(" · "), 80), payload: orderPayload(o, ""), link: linkFor(lb, orderPayload(o, "")), written: descOf(orderPayload(o, "")) });
+          outOrders.push({ ...base, key: "o:" + o.id, productId: "", code: "", model, pending: true, desc: clip([o.product, o.color, o.material].filter(Boolean).join(" · "), 80), payload: orderPayload(o, ""), link: linkFor(lb, orderPayload(o, "")), written: descOf(orderPayload(o, "")), printed: !!printed[orderPayload(o, "")], photo: o.photo || "" });
         }
       }
-      const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, status: p.status, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)), written: descOf(productPayload(p)) }));
+      const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)), written: descOf(productPayload(p)), printed: !!printed[productPayload(p)] }));
       res.set("Cache-Control", "no-store").json({ ok: true, mode: lb.kind, orders: outOrders, readymade });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
@@ -99,13 +116,13 @@ function register(app, ctx) {
         customer: cust ? { id: cust.id, name: cust.name, phone: cust.phone, additionalPhone: cust.additionalPhone || "", username: cust.username || "", location: cust.location || "", status: cust.customerStatus || "", lastConversation: clip(cust.lastConversation, 300), orderIds: cust.orderId || "", totalSpend: cust.totalSpend || "", salesName: cust.salesName || "" }
           : { id: clip(o.customerId, 20), name: clip(o.customerName, 80), phone: clip(o.phone, 30), username: clip(o.telegramUsername, 40), location: clip(o.location, 120) },
         order: { orderId: o.orderId, status: o.status || "", product: o.product || "", productModel: o.productModel || "", size: sizeText(o), material: o.material || "", color: o.color || "", style: o.style || "", design: o.design || "", handle: o.handle || "", door: o.door || "", partition: o.partition || "", drawer: o.drawer || "", additionalFeatures: o.additionalFeatures || "", payment: clip(o.payment, 30), advance: clip(o.advance, 30), orderDate: o.orderDate || "", completionDate: o.completionDate || "", deliveryType: o.deliveryType || "", deliveryService: o.deliveryService || "", deliveryFee: o.deliveryFee || "", deliveryDate: o.deliveryDate || "", photo: o.photo || "" },
-        product: p ? { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, photo: photoOf(p) } : null };
+        product: p ? { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, photo: photoOf(p) } : null };
     }
     m = /^p_([A-Za-z0-9-]+)$/.exec(c);
     if (m) {
       const p = products().find(x => safe(x.code).toLowerCase() === m[1].toLowerCase());
       if (!p) return { ok: false, error: "This product was not found. It may have been deleted." };
-      return { ok: true, type: "product", product: { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, status: p.status, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, orderType: p.orderType, photo: photoOf(p) } };
+      return { ok: true, type: "product", product: { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, orderType: p.orderType, photo: photoOf(p) } };
     }
     return { ok: false, error: "This QR code is not an AMBAR label." };
   }
