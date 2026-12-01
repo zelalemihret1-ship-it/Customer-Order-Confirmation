@@ -165,7 +165,7 @@ function register(app, ctx) {
     const type = o ? o.deliveryType : (dv?.type || ""), service = clip(o ? o.deliveryService : dv?.service, 30) || "Economy";
     const pay = o && !o.paidFull ? Math.max(0, num(o.payment) - num(o.advance)) : 0;
     return {
-      id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "",
+      id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "", note: clip(p.note, 300), note: clip(p.note, 300),
       orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
       customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
       total: o ? num(o.payment) : num(dv?.pay?.total), advance: o ? num(o.advance) : num(dv?.pay?.advance), paid: o ? !!o.paidFull || (num(o.payment) > 0 && pay === 0) : !!dv?.pay && num(dv.pay.total) > 0 && num(dv.pay.balance) === 0,
@@ -179,7 +179,7 @@ function register(app, ctx) {
       const b = build(p), it = itemOf(p);
       if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
       else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
-      if (it?.state === "delivered") { delivered.push({ ...b, deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "" }); continue; }
+      if (it?.state === "delivered") { delivered.push({ ...b, state: "done", deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "", sentAt: it.sentAt || "", whenDate: it.whenDate || "", whenTime: it.whenTime || "" }); continue; }
       ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "" });
     }
     return { ready, chooser, delivered };
@@ -192,7 +192,7 @@ function register(app, ctx) {
       group: g, groupName: groupName(g), deliveredGroup: d, deliveredGroupName: groupName(d), sender: { ready: !!acc?.ready },
       can: { send: canDo(actor, "driver", "send"), delivery: canDo(actor, "driver", "delivery"), groups: canDo(actor, "driver", "groups") },
       cats: cats.map(c => ({ name: c, items: L.ready.filter(x => x.category === c) })),
-      counts: { ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length },
+      counts: { ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length, delivered: L.delivered.length },
       chooser: L.chooser, delivered: L.delivered.sort((a, b) => String(b.deliveredAt).localeCompare(String(a.deliveredAt))).slice(0, 80)
     };
   }
