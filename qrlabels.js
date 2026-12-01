@@ -1,160 +1,782 @@
-// ── QR LABELS v212 — Home → 🏷 QR Labels (module + page: /qrlabels.html) — MAIN ADMIN ONLY ──────────────────────────────────────────────────
-// WHAT IT MAKES
-//   • CUSTOMER ORDER label  : customer name · Customer ID · Order ID · Product ID with model   e.g.  0098 · 0098-03 · CH12-E3
-//                             Scanning the QR opens the FULL customer information + order + product information.
-//   • READYMADE product label: Product ID with model only                                         e.g.  CH12-E3
-//                             Scanning the QR opens the product description.
-// QR PAYLOAD (short, safe for a Telegram "startapp" link):   o_<orderId>_<productCode>   or   o_<orderId>   or   p_<productCode>
-//   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
-// ACCESS: main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home tile.
-const crypto = require("crypto");
+// v188: Standard / Custom are a CATALOG (saved models). Ordering one (quantity + measurement) creates the products in Reports → Workflow and posts each to the WORKSHOP group with a "Finished product" button; pressing it posts the product to the FINISHING group with a "Finished" button; pressing that puts the product In Stock. Buttons need the AMBAR bot (admin in both groups).
+// v187: Workshop sends ONLY to the workshop group (the Sold Out group is no longer part of this page) · Standard / Custom products carry full info (material, color, handle, shoe capacity …) and start in Workflow = "Workshop products" · Sent tab lists the sent products · new Products page (Home → beside Stock view): Workshop · Stock · Sold, list / large, advance + restock.
+// v178: NON-STOCK orders are sent to the workshop only AFTER the customer confirmed · Workshop → Readymade lists/sends only the Standard saved + Custom products (not the stock) · a product that IS in stock goes, linked with the customer's info, to the SOLD OUT group (+ topic) the admin selected and is marked Sold Out.
+// v177: Order products shows only the NEWEST unsent orders (sent ones move to the Sent tab) · Readymade has two types: Standard products and Custom products · no customer picker in Readymade.
+// ── WORKSHOP v176 — rebuilt from scratch (module + page: /workshop.html) ─────────────────────────────
+// One job only: send products to the workshop Telegram group.
+//   • ORDER products  — a customer's order (photo + measurement + details + the CUSTOMER'S info)
+//   • READYMADE products — in-stock / new ready-made products (photo + details + optional customer info)
+// Each admin picks ONE workshop group (and topic) in the page. Posts are sent from the admin's own connected Telegram
+// account; if that is not connected the AMBAR bot posts instead (the bot must be in the group).
+// New readymade products are saved straight into Reports → Stock (so Stock view on Home shows them).
+// The old production / material / driver / confirmation / monthly-report parts of the Workshop were removed.
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
+const crypto = require("crypto");
+const express = require("express");
+
 const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
-const safe = v => String(v == null ? "" : v).replace(/[^A-Za-z0-9-]/g, "-"); // what may travel inside a Telegram start parameter
-const isMain = a => a?.role === "owner" || a?.role === "open";
+const uid = () => crypto.randomBytes(6).toString("hex");
+const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
 function register(app, ctx) {
-  const { requireAccess } = ctx;
-  const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
-  const callers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
-  const products = () => (ctx.reports && typeof ctx.reports.wsProductsAll === "function" ? ctx.reports.wsProductsAll() : []) || [];
-  const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  CH12-E3
-  const customerOf = id => callers().find(c => String(c.id) === String(id)) || null;
-  const photoOf = p => (p && p.photo ? "/api/reports-photo/" + p.photo + ".jpg" : "");
+  const { requireAccess, supabase, baseDir, helpers } = ctx;
+  const hasPerm = typeof ctx.hasPerm === "function" ? ctx.hasPerm : (actor, key) => actor?.role === "owner" || actor?.role === "open" || (actor?.perms || []).includes(key);
+  const DATA_FILE = path.join(baseDir, "workshop2-data.json");
+  const R = () => ctx.reports || {};
+  // v191: per-admin action rights chosen by the main admin (Manage Admins → Section access). Owner = everything; no choice saved = allowed.
+  const canDo = (actor, part, act) => typeof ctx.canDo === "function" ? ctx.canDo(actor, part, act) : true;
+  const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
+  let db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, porder: [], savedAt: "" };
 
-  // v214: the PRODUCT DESCRIPTION written by the main admin (QR Labels → tap the QR → write → Save). Shown on the scanned page. Saved per label payload.
-  const DESC_FILE = path.join(ctx.baseDir || __dirname, "qr-descriptions.json");
-  let descs = {};
-  try { descs = JSON.parse(fs.readFileSync(DESC_FILE, "utf8")) || {}; } catch {}
-  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_descriptions").maybeSingle(); if (data?.value && typeof data.value === "object") descs = { ...data.value, ...descs }; } catch {} })();
-  const saveDescs = async () => {
-    try { fs.mkdirSync(path.dirname(DESC_FILE), { recursive: true }); fs.writeFileSync(DESC_FILE, JSON.stringify(descs)); } catch {}
-    if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_descriptions", value: descs, updated_at: new Date().toISOString() }); } catch {} }
-  };
-  // v215: printed / unprinted groups. Printing marks a label as printed; the admin can also move labels by hand (printed somewhere else, or placed already).
-  const PR_FILE = path.join(ctx.baseDir || __dirname, "qr-printed.json");
-  let printed = {};
-  try { printed = JSON.parse(fs.readFileSync(PR_FILE, "utf8")) || {}; } catch {}
-  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_printed").maybeSingle(); if (data?.value && typeof data.value === "object") printed = { ...data.value, ...printed }; } catch {} })();
-  const savePrinted = async () => {
-    try { fs.mkdirSync(path.dirname(PR_FILE), { recursive: true }); fs.writeFileSync(PR_FILE, JSON.stringify(printed)); } catch {}
-    if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_printed", value: printed, updated_at: new Date().toISOString() }); } catch {} }
-  };
-  // v217: a label picture kept for 10 minutes so Telegram's download (Telegram.WebApp.downloadFile) can fetch and save it
-  const pngs = new Map();
-  app.post("/api/qr/png", requireAccess, require("express").raw({ type: "image/png", limit: "8mb" }), (req, res) => {
-    const buf = req.body;
-    if (!Buffer.isBuffer(buf) || buf.length < 100 || buf.subarray(1, 4).toString() !== "PNG") return res.status(400).json({ ok: false, error: "Not a PNG picture." });
-    const now = Date.now(); for (const [k, v] of pngs) if (v.exp < now) pngs.delete(k);
-    if (pngs.size > 80) pngs.delete(pngs.keys().next().value);
-    const token = require("crypto").randomBytes(18).toString("hex");
-    pngs.set(token, { buf, name: String(req.query.name || "label.png").replace(/[^\w.-]+/g, "_").slice(0, 80) || "label.png", exp: now + 10 * 60 * 1000 });
-    res.json({ ok: true, url: "/api/qr/png/" + token });
-  });
-  app.get("/api/qr/png/:token", (req, res) => {
-    const v = pngs.get(String(req.params.token || ""));
-    if (!v || v.exp < Date.now()) return res.status(404).send("This download expired. Make it again.");
-    res.set({ "Content-Type": "image/png", "Content-Disposition": 'attachment; filename="' + v.name + '"', "Cache-Control": "no-store" }).send(v.buf);
-  });
-  app.post("/api/qr/printed", requireAccess, async (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can do this." });
-    const list = (Array.isArray(req.body?.payloads) ? req.body.payloads : []).map(x => String(x || "")).filter(x => /^[op]_[A-Za-z0-9_-]+$/.test(x) && x.length <= 120).slice(0, 500);
-    if (!list.length) return res.status(400).json({ ok: false, error: "Choose at least one label." });
-    for (const k of list) { if (req.body?.printed === false) delete printed[k]; else printed[k] = new Date().toISOString(); }
-    await savePrinted();
-    res.json({ ok: true, count: list.length });
-  });
-  const descOf = payload => String(descs[payload] || "");
-  app.post("/api/qr/description", requireAccess, async (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can write the product description." });
-    const payload = String(req.body?.payload || "").trim();
-    if (!/^[op]_[A-Za-z0-9_-]+$/.test(payload) || payload.length > 120) return res.status(400).json({ ok: false, error: "Unknown label." });
-    const text = String(req.body?.text == null ? "" : req.body.text).replace(/\r/g, "").trim().slice(0, 3000);
-    if (text) descs[payload] = text; else delete descs[payload];
-    await saveDescs();
-    res.json({ ok: true, text });
-  });
-
-  // v213: a scanned QR opens a normal WEB page (any phone browser, no Telegram). The link is signed so it cannot be guessed: /q/<payload>/<signature>
-  const SECRET = String(process.env.QR_SECRET || ctx.secret || process.env.ADMIN_SETUP_KEY || "ambar-qr").trim();
-  const sign = payload => crypto.createHmac("sha256", SECRET).update(String(payload)).digest("hex").slice(0, 16);
-  const signedOk = (payload, sig) => { const a = Buffer.from(sign(payload)), b = Buffer.from(String(sig || "")); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-  async function linkBase(req) { // where a scanned QR leads: the public web address of this app
-    const web = String(process.env.QR_WEB_URL || ctx.publicBaseUrl || "").trim().replace(/\/+$/, "") || (req ? req.protocol + "://" + req.get("host") : "");
-    return { kind: "web", base: web };
+  // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
+  let chain = Promise.resolve();
+  const persist = () => (chain = chain.then(async () => {
+    db.savedAt = new Date().toISOString();
+    try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "workshop2_data", value: db, updated_at: new Date().toISOString() }); } catch {} }
+  }).catch(() => {}));
+  async function load() {
+    let d = null;
+    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "workshop2_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
+    if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
+    if (d && typeof d === "object") db = { admins: {}, sent: [], psent: {}, catalog: [], jobs: {}, batches: {}, savedAt: "", ...d };
+    if (!db.admins || typeof db.admins !== "object" || Array.isArray(db.admins)) db.admins = {};
+    if (!Array.isArray(db.sent)) db.sent = [];
+    if (!Array.isArray(db.catalog)) db.catalog = [];
+    if (!Array.isArray(db.porder)) db.porder = [];
+    if (!db.jobs || typeof db.jobs !== "object" || Array.isArray(db.jobs)) db.jobs = {};
+    if (!db.psent || typeof db.psent !== "object" || Array.isArray(db.psent)) db.psent = {};
+    if (!db.batches || typeof db.batches !== "object" || Array.isArray(db.batches)) db.batches = {};
+    if (!d) await importOldGroups(); // first start of v176: keep every admin's workshop group from the old Workshop
   }
-  const linkFor = (lb, payload) => lb.base + "/q/" + payload + "/" + sign(payload);
+  async function importOldGroups() {
+    let old = null;
+    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "workshop_data").maybeSingle(); if (data?.value && typeof data.value === "object") old = data.value; } catch {} }
+    if (!old) { try { old = JSON.parse(fs.readFileSync(path.join(baseDir, "workshop-data.json"), "utf8")); } catch {} }
+    let n = 0;
+    for (const [k, a] of Object.entries(old?.admins || {})) { const g = cleanGroup(a?.workshop); if (g) { db.admins[k] = { group: g, updatedAt: stamp() }; n++; } }
+    if (n) await persist();
+  }
 
-  const orderPayload = (o, code) => "o_" + safe(o.orderId || o.id) + (code ? "_" + safe(code) : "");
-  const productPayload = p => "p_" + safe(p.code);
-  const sizeText = o => [o.length, o.width, o.height].map(x => clip(x, 12)).filter(Boolean).join(" × ");
-  const piecesOf = o => { // the real products created from this order (after it was sent to the workshop)
-    const ids = Array.isArray(o.productIds) ? o.productIds : [];
-    const byId = new Map(products().map(p => [p.id, p]));
-    return ids.map(id => byId.get(id)).filter(Boolean);
+  // ── helpers ─────────────────────────────────────────────────────────────────────────────────
+  const keyOf = actor => String(actor?.telegramId || "") || "open";
+  const isOwnerA = a => a?.role === "owner" || a?.role === "open";
+  const mineOnly = (actor, o) => !!o; // v193j: every admin works with ALL admins' orders (requireAccess already limits this to admins)
+  const nowEth = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { d: helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; };
+  const stamp = () => { const n = nowEth(); return n.d + " " + n.t; };
+  function accountOf(actor) {
+    let acc = typeof ctx.accountFor === "function" ? ctx.accountFor(actor) : null;
+    if (!acc && actor?.role === "open" && ctx.admins) acc = [...ctx.admins.values()].find(a => a.ready) || null;
+    return acc;
+  }
+  // v198: the group the MAIN admin assigned is used for all admins (an admin's own choice only counts while the main admin has none).
+  const sharedGroup = kind => { for (const k of [...(ctx.ownerIds || []).map(String), "open"]) { const g = (db.admins[k] || {})[kind]; if (g) return g; } return null; };
+  const groupOf = actor => sharedGroup("group") || (db.admins[keyOf(actor)] || {}).group || null; // v201: the main admin's group is used for ALL admins
+  // v185: the Sent tab starts from the moment the admin last pressed "Start from now" (first start of this version = now)
+  const sentFromOf = actor => { const k = keyOf(actor), a = db.admins[k] || {}; if (a.sentFrom === undefined) { db.admins[k] = { ...a, sentFrom: Date.now() }; persist(); return db.admins[k].sentFrom; } return Number(a.sentFrom) || 0; };
+  const finGroupOf = actor => sharedGroup("finGroup") || (db.admins[keyOf(actor)] || {}).finGroup || null;
+  const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
+  const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
+  // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
+  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
+  const PRESET = {
+    material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
+    color: ["White", "Black", "Walnut", "Oak", "Grey", "Beige", "Brown", "Wenge", "Gold", "Natural wood"],
+    handle: ["No handle (push to open)", "Gold bar handle", "Black bar handle", "Silver bar handle", "Knob handle", "Edge / groove pull"],
+    capacity: ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]
   };
+  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
+  const presetsView = () => {
+    const learned = f => { const seen = new Set(PRESET[f].map(x => x.toLowerCase())), out = []; const add = v => { v = clip(v, 60); if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } }; db.catalog.forEach(c => add(c[f])); allProducts().forEach(p => add(p[f])); return out.slice(0, 40); };
+    return { material: [...PRESET.material, ...learned("material")], color: [...PRESET.color, ...learned("color")], handle: [...PRESET.handle, ...learned("handle")], capacity: [...PRESET.capacity, ...learned("capacity")], sizeHint: SIZE_HINT };
+  };
+  const peekIds = (n, ptype) => { try { return typeof R().peekSeqCodes === "function" ? R().peekSeqCodes(Math.max(1, Math.min(n, 20)), ptype) : []; } catch { return []; } };
+  const sizeOfOrder = o => [o.length, o.width, o.height].map(x => clip(x, 20)).filter(Boolean).join("*");
+  const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
+  const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
+  const customerOfOrder = o => customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null;
+  const findOrder = id => (ctx.getOrders() || []).find(o => String(o.id) === String(id));
+  // v194: when a product is marked Sold Out the admin may choose how the customer gets it → "By Ambar Delivery" products appear in Home → Driver
+  const applyDelivery = (ids, delivery, by) => { if (!delivery || typeof ctx.setSoldDelivery !== "function") return; for (const id of ids) { try { ctx.setSoldDelivery(id, delivery, by); } catch (e) { console.warn("Workshop: delivery choice not saved:", e.message); } } };
+  const log = (actor, kind, title, ref, customer, ok, error) => { db.sent.push({ id: uid(), at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), kind, title: clip(title, 100), ref: clip(ref, 80), customer: clip(customer, 80), ok: !!ok, error: clip(error, 200) }); if (db.sent.length > 400) db.sent.splice(0, db.sent.length - 400); persist(); };
 
-  // GET /api/qr/list → { orders:[label…], readymade:[label…] }
-  app.get("/api/qr/list", requireAccess, async (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 QR Labels are only for the main admin." });
+  // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
+  function parseTgLink(x) {
+    let t = String(x || "").trim(); if (!t) return null;
+    t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
+    const parts = t.split(/[/?#]/).filter(Boolean); if (!parts.length) return null;
+    if (parts[0] === "c" && /^\d+$/.test(parts[1] || "")) return { chat: "-100" + parts[1], nums: parts.slice(2).filter(p => /^\d+$/.test(p)).map(Number) };
+    const u = parts[0].replace(/^@+/, "");
+    if (/^-100\d{5,15}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    if (/^-\d{5,20}$/.test(u)) return { chat: u, nums: [] };
+    if (/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u)) return { chat: u, nums: parts.slice(1).filter(p => /^\d+$/.test(p)).map(Number) };
+    return null;
+  }
+  function cleanGroup(x) {
+    if (!x || typeof x !== "object") return null;
+    const pl = parseTgLink(x.chat); if (!pl) return null;
+    return { chat: pl.chat, title: clip(x.title, 80), topic: Number.isInteger(Number(x.topic)) && Number(x.topic) > 1 ? Number(x.topic) : 0, topicTitle: clip(x.topicTitle, 80) };
+  }
+  const groupName = g => g ? (g.title || (/^-/.test(g.chat) ? "Group " + g.chat : "@" + g.chat)) + (g.topic ? " › " + (g.topicTitle || "topic " + g.topic) : "") : "";
+  const chatKey = g => /^-?\d+$/.test(String(g.chat)) ? String(g.chat) : "@" + String(g.chat).replace(/^@/, "");
+  async function resolveTarget(acc, g) {
+    const key = /^-?\d+$/.test(g.chat) ? BigInt(g.chat) : "@" + g.chat;
+    try { return await acc.client.getEntity(key); }
+    catch (e) { if (typeof key === "bigint") { await acc.client.getDialogs({ limit: 500 }); return await acc.client.getEntity(key); } throw e; }
+  }
+  const tgFriendly = e => {
+    const m = String(e?.errorMessage || e?.message || e || "");
+    if (/FLOOD_WAIT|PEER_FLOOD|Too Many Requests/i.test(m)) return "Telegram asked to slow down. Try again in a few minutes.";
+    if (/USERNAME_NOT_OCCUPIED|USERNAME_INVALID/i.test(m)) return "No Telegram group with this username exists. Check the spelling.";
+    if (/CHAT_WRITE_FORBIDDEN|CHAT_ADMIN_REQUIRED|USER_BANNED_IN_CHANNEL|CHANNEL_PRIVATE|CHAT_SEND_PHOTOS_FORBIDDEN|CHAT_SEND_MEDIA_FORBIDDEN/i.test(m)) return "Your Telegram account is not allowed to write in that group.";
+    if (/PEER_ID_INVALID|Cannot find any entity|not found/i.test(m)) return "Your Telegram account cannot see that group. Join the group with your own account, or pick it from the list.";
+    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram connection expired. Connect your Telegram account again.";
+    return clip(m, 160) || "Could not reach Telegram.";
+  };
+  const botFriendly = e => {
+    const m = String(e?.message || e || "");
+    if (/BOT_TOKEN is not configured/i.test(m)) return "The AMBAR bot is not set up on the server (BOT_TOKEN).";
+    if (/chat not found/i.test(m)) return "The AMBAR bot cannot see this group. Add the bot to the group (as admin).";
+    if (/not enough rights|have no rights|CHAT_WRITE_FORBIDDEN|need administrator|bot was kicked|bot is not a member|forbidden/i.test(m)) return "The AMBAR bot is not allowed to post here. Add the bot to the group and make it an admin.";
+    if (/message thread not found|TOPIC_CLOSED|TOPIC_DELETED/i.test(m)) return "That topic does not exist (or is closed). Choose the topic again.";
+    if (/Too Many Requests|retry after/i.test(m)) return "Telegram asked to slow down. Try again in a minute.";
+    return clip(m, 160) || "The bot could not post.";
+  };
+  const tg = (method, body) => ctx.tgApi.call(method, body);
+
+  // ── posting: the admin's own account first, the AMBAR bot as the fallback ────────────────────
+  async function botPost(g, buf, caption, markup) { // caption = Telegram HTML; markup = inline keyboard (only the bot can send buttons)
+    const topic = g.topic > 1 ? g.topic : 0;
+    if (buf) {
+      const build = () => { const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic)); fd.append("caption", caption); fd.append("parse_mode", "HTML"); if (markup) fd.append("reply_markup", JSON.stringify(markup)); fd.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return fd; };
+      try { await ctx.tgApi.sendForm("sendPhoto", build); return; }
+      catch (e) { if (!/IMAGE_PROCESS_FAILED|PHOTO_INVALID|wrong file|image/i.test(String(e.message))) throw e; }
+    }
+    await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
+  }
+  async function userPost(acc, g, buf, caption) {
+    const entity = await resolveTarget(acc, g);
+    const replyTo = g.topic > 1 ? Number(g.topic) : undefined;
+    if (buf) { // a real image extension makes Telegram show it as a PHOTO (not a file)
+      const ext = buf.slice(0, 4).toString("hex") === "89504e47" ? ".png" : buf.slice(0, 4).toString("hex") === "52494646" ? ".webp" : ".jpg";
+      const tmp = path.join(os.tmpdir(), "ambar-ws-" + uid() + ext);
+      fs.writeFileSync(tmp, buf);
+      try { return await acc.client.sendFile(entity, { file: tmp, caption, parseMode: "html", forceDocument: false, ...(replyTo ? { replyTo } : {}) }); }
+      finally { fs.unlink(tmp, () => {}); }
+    }
+    return await acc.client.sendMessage(entity, { message: caption, parseMode: "html", ...(replyTo ? { replyTo } : {}) });
+  }
+  async function post(actor, g, buf, caption) { // → throws a readable Error
+    const acc = accountOf(actor); let userErr = null;
+    if (acc?.ready) { try { await userPost(acc, g, buf, caption); return "your Telegram account"; } catch (e) { userErr = e; } }
+    try { await botPost(g, buf, caption); return "the AMBAR bot"; }
+    catch (e) { throw new Error(userErr ? tgFriendly(userErr) + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")); }
+  }
+  const capLines = (lines, max) => { let out = ""; for (const l of lines) { if (l == null || l === false) continue; const add = (out ? "\n" : "") + l; if (out.length + add.length > max) break; out += add; } return out; };
+
+  // ── captions ────────────────────────────────────────────────────────────────────────────────
+  const custLines = (c, fallback) => {
+    const name = clip(c?.name || fallback?.name, 80), id = clip(c?.id, 20), phone = [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(fallback?.phone, 40), loc = clip(c?.location || fallback?.location, 200);
+    if (!name && !phone && !loc) return [];
+    return ["", "<b>CUSTOMER</b>", ...[name ? "👤 " + esc(name) + (id ? " (ID " + esc(id) + ")" : "") : "", phone ? "📞 " + esc(phone) : "", loc ? "📍 " + esc(loc) : ""].filter(Boolean)];
+  };
+  const detail = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
+  function orderCaption(o, cust, note) {
+    const code = [o.productId, o.productCode, o.modelCode].map(x => clip(x, 30)).find(Boolean) || "";
+    const L = ["<b>AMBAR FURNITURE</b>", "🛠 <b>ORDER PRODUCT</b>", "", "<b>" + esc(clip(o.product || "Furniture order", 100)) + "</b>" + (code ? " · " + esc(code) : ""), "Order ID: " + esc(clip(o.orderId || o.id, 40)), "Measurement: " + esc(fmtSize(sizeOfOrder(o)) || "—"),
+      ...custLines(cust, { name: o.customerName, phone: o.phone || o.telegramPhone, location: o.location }), ""];
+    const d = [detail("🧱", "Material", o.material), detail("🎨", "Color", o.color), detail("✨", "Style", o.style), detail("🖌", "Design", o.design), detail("🔧", "Handle", o.handle), detail("🚪", "Door", o.door), detail("🗂", "Partition", o.partition), detail("🧰", "Drawer", o.drawer), detail("➕", "Extra", o.additionalFeatures), detail("📅", "Completion date", o.completionDate), detail("🚚", "Delivery date", o.deliveryDate)].filter(Boolean);
+    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
+    return capLines([...L, ...(d.length ? ["ADDITIONAL TEXTS:", ...d] : []), ...tail], 1000);
+  }
+  function readymadeCaption(p, cust, note) {
+    const L = ["<b>AMBAR FURNITURE</b>", p.custom ? "🎨 <b>CUSTOM PRODUCT</b>" : "📦 <b>READYMADE PRODUCT</b> · STANDARD", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : "", "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : "", p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : "", p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : "", p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : "", p.note ? "📝 " + esc(clip(p.note, 200)) : "", ...custLines(cust, null)];
+    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
+    return capLines([...L, ...tail], 1000);
+  }
+
+  // v188: workshop post (with the "Finished product" button) and finishing post (with the "Finished" button)
+  function jobCaption(p, stage, n, total, by) {
+    const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
+    return capLines(L, 1000);
+  }
+  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
+  function soldCaption(p, cust, note, by) {
+    const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
+    const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
+    return capLines([...L, ...tail, "", "Sold by " + esc(clip(by, 60))], 1000);
+  }
+  // ── pictures ────────────────────────────────────────────────────────────────────────────────
+  async function orderPhotoBuf(o) {
+    const u = String(o.photo || ""); if (!u) return null;
     try {
-      const lb = await linkBase(req); cachedBase = lb;
-      const outOrders = [];
-      for (const o of [...orders()].sort((a, b) => Number(b.id || 0) - Number(a.id || 0))) {
-        if (!o.orderId) continue;
-        const cust = customerOf(o.customerId);
-        const base = { kind: "order", customerId: clip(o.customerId, 20), customerName: clip(o.customerName || cust?.name, 80), phone: clip(o.phone || cust?.phone, 30), orderId: clip(o.orderId, 30), orderRowId: o.id, status: clip(o.status, 20), productName: clip(o.product, 60), size: sizeText(o), date: clip(o.orderDate, 20) };
-        const pcs = piecesOf(o);
-        if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)), written: descOf(orderPayload(o, p.code)), printed: !!printed[orderPayload(o, p.code)], photo: photoOf(p) || (o.photo || "") });
-        else { // not sent to the workshop yet: the Product ID does not exist yet → label with the ids we have; make it again later to include the Product ID
-          const model = clip(o.productModel || o.modelCode, 40);
-          outOrders.push({ ...base, key: "o:" + o.id, productId: "", code: "", model, pending: true, desc: clip([o.product, o.color, o.material].filter(Boolean).join(" · "), 80), payload: orderPayload(o, ""), link: linkFor(lb, orderPayload(o, "")), written: descOf(orderPayload(o, "")), printed: !!printed[orderPayload(o, "")], photo: o.photo || "" });
-        }
+      if (/^https?:\/\//i.test(u)) { const r = await fetch(u); if (!r.ok) return null; return Buffer.from(await r.arrayBuffer()); }
+      return fs.readFileSync(path.join(ctx.uploadDir || path.join(__dirname, "public", "uploads"), path.basename(u.split("?")[0])));
+    } catch { return null; }
+  }
+  const productPhotoBuf = async p => { try { return p.photo && typeof R().wsPhotoBuf === "function" ? await R().wsPhotoBuf(p.photo) : null; } catch { return null; } };
+  function photoFromDataUrl(dataUrl) {
+    if (!dataUrl) return null;
+    const m = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+    if (!m) throw new Error("The photo could not be read. Choose it again.");
+    const buf = Buffer.from(m[1], "base64");
+    if (buf.length < 200) throw new Error("The photo is empty. Choose it again.");
+    if (buf.length > 1.5 * 1024 * 1024) throw new Error("The photo is too big (max 1.5 MB after shrinking).");
+    return buf;
+  }
+
+  // ── sending ─────────────────────────────────────────────────────────────────────────────────
+  const noGroup = "First choose the workshop group (Workshop page → Workshop group).";
+  const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
+  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
+  // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
+  const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
+  async function sendOrder(o, actor, { note = "", again = false } = {}) {
+    const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
+    const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
+    if (o.status === "Rejected") return { ok: false, error: "The customer REJECTED this order." };
+    if (o.workshopSent && !again) return { ok: false, code: "ALREADY", error: `This order was already sent to the workshop (${o.workshopSent.at || ""}).` };
+    const cust = customerOfOrder(o), buf = await orderPhotoBuf(o), by = clip(actor?.name || "Admin", 60);
+    const measure = fmtSize(sizeOfOrder(o)), model = orderModel(o), ptype = clip(o.product, 40) || "Other";
+    let all = [], created = [];
+    if (again && Array.isArray(o.productIds) && o.productIds.length) { // sending again: re-post the pieces that are still in the workshop, never a second ID
+      all = allProducts().filter(p => o.productIds.includes(p.id) && p.status === "workflow");
+      if (!all.length) return { ok: false, error: "This order's product already left the workshop (finished / in stock), so it is not sent again." };
+    } else {
+      try {
+        const p = await R().wsAddProduct({ ptype, model, desc: measure, seqId: true, orderType: "ORDER", priority: "MEDIUM", handle: o.handle, note: clip(note, 300), photoBuf: buf, salesName: by, wsSaved: true, color: o.color, material: o.material, orderRef: clip(o.orderId || o.id, 60) }, by);
+        created.push(p.id);
+      } catch (e) { return { ok: false, error: "Could not create the product: " + e.message }; }
+      all = allProducts().filter(p => created.includes(p.id));
+    }
+    const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), photo: all[0]?.photo || "" };
+    const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
+    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+    catch (e) {
+      const err = botFriendly(e); delete db.batches[b.id]; if (created.length) R().wsRemove(created); persist();
+      log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, false, err); return { ok: false, error: err };
+    }
+    for (const p of all) {
+      db.jobs[p.id] = { cat: "", order: clip(o.orderId || o.id, 40), key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
+      db.psent[p.id] = { at: stamp(), ts: Date.now(), by, key: keyOf(actor), count: ((db.psent[p.id] && db.psent[p.id].count) || 0) + 1 };
+      try { R().wsSetStage(p.id, "workshop", by); R().wsMarkSent(p.id, by); } catch {}
+    }
+    persist();
+    o.productIds = [...new Set([...(o.productIds || []), ...all.map(p => p.id)])]; o.productCodes = all.map(p => p.code); o.productId = all[0].code; o.modelCode = o.modelCode || model;
+    o.workshopSent = { at: stamp(), ts: Date.now(), by, count: ((o.workshopSent && o.workshopSent.count) || 0) + 1, codes: all.map(p => p.code) };
+    try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order mark not saved:", e.message); }
+    log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, all.map(p => p.code).join(", "));
+    return { ok: true, codes: all.map(p => p.code), model };
+  }
+  async function sendProducts(list, actor, { customerId = "", note = "" } = {}) {
+    const g = groupOf(actor); if (!g) return { ok: false, error: noGroup, sent: 0 };
+    const cust = customerId ? customerById(customerId) : null; let sent = 0, err = "";
+    for (const p of list) {
+      if (sent || err) await wait(700);
+      const buf = await productPhotoBuf(p);
+      try { await post(actor, g, buf, readymadeCaption(p, cust, note)); sent++; const prev = db.psent[p.id] || {}; db.psent[p.id] = { at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), count: (prev.count || 0) + 1 }; log(actor, "readymade", (p.model || p.desc || "Product"), p.code, cust?.name || "", true, ""); try { if (typeof R().wsMarkSent === "function") R().wsMarkSent(p.id, actor?.name); if (typeof R().wsSetStage === "function") R().wsSetStage(p.id, "workshop", actor?.name); } catch {} }
+      catch (e) { err = e.message; log(actor, "readymade", (p.model || p.desc || "Product"), p.code, cust?.name || "", false, e.message); }
+    }
+    return { ok: sent > 0, sent, error: err };
+  }
+
+  // a product that IS in stock: product info + customer info → the Sold Out group; the product is marked Sold Out (linked to the customer)
+  async function sendSold(list, actor, customerId, note, delivery) {
+    const g = soldGroupOf(actor); if (!g) return { ok: false, error: noSoldGroup, sent: 0 };
+    const cust = customerById(customerId); if (!cust) return { ok: false, error: "Customer not found.", sent: 0 };
+    const by = clip(actor?.name || "Admin", 60), who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")"; let sent = 0, err = ""; const sentNames = [];
+    for (const p of list) {
+      if (sent || err) await wait(700);
+      const buf = await productPhotoBuf(p);
+      try { await post(actor, g, buf, soldCaption(p, cust, note, by)); }
+      catch (e) { err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
+      sent++; sentNames.push((p.code || "") + (p.model ? "-" + p.model : ""));
+      const r = typeof R().wsSoldOut === "function" ? R().wsSoldOut(p.id, by, who) : { ok: false, error: "Reports is not ready." };
+      if (r.ok) applyDelivery([p.id], delivery, by);
+      log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, true, r.ok ? "" : "Posted, but not marked Sold Out: " + (r.error || ""));
+    }
+    if (sentNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, sentNames.join(", "), by); } catch (e) { console.warn("Workshop: customer info not updated:", e.message); } } // the customer becomes "Customer" and the sale is written in the customer's info
+    return { ok: sent > 0, sent, error: err };
+  }
+  // ── v188 catalog: saved Standard / Custom models; ordering one makes real products (Reports → Workflow) ──
+  const catItem = c => ({ sizeCaps: c.sizeCaps || {}, id: c.id, kind: c.kind, model: c.model, ptype: c.ptype, size: c.size, sizes: Array.isArray(c.sizes) && c.sizes.length ? c.sizes : (c.size ? [c.size] : []), photos: Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []), material: c.material, color: c.color, handle: c.handle, capacity: c.capacity, note: c.note, photo: c.photo || "", at: c.at, by: c.by, ordered: db.psent && Object.values(db.jobs).filter(j => j.cat === c.id).length });
+  const catalogOf = actor => db.catalog.filter(c => isOwnerA(actor) || actor?.viewer || c.key === keyOf(actor)).map(catItem);
+  // v189: ONE Telegram post per order (all the same pieces together). The workshop man presses "Finished product", chooses which pieces are finished (repeat until all are done);
+  // the chosen pieces go to the finishing group as one post, where the same choice is made before they enter Stock.
+  const pendingIdx = b => b.pieces.map((x, i) => (x.done ? -1 : i)).filter(i => i >= 0);
+  function newBatch({ stage, info, pieces, parent, by, key, fin }) {
+    const b = { id: uid(), stage, info, pieces, parent: parent || "", by: by || "", key: key || "", fin: fin || null, mode: "main", sel: [], ts: Date.now() };
+    db.batches[b.id] = b;
+    const ids = Object.keys(db.batches); if (ids.length > 500) ids.sort((x, y) => (db.batches[x].ts || 0) - (db.batches[y].ts || 0)).slice(0, ids.length - 500).forEach(k => delete db.batches[k]);
+    return b;
+  }
+  function syncBatch(b) { // a piece that was deleted or already moved on (Products page) is closed
+    for (const x of b.pieces) { if (x.done) continue; const st = typeof R().wsStatus === "function" ? R().wsStatus(x.id) : null; if (!st || st.status !== "workflow") { x.done = true; x.gone = true; } }
+  }
+  function batchCaption(b) {
+    const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
+    const wait = b.pieces.filter(x => !x.done).map(x => x.code), done = b.pieces.filter(x => x.done && !x.gone).map(x => x.code), gone = b.pieces.filter(x => x.gone).map(x => x.code);
+    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
+      "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
+      i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
+      wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
+      done.length ? (finishing ? "📦 In Stock (" : "✅ Finished (") + done.length + "): " + esc(done.join(", ")) : false,
+      gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
+      "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
+      i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
+      i.note ? "📝 " + esc(clip(i.note, 300)) : false, "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
+  }
+  const kbMain = b => {
+    const n = pendingIdx(b).length;
+    if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to finishing", callback_data: "ws:n:" }]] };
+    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
+  };
+  const kbPick = b => {
+    const sel = new Set(b.sel || []), rows = []; let row = [];
+    b.pieces.forEach((x, i) => { if (x.done) return; row.push({ text: (sel.has(i) ? "☑️ " : "⬜ ") + x.code, callback_data: "ws:t:" + b.id + ":" + i }); if (row.length === 3) { rows.push(row); row = []; } });
+    if (row.length) rows.push(row);
+    const n = pendingIdx(b).length;
+    rows.push([{ text: sel.size >= n ? "⬜ Clear all" : "☑️ Select all", callback_data: "ws:a:" + b.id }]);
+    rows.push([{ text: "✅ Done" + (sel.size ? " (" + sel.size + ")" : ""), callback_data: "ws:k:" + b.id }, { text: "↩ Back", callback_data: "ws:x:" + b.id }]);
+    return { inline_keyboard: rows };
+  };
+  async function editBatchMsg(cb, b, withCaption) {
+    const chat = cb.message?.chat?.id, mid = cb.message?.message_id; if (!chat || !mid) return;
+    const markup = b.mode === "pick" ? kbPick(b) : kbMain(b);
+    try {
+      if (!withCaption) await tg("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: markup });
+      else if (cb.message.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
+      else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
+    } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
+  }
+  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity }) {
+    if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
+    const g = groupOf(actor), fg = finGroupOf(actor);
+    if (!g) return { ok: false, error: noGroup };
+    if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
+    qty = Math.max(1, Math.min(parseInt(qty, 10) || 1, 20));
+    const by = clip(actor?.name || "Admin", 60), measure = fmtSize(size) || c.size, custom = c.kind === "custom";
+    capacity = clip(capacity, 40) || (c.sizeCaps || {})[measure] || c.capacity || "";
+    let buf = null; try { buf = c.photo ? await R().wsPhotoBuf(c.photo) : null; } catch {}
+    const made = [];
+    try {
+      for (let i = 0; i < qty; i++) {
+        const p = await R().wsAddProduct({ ptype: c.ptype, model: c.model, desc: measure, seqId: true, orderType: "READYMADE", priority: "MEDIUM", handle, note: clip(note, 300) || c.note, photoBuf: buf, salesName: by, custom, wsSaved: true, color, capacity, material }, by);
+        made.push(p.id);
       }
-      const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)), written: descOf(productPayload(p)), printed: !!printed[productPayload(p)] }));
-      res.set("Cache-Control", "no-store").json({ ok: true, mode: lb.kind, orders: outOrders, readymade });
-    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+    } catch (e) { if (made.length) R().wsRemove(made); return { ok: false, error: "Could not create the products: " + e.message }; }
+    const all = allProducts().filter(p => made.includes(p.id));
+    const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
+    const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
+    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+    catch (e) { const err = botFriendly(e); delete db.batches[b.id]; R().wsRemove(made); for (const p of all) log(actor, "readymade", c.model, p.code, "", false, err); persist(); return { ok: false, error: err }; } // nothing reached the workshop → nothing is kept in Workflow
+    for (const p of all) {
+      db.jobs[p.id] = { cat: c.id, key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
+      db.psent[p.id] = { at: stamp(), ts: Date.now(), by, key: keyOf(actor), count: 1 };
+      R().wsSetStage(p.id, "workshop", by); R().wsMarkSent(p.id, by);
+      log(actor, "readymade", c.model, p.code, "", true, "");
+    }
+    persist();
+    return { ok: true, sent: all.length, error: "", codes: all.map(p => p.code) };
+  }
+  // Telegram buttons: "ws:f:<id>" (workshop → finishing group) and "ws:d:<id>" (finishing → Stock)
+  let cbChain = Promise.resolve(); // one button press at a time (two people can press the same post)
+  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
+  async function batchPress(cb, b, op, idx, answer, who) {
+    syncBatch(b);
+    const pend = pendingIdx(b), finishing = b.stage === "finishing";
+    if (!pend.length) { b.mode = "main"; b.sel = []; persist(); await editBatchMsg(cb, b, true); await answer("Everything in this post is already done."); return true; }
+    if (op === "f" || op === "d") {
+      if ((op === "d") !== finishing) { await answer("This button is old. Use the newest post.", true); return true; }
+      if (pend.length === 1) return completeBatch(cb, b, pend, who, answer); // one piece left → no choice needed
+      b.mode = "pick"; b.sel = []; persist(); await editBatchMsg(cb, b, false);
+      await answer("Select the pieces that are finished, then press ✅ Done."); return true;
+    }
+    if (op === "x") { b.mode = "main"; b.sel = []; persist(); await editBatchMsg(cb, b, true); await answer(""); return true; }
+    if (op === "t") {
+      b.mode = "pick"; const s = new Set((b.sel || []).filter(i => pend.includes(i)));
+      if (pend.includes(idx)) { if (s.has(idx)) s.delete(idx); else s.add(idx); }
+      b.sel = [...s]; persist(); await editBatchMsg(cb, b, false); await answer(""); return true;
+    }
+    if (op === "a") { b.mode = "pick"; const have = (b.sel || []).filter(i => pend.includes(i)).length; b.sel = have >= pend.length ? [] : pend.slice(); persist(); await editBatchMsg(cb, b, false); await answer(""); return true; }
+    if (op === "k") {
+      const sel = (b.sel || []).filter(i => pend.includes(i));
+      if (!sel.length) { await answer("Select at least one finished piece first.", true); return true; }
+      return completeBatch(cb, b, sel, who, answer);
+    }
+    await answer(""); return true;
+  }
+  async function completeBatch(cb, b, sel, who, answer) {
+    const chosen = sel.map(i => b.pieces[i]).filter(Boolean);
+    if (b.stage === "workshop") { // workshop → finishing group (the chosen pieces become one finishing post)
+      if (!b.fin) { await answer("The finishing group is not set for this post.", true); return true; }
+      const fb = newBatch({ stage: "finishing", info: b.info, pieces: chosen.map(x => ({ id: x.id, code: x.code })), parent: b.id, by: who, key: b.key });
+      let buf = null; try { buf = b.info?.photo && typeof R().wsPhotoBuf === "function" ? await R().wsPhotoBuf(b.info.photo) : null; } catch {}
+      try { await botPost(b.fin, buf, batchCaption(fb), kbMain(fb)); }
+      catch (e) { delete db.batches[fb.id]; await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
+      for (const x of chosen) { x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.finBy = who; j.finAt = stamp(); } R().wsSetStage(x.id, "finishing", who); }
+      b.mode = "main"; b.sel = []; persist();
+      await editBatchMsg(cb, b, true);
+      await answer("✅ " + chosen.length + " piece" + (chosen.length === 1 ? "" : "s") + " sent to the finishing group");
+      return true;
+    }
+    let ok = 0, err = ""; // finishing → Stock
+    for (const x of chosen) { const r = R().wsFinish(x.id, who); if (r.ok) { ok++; x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "done"; j.doneBy = who; j.doneAt = stamp(); } } else if (!err) err = r.error || "Could not finish."; }
+    b.mode = "main"; b.sel = []; persist();
+    await editBatchMsg(cb, b, true);
+    if (!ok) await answer(err || "Could not finish.", true); else await answer("✅ " + ok + " piece" + (ok === 1 ? "" : "s") + " finished — now in Stock" + (err ? " (some failed: " + err + ")" : ""));
+    return true;
+  }
+  async function handleCallbackNow(cb) {
+    const m = /^ws:([fdntakx]):([0-9a-f]{6,32})?(?::(\d{1,3}))?$/.exec(String(cb?.data || "")); if (!m) return false;
+    const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
+    if (m[1] === "n") { await answer(""); return true; }
+    const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Workshop", 60);
+    const batch = m[2] && db.batches[m[2]];
+    if (batch) return batchPress(cb, batch, m[1], m[3] === undefined ? -1 : parseInt(m[3], 10), answer, who);
+    if (m[1] !== "f" && m[1] !== "d") { await answer("This button is old. Use the newest post.", true); return true; }
+    // ── v188 posts (one product per post) keep working ──
+    const id = m[2], job = db.jobs[id], st = typeof R().wsStatus === "function" ? R().wsStatus(id) : null;
+    const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
+    const mark = text => { if (chat && mid) ctx.tgApi.call("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text, callback_data: "ws:n:" }]] } }).catch(() => {}); };
+    if (!job || !st) { await answer("This product was not found any more.", true); return true; }
+    if (st.status !== "workflow") { await answer("Already done — this product is in " + (st.status === "stock" ? "Stock" : "the " + st.status + " list") + ".", true); mark("✔ Already in Stock"); return true; }
+    if (m[1] === "f") {
+      if (job.stage === "finishing") { await answer("Already sent to the finishing group."); mark("✔ Sent to finishing"); return true; }
+      const p = allProducts().find(x => x.id === id); if (!p) { await answer("Product not found.", true); return true; }
+      try { await botPost(job.fin, await productPhotoBuf(p), jobCaption(p, "finishing", 1, 1, who), jobButton("finishing", id)); }
+      catch (e) { await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
+      job.stage = "finishing"; job.finBy = who; job.finAt = stamp(); persist();
+      R().wsSetStage(id, "finishing", who);
+      await answer("✅ Sent to the finishing group"); mark("✔ Finished product · sent to finishing (" + who + ")");
+      return true;
+    }
+    if (job.stage !== "finishing") { await answer("This product has not passed the workshop yet.", true); return true; }
+    const r = R().wsFinish(id, who);
+    if (!r.ok) { await answer(r.error || "Could not finish.", true); return true; }
+    job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist();
+    await answer("✅ Finished — now in Stock"); mark("✔ Finished · now in Stock (" + who + ")");
+    return true;
+  }
+
+  // ── compact views ───────────────────────────────────────────────────────────────────────────
+  const compactOrder = o => { const c = customerOfOrder(o); return { id: o.id, orderId: o.orderId || "", product: clip(o.product, 80), size: fmtSize(sizeOfOrder(o)), status: clip(o.status, 20), confirmed: o.status === "Confirmed", customerId: c?.id || clip(o.customerId, 20), customerName: clip(c?.name || o.customerName, 60), createdAt: o.createdAt || "", photo: o.photo || "", sent: o.workshopSent || null, sentTs: (o.workshopSent && o.workshopSent.ts) || 0 }; };
+  const stockList = () => (typeof R().wsStockView === "function" ? R().wsStockView() : []);
+  const compactProduct = p => ({ id: p.id, code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, handle: p.handle, photo: p.photo, status: p.status, capacity: p.capacity, material: p.material || "", note: p.note, custom: !!p.custom, color: p.color || "", stage: p.stage || "", sent: db.psent[p.id] || null });
+  const allProducts = () => (typeof R().wsProductsAll === "function" ? R().wsProductsAll() : []);
+  const senderInfo = actor => { const acc = accountOf(actor); return { ready: !!acc?.ready, label: clip(acc?.label, 60) }; };
+  const orderList = actor => (ctx.getOrders() || []).filter(o => mineOnly(actor, o)).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  function view(actor) {
+    const g = groupOf(actor), owner = isOwnerA(actor);
+    return {
+      ok: true, me: { name: clip(actor?.name, 60), owner }, group: g, groupName: groupName(g), finGroup: finGroupOf(actor), finGroupName: groupName(finGroupOf(actor)), soldGroup: soldGroupOf(actor), soldGroupName: groupName(soldGroupOf(actor)), can: { catalog: canDo(actor, "workshop", "catalog"), order: canDo(actor, "workshop", "order"), groups: canDo(actor, "workshop", "groups"), sold: canDo(actor, "workshop", "sold") }, catalog: catalogOf(actor), sender: senderInfo(actor),
+      orders: orderList(actor).slice(0, 200).map(compactOrder),
+      sold: stockList().filter(p => p.status === "sold").slice(-80).reverse().map(compactProduct), // v184: Sold Out products (each has a ♻️ Restock button)
+      stock: allProducts().filter(p => (p.status === "workflow" || p.status === "stock") && p.wsSaved).map(compactProduct), // v187: the products prepared in Workshop (Standard / Custom), in Workflow or already in Stock
+      sentProducts: allProducts().filter(p => db.psent[p.id] && (owner || db.psent[p.id].key === keyOf(actor)) && Number(db.psent[p.id].ts || 0) >= sentFromOf(actor)).map(compactProduct).sort((a, b) => Number(b.sent.ts || 0) - Number(a.sent.ts || 0)).slice(0, 150),
+      workflow: (typeof R().inProgress === "function" ? R().inProgress() : []).filter(p => !/CUS|ORD/i.test(String(p.orderType || ""))).map(p => ({ id: p.id, code: p.code, model: p.model, desc: p.desc, ptype: p.ptype, photo: p.photo })),
+      ptypes: PTYPES, presets: presetsView(), nextIds: Object.fromEntries(PTYPES.map(t => [t, peekIds(1, t)[0] || ""])),
+      sentFrom: sentFromOf(actor),
+      sent: db.sent.filter(x => (owner || x.key === keyOf(actor)) && Number(x.ts || 0) >= sentFromOf(actor)).slice(-80).reverse()
+    };
+  }
+
+  // ── routes ──────────────────────────────────────────────────────────────────────────────────
+  const router = express.Router();
+  router.use(requireAccess);
+  router.use((req, res, next) => hasPerm(req.actor, "workshop") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section. Ask them to turn it on in Manage Admins." }));
+  router.use(express.json({ limit: "30mb" }));
+  // v191: what each route needs (the main admin turns these on/off per admin)
+  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
+  router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
+  router.get("/state", (req, res) => res.json(view(req.actor)));
+  router.get("/peek", (req, res) => res.json({ ok: true, codes: peekIds(parseInt(req.query.n, 10) || 1, clip(req.query.ptype, 40)) })); // the Product IDs the next pieces will get
+
+  // the customer-details button: one customer's orders + the stock, and whether the group is chosen
+  router.get("/customer/:id", (req, res) => {
+    const c = customerById(req.params.id); if (!c) return res.json({ ok: false, error: "Customer not found." });
+    const orders = orderList(req.actor).filter(o => { const oc = customerOfOrder(o); return oc ? String(oc.id) === String(c.id) : String(o.customerId || "") === String(c.id); }).slice(0, 60).map(compactOrder);
+    res.json({ ok: true, customer: { id: c.id, name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 120) }, group: groupName(groupOf(req.actor)), soldGroup: groupName(soldGroupOf(req.actor)), orders, stock: stockList().filter(p => p.status === "stock").map(compactProduct) });
   });
 
-  // everything a scanned label shows (customer · order · product, or product only)
-  function scanData(c) {
-    const r = scanData0(c); if (r.ok) r.description = descOf(c); return r;
-  }
-  function scanData0(c) {
-    let m = /^o_([A-Za-z0-9-]+?)(?:_([A-Za-z0-9-]+))?$/.exec(c);
-    if (m) {
-      const o = orders().find(x => safe(x.orderId || x.id).toLowerCase() === m[1].toLowerCase());
-      if (!o) return { ok: false, error: "This order was not found. It may have been deleted." };
-      const cust = customerOf(o.customerId), pcs = piecesOf(o);
-      const p = m[2] ? (pcs.find(x => safe(x.code).toLowerCase() === m[2].toLowerCase()) || products().find(x => safe(x.code).toLowerCase() === m[2].toLowerCase())) : null;
-      return { ok: true, type: "order",
-        customer: cust ? { id: cust.id, name: cust.name, phone: cust.phone, additionalPhone: cust.additionalPhone || "", username: cust.username || "", location: cust.location || "", status: cust.customerStatus || "", lastConversation: clip(cust.lastConversation, 300), orderIds: cust.orderId || "", totalSpend: cust.totalSpend || "", salesName: cust.salesName || "" }
-          : { id: clip(o.customerId, 20), name: clip(o.customerName, 80), phone: clip(o.phone, 30), username: clip(o.telegramUsername, 40), location: clip(o.location, 120) },
-        order: { orderId: o.orderId, status: o.status || "", product: o.product || "", productModel: o.productModel || "", size: sizeText(o), material: o.material || "", color: o.color || "", style: o.style || "", design: o.design || "", handle: o.handle || "", door: o.door || "", partition: o.partition || "", drawer: o.drawer || "", additionalFeatures: o.additionalFeatures || "", payment: clip(o.payment, 30), advance: clip(o.advance, 30), orderDate: o.orderDate || "", completionDate: o.completionDate || "", deliveryType: o.deliveryType || "", deliveryService: o.deliveryService || "", deliveryFee: o.deliveryFee || "", deliveryDate: o.deliveryDate || "", photo: o.photo || "" },
-        product: p ? { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, photo: photoOf(p) } : null };
-    }
-    m = /^p_([A-Za-z0-9-]+)$/.exec(c);
-    if (m) {
-      const p = products().find(x => safe(x.code).toLowerCase() === m[1].toLowerCase());
-      if (!p) return { ok: false, error: "This product was not found. It may have been deleted." };
-      return { ok: true, type: "product", product: { productId: productId(p), code: p.code, model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, location: p.location, orderType: p.orderType, photo: photoOf(p) } };
-    }
-    return { ok: false, error: "This QR code is not an AMBAR label." };
-  }
-  // admin (inside the app): GET /api/qr/scan?c=<payload>
-  app.get("/api/qr/scan", requireAccess, (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Scanning labels is only for the main admin." });
-    res.json(scanData(String(req.query.c || "").trim()));
+  // v201: the Telegram groups are chosen by the main admin and used for all admins
+  // v202: …or by an admin the main admin switched "Telegram groups" ON for — their choice is saved as the shared (main admin) group.
+  router.use(["/settings", "/settings/clear"], (req, res, next) => {
+    if (isOwnerA(req.actor)) return next();
+    if (!(req.actor?.perms || []).includes("tggroups") || req.actor?.viewer) return res.json({ ...view(req.actor), ok: false, error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
+    req.actor = { ...req.actor, telegramId: String((ctx.ownerIds || [])[0] || "") }; next();
   });
-  // public web (any browser, no Telegram): only a link carrying the right signature opens
-  app.get("/api/qr/public", (req, res) => {
-    const c = String(req.query.c || "").trim();
-    res.set("Cache-Control", "no-store");
-    if (!signedOk(c, req.query.s)) return res.status(403).json({ ok: false, error: "This QR link is not valid." });
-    res.json(scanData(c));
+  router.post("/settings", (req, res) => {
+    const g = cleanGroup(req.body?.group); if (!g) return res.json({ ok: false, error: "Choose a Telegram group first." });
+    const k = keyOf(req.actor), old = db.admins[k] || {};
+    if (req.body?.kind === "finish") { db.admins[k] = { ...old, finGroup: g, updatedAt: stamp() }; persist(); return res.json({ ...view(req.actor), message: "✅ Saved. Products finished in the workshop will be posted in " + groupName(g) + "." }); }
+    if (req.body?.kind === "sold") { db.admins[k] = { ...old, soldGroup: g, updatedAt: stamp() }; persist(); return res.json({ ...view(req.actor), message: "✅ Saved. Products found in stock and sold to a customer will be posted in " + groupName(g) + "." }); }
+    db.admins[k] = { ...old, group: g, updatedAt: stamp() }; persist();
+    res.json({ ...view(req.actor), message: "✅ Saved. Products will be sent to " + groupName(g) + "." });
   });
-  app.get("/q/:payload/:sig", (req, res) => res.set("Cache-Control", "no-store").sendFile(require("path").join(__dirname, "public", "qrview.html")));
-  return { linkMode: () => cachedBase && cachedBase.kind };
+  router.post("/settings/clear", (req, res) => {
+    const k = keyOf(req.actor), old = db.admins[k] || {}, kind = req.body?.kind;
+    if (kind === "sold") delete old.soldGroup; else if (kind === "finish") delete old.finGroup; else delete old.group;
+    if (old.group || old.soldGroup || old.finGroup) db.admins[k] = old; else delete db.admins[k];
+    persist(); res.json({ ...view(req.actor), message: kind === "sold" ? "Sold Out group removed." : kind === "finish" ? "Finishing group removed." : "Workshop group removed." });
+  });
+
+  router.post("/dialogs", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected, so the group list cannot be shown. Paste the group link instead." });
+    try {
+      const ds = await acc.client.getDialogs({ limit: 400 });
+      const list = ds.filter(d => d.isGroup || d.isChannel).map(d => ({ chat: String(d.id), title: clip(d.title || d.name, 80), forum: !!d.entity?.forum })).filter(x => /^-\d+$/.test(x.chat)).sort((a, b) => Number(b.forum) - Number(a.forum) || a.title.localeCompare(b.title)).slice(0, 250);
+      res.json({ ok: true, groups: list });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  async function topicsOf(acc, chat) {
+    const { Api } = require("telegram");
+    const entity = await resolveTarget(acc, { chat });
+    const title = clip(entity.title || entity.firstName || "", 80);
+    if (!entity.forum) return { forum: false, title, topics: [] };
+    const r = await acc.client.invoke(new Api.channels.GetForumTopics({ channel: entity, offsetDate: 0, offsetId: 0, offsetTopic: 0, limit: 100 }));
+    const topics = (r.topics || []).filter(t => t.className === "ForumTopic").map(t => ({ id: Number(t.id), title: clip(t.title, 60), closed: !!t.closed }));
+    if (!topics.some(t => t.id === 1)) topics.unshift({ id: 1, title: "General", closed: false });
+    return { forum: true, title, topics: topics.sort((a, b) => a.id - b.id) };
+  }
+  router.post("/topics", async (req, res) => {
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Paste a link of the topic instead." });
+    const pl = parseTgLink(req.body?.chat); if (!pl) return res.json({ ok: false, error: "This group could not be read." });
+    try { res.json({ ok: true, chat: pl.chat, ...(await topicsOf(acc, pl.chat)) }); } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/resolve", async (req, res) => { // a pasted link / @username / id → the real group (+ topic when the link has one)
+    const raw = String(req.body?.link || "").trim();
+    const m = raw.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "").split(/[/?#]/).filter(Boolean);
+    if (m[0] === "joinchat" || /^\+/.test(m[0] || "")) return res.json({ ok: false, error: "An invite link (t.me/+…) cannot be used. Open the group, long-press any message → Copy link, and paste THAT link — or choose the group from the list." });
+    const pl = parseTgLink(raw); if (!pl) return res.json({ ok: false, error: "This is not a Telegram group link, @username or id." });
+    const acc = accountOf(req.actor);
+    if (!acc?.ready) return res.json({ ok: true, unchecked: true, chat: pl.chat, title: /^-?\d/.test(pl.chat) ? "" : "@" + pl.chat, topic: pl.nums.length >= 2 ? pl.nums[0] : 0, topicTitle: "", forum: null, topics: [] });
+    try {
+      const t = await topicsOf(acc, pl.chat); let topic = 0, topicTitle = "";
+      if (t.forum) { const hit = t.topics.find(x => x.id === (pl.nums[0] || 0)); if (hit) { topic = hit.id > 1 ? hit.id : 0; topicTitle = hit.title; } }
+      res.json({ ok: true, chat: pl.chat, title: t.title, topic, topicTitle, forum: t.forum, topics: t.topics });
+    } catch (e) { res.json({ ok: false, error: tgFriendly(e) }); }
+  });
+  router.post("/test", async (req, res) => {
+    const kind = req.body?.kind === "sold" ? "sold" : req.body?.kind === "finish" ? "finish" : "work";
+    const g = kind === "sold" ? soldGroupOf(req.actor) : kind === "finish" ? finGroupOf(req.actor) : groupOf(req.actor); if (!g) return res.json({ ok: false, error: kind === "sold" ? noSoldGroup : kind === "finish" ? "First choose the finishing group." : noGroup });
+    try { const via = await post(req.actor, g, null, `<b>AMBAR ${kind === "sold" ? "SOLD OUT" : kind === "finish" ? "FINISHING" : "WORKSHOP"} TEST</b>\nThis group receives products from ${esc(clip(req.actor?.name || "the admin", 60))}.`); res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
+    catch (e) { res.json({ ok: false, error: e.message }); }
+  });
+
+  router.post("/send-order", async (req, res) => {
+    const o = findOrder(req.body?.id);
+    if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
+    const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
+    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
+  });
+  router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
+  // ♻️ Restock: a Sold Out product returns to In Stock
+  router.post("/restock", (req, res) => {
+    const r = typeof R().wsRestock === "function" ? R().wsRestock(String(req.body?.id || ""), clip(req.actor?.name || "Admin", 60)) : { ok: false, error: "Reports is not ready." };
+    res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? "♻️ Restocked — the product is back In Stock." : undefined });
+  });
+  // Customer ID → Send to workshop, product IN STOCK: product info + customer info → the Sold Out group (and the product becomes Sold Out)
+  router.post("/send-sold", async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 30) : [];
+    const list = stockList().filter(p => ids.includes(p.id) && p.status === "stock");
+    if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product that is in stock." });
+    const r = await sendSold(list, req.actor, String(req.body?.customerId || ""), req.body?.note, req.body?.delivery);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.sent} product${r.sent === 1 ? "" : "s"} posted in the Sold Out group, marked Sold Out and written in the customer's info.` + (r.error ? " Not sent: " + r.error : "") : undefined });
+  });
+  // v188 catalog: save a Standard / Custom model (no sending here)
+  const sizesOf = b => { const raw = Array.isArray(b.sizes) ? b.sizes : [b.size]; const out = []; for (const x of raw) { const v = fmtSize(x); if (v && !out.includes(v)) out.push(v); } return out.slice(0, 12); };
+  async function savePhotos(list) { // data URLs → saved photo ids (max 6)
+    const ids = [];
+    for (const d of (Array.isArray(list) ? list : []).filter(Boolean).slice(0, 6)) {
+      const buf = photoFromDataUrl(d); const id = buf ? await R().wsSavePhoto(buf) : ""; if (id) ids.push(id);
+    }
+    return ids;
+  }
+  const canEditCat = (actor, c) => isOwnerA(actor) || c.key === keyOf(actor);
+  const sizeCapsOf = b => { const m = {}, src = b.sizeCaps && typeof b.sizeCaps === "object" ? b.sizeCaps : {}; const clean = {}; for (const k of Object.keys(src)) clean[fmtSize(k)] = clip(src[k], 40); for (const z of sizesOf(b)) if (clean[z]) m[z] = clean[z]; return m; };
+  function catFields(b) { return { ptype: clip(b.ptype, 40), size: sizesOf(b)[0] || "", sizes: sizesOf(b), material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), sizeCaps: sizeCapsOf(b), note: clip(b.note, 300) }; }
+  // v189: a saved model can have several photos and several measurements
+  router.post("/catalog/add", async (req, res) => {
+    const b = req.body || {}, kind = b.custom === true || b.custom === "true" ? "custom" : "standard", model = clip(b.model, 40);
+    if (!model) return res.json({ ok: false, error: kind === "custom" ? "Type the custom model name." : "Type the product model / name." });
+    if (!clip(b.ptype, 40)) return res.json({ ok: false, error: "Choose the product type." });
+    if (typeof R().wsSavePhoto !== "function") return res.json({ ok: false, error: "Reports is not ready." });
+    let photos = []; try { photos = await savePhotos(Array.isArray(b.photos) ? b.photos : [b.photo]); } catch (e) { return res.json({ ok: false, error: e.message }); }
+    db.catalog.unshift({ id: uid(), kind, model, ...catFields(b), photo: photos[0] || "", photos, at: stamp(), by: clip(req.actor?.name || "Admin", 60), key: keyOf(req.actor) });
+    if (db.catalog.length > 500) db.catalog.length = 500;
+    persist(); res.json({ ...view(req.actor), ok: true, message: `✅ ${kind === "custom" ? "Custom model" : "Standard product"} “${model}” saved. Select it to order.` });
+  });
+  router.post("/catalog/update", async (req, res) => {
+    const b = req.body || {}, c = db.catalog.find(x => x.id === String(b.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Not found." });
+    if (!canEditCat(req.actor, c)) return res.json({ ...view(req.actor), ok: false, error: "Only the one who saved it (or the main admin) can edit it." });
+    const model = clip(b.model, 40); if (!model) return res.json({ ...view(req.actor), ok: false, error: "Type the product model / name." });
+    if (!clip(b.ptype, 40)) return res.json({ ...view(req.actor), ok: false, error: "Choose the product type." });
+    const old = Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []);
+    const keep = (Array.isArray(b.keepPhotos) ? b.keepPhotos.map(String) : old).filter(x => old.includes(x));
+    let added = []; try { added = await savePhotos(b.newPhotos); } catch (e) { return res.json({ ...view(req.actor), ok: false, error: e.message }); }
+    const photos = [...keep, ...added].slice(0, 6);
+    for (const id of old.filter(x => !photos.includes(x))) { if (typeof R().wsDropPhoto === "function") { try { await R().wsDropPhoto(id); } catch {} } }
+    Object.assign(c, { model }, catFields(b), { photo: photos[0] || "", photos });
+    persist(); res.json({ ...view(req.actor), ok: true, message: `✅ “${model}” updated. Products already ordered keep their old info.` });
+  });
+  // v206: hold & move — save the order of the Standard / Custom list (the shown ones take the slots they already had)
+  router.post("/catalog/reorder", (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [], custom = req.body?.custom === true || req.body?.custom === "true";
+    const kind = custom ? "custom" : "standard", slots = [], items = [];
+    db.catalog.forEach((c, i) => { if (c.kind === kind) { slots.push(i); items.push(c); } });
+    const byId = new Map(items.map(c => [c.id, c])), first = ids.map(i => byId.get(i)).filter(Boolean), seen = new Set(first.map(c => c.id));
+    const ordered = [...first, ...items.filter(c => !seen.has(c.id))];
+    slots.forEach((slot, n) => { db.catalog[slot] = ordered[n]; });
+    persist(); res.json({ ...view(req.actor), ok: true });
+  });
+  router.post("/catalog/delete", async (req, res) => {
+    const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Not found." });
+    if (!canEditCat(req.actor, c)) return res.json({ ...view(req.actor), ok: false, error: "Only the one who saved it (or the main admin) can delete it." });
+    db.catalog = db.catalog.filter(x => x !== c); persist();
+    for (const id of (Array.isArray(c.photos) && c.photos.length ? c.photos : [c.photo]).filter(Boolean)) { if (typeof R().wsDropPhoto === "function") { try { await R().wsDropPhoto(id); } catch {} } }
+    res.json({ ...view(req.actor), ok: true, message: "🗑 Deleted from the catalog (products already ordered stay)." });
+  });
+  // Custom → Standard (the model changes section)
+  router.post("/to-standard", (req, res) => {
+    const c = db.catalog.find(x => x.id === String(req.body?.id || "") && x.kind === "custom"); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Custom model not found." });
+    c.kind = "standard"; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ Moved to Standard." });
+  });
+  // select a saved model, type the quantity + measurement → products appear in Products → Workshop and are posted to the workshop group
+  // v189: choose one or several saved measurements (each with its own quantity) → one workshop post per measurement
+  router.post("/catalog/order", async (req, res) => {
+    const c = db.catalog.find(x => x.id === String(req.body?.id || "")); if (!c) return res.json({ ...view(req.actor), ok: false, error: "Model not found." });
+    let items = Array.isArray(req.body?.items) ? req.body.items : [{ size: req.body?.size, qty: req.body?.qty }];
+    items = items.map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
+    if (!items.length) return res.json({ ...view(req.actor), ok: false, error: "Choose a measurement and type its quantity." });
+    if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
+    let sent = 0, err = ""; const codes = [];
+    for (const it of items) {
+      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity });
+      if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
+    }
+    res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
+  });
+  // v203: choose several saved models, adjust each one's measurements / quantities, review everything, then send ALL in one go (one workshop post per measurement, as before)
+  router.post("/catalog/order-many", async (req, res) => {
+    const list = (Array.isArray(req.body?.orders) ? req.body.orders : []).slice(0, 30);
+    if (!list.length) return res.json({ ...view(req.actor), ok: false, error: "Choose at least one product." });
+    let sent = 0; const codes = [], errs = [], done = [];
+    for (let oi = 0; oi < list.length; oi++) {
+      const o = list[oi];
+      const c = db.catalog.find(x => x.id === String(o?.id || ""));
+      if (!c) { errs.push("A model was not found."); continue; }
+      const items = (Array.isArray(o.items) ? o.items : []).map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
+      if (!items.length) continue;
+      if (items.some(x => !x.size)) { errs.push(c.model + ": type the measurement."); continue; }
+      let all = true; // v216: each prepared product carries its own material / colour / handle / note
+      const note = o.note != null ? o.note : req.body?.note, std = c.kind !== "custom";
+      for (const it of items) {
+        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note, capacity: it.capacity, ...(std ? { material: o.material, color: o.color, handle: o.handle } : {}) });
+        if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { all = false; errs.push(c.model + ": " + (r.error || "not sent")); break; }
+      }
+      if (all) done.push(oi);
+    }
+    res.json({ ...view(req.actor), ok: sent > 0, done, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
+  });
+  router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
+  router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
+    const cust = customerById(req.body?.customerId); if (!cust) return res.json({ ...view(req.actor), ok: false, error: "First choose the customer this product is sold to." });
+    const by = clip(req.actor?.name, 60), id = String(req.body?.id || ""), p = allProducts().find(x => x.id === id);
+    const r = R().wsSoldOut(id, by, clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")");
+    if (r.ok && !r.already) applyDelivery([id], req.body?.delivery, by);
+    if (r.ok && !r.already && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, (p?.code || r.code) + (p?.model ? "-" + p.model : ""), by); } catch {} }
+    res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} marked Sold Out to ${clip(cust.name, 60)}.` : undefined });
+  });
+  router.post("/product/delete", async (req, res) => {
+    if (!isOwnerA(req.actor)) return res.json({ ...view(req.actor), ok: false, error: "Only the main admin can delete a product." });
+    const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
+  });
+  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v216" }));
+
+  // v187 Products page (Home → beside Stock view): Workshop · Stock · Sold Out products with ALL their info.
+  // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
+  const productsView = () => {
+    const all = allProducts(), keep = st => all.filter(p => p.status === st).map(p => ({ ...compactProduct(p), ptype: p.ptype, category: p.category, location: p.location, priority: p.priority, orderType: p.orderType, orderRef: p.orderRef, salesName: p.salesName, deliveryDate: p.deliveryDate, added: p.added, finished: p.finished, stage: p.stage, soldInfo: p.sold }));
+    const rk = new Map(db.porder.map((id, i) => [id, i])), rank = a => a.map(p => rk.has(p.id) ? { ...p, rank: rk.get(p.id) } : p).sort((a, b) => (a.rank === undefined ? 1e9 : a.rank) - (b.rank === undefined ? 1e9 : b.rank));
+    const w = rank(keep("workflow")), st = rank(keep("stock")), so = rank(keep("sold"));
+    return { ok: true, now: nowEth(), counts: { workshop: w.length, stock: st.length, sold: so.length }, workshop: w, stock: st, sold: so };
+  };
+  app.get("/api/products", requireAccess, (req, res) => res.json({ ...productsView(), can: { advance: canDo(req.actor, "products", "advance"), sold: canDo(req.actor, "products", "sold") } }));
+  app.post("/api/products/advance", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section. Ask them to turn it on in Manage Admins." });
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
+    if (!ids.length) return res.json({ ...productsView(), ok: false, error: "Choose at least one product." });
+    if (typeof R().wsAdvance !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
+    const by = clip(req.actor?.name || "Admin", 60), byId = new Map(allProducts().map(p => [p.id, p]));
+    // v191: moving to Stock needs "advance"; Sold / Restock needs "sold" (chosen per admin)
+    if (ids.some(id => byId.get(id)?.status === "workflow") && !canDo(req.actor, "products", "advance")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
+    if (ids.some(id => ["stock", "sold"].includes(byId.get(id)?.status)) && !canDo(req.actor, "products", "sold")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
+    // v189: Stock → Sold Out needs the customer first (the customer is attached to the product and the sale is written in the customer's info)
+    const selling = ids.filter(id => byId.get(id)?.status === "stock");
+    let cust = null, who = "";
+    if (selling.length) {
+      cust = customerById(req.body?.customerId);
+      if (!cust) return res.json({ ...productsView(), ok: false, error: "First choose the customer this product is sold to." });
+      who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")";
+    }
+    let done = 0, err = ""; const soldNames = [];
+    for (const id of ids) {
+      const wasStock = byId.get(id)?.status === "stock", r = R().wsAdvance(id, by, wasStock ? who : undefined);
+      if (r.ok && !r.already) { done++; if (wasStock) { const p = byId.get(id); soldNames.push((p.code || "") + (p.model ? "-" + p.model : "")); } } else if (!r.ok && !err) err = r.error || "Could not advance.";
+    }
+    if (cust && soldNames.length) { const nowSold = new Set(allProducts().filter(p => p.status === "sold").map(p => p.id)); applyDelivery(selling.filter(id => nowSold.has(id)), req.body?.delivery, by); } // v194
+    if (cust && soldNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, soldNames.join(", "), by); } catch (e) { console.warn("Products: customer info not updated:", e.message); } }
+    const word = { workshop: "now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
+    res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
+  });
+  // v189: 🗑 delete products from the Products page (main admin only)
+  // v209: hold & move on the Products page — the order is saved for everyone
+  app.post("/api/products/reorder", requireAccess, express.json({ limit: "1mb" }), (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => String(x || "")).filter(Boolean).slice(0, 1500), set = new Set(ids);
+    db.porder = [...ids, ...db.porder.filter(id => !set.has(id))].slice(0, 3000);
+    persist(); res.json({ ok: true });
+  });
+  app.post("/api/products/delete", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
+    if (!isOwnerA(req.actor)) return res.json({ ...productsView(), ok: false, error: "Only the main admin can delete a product." });
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
+    if (!ids.length) return res.json({ ...productsView(), ok: false, error: "Choose at least one product." });
+    let n = 0, err = "";
+    for (const id of ids) { const r = await R().wsOp("/product/delete", { id }, req.actor); if (r.ok) { n++; delete db.jobs[id]; delete db.psent[id]; } else if (!err) err = r.error || "Could not delete."; }
+    persist();
+    res.json({ ...productsView(), ok: n > 0, error: n ? "" : err, warning: n && err ? "Deleted " + n + ", but: " + err : "", message: n ? `🗑 ${n} product${n === 1 ? "" : "s"} deleted.` : undefined });
+  });
+  // v189: the customer list for "Sold → choose the customer"
+  app.get("/api/products/customers", requireAccess, (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
+    const q = clip(req.query.q, 60).toLowerCase();
+    const list = customers().filter(c => !q || [c.id, c.name, c.phone, c.username, c.location].join(" ").toLowerCase().includes(q)).slice().sort((a, b) => Number(b.seq || 0) - Number(a.seq || 0)).slice(0, 40);
+    res.json({ ok: true, customers: list.map(c => ({ id: clip(c.id, 20), name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 80), username: clip(c.username, 40), status: clip(c.customerStatus, 30) })) });
+  });
+
+  // Home → Stock view: every in-stock product with all its info (any assigned admin may look)
+  app.get("/api/stock", requireAccess, (req, res) => {
+    const items = stockList().filter(p => p.status === "stock");
+    res.json({ ok: true, now: nowEth(), total: items.length, items });
+  });
+
+  app.use("/api/workshop", router);
+  // v191 START FROM ZERO / backup: the saved models, the sent list and the production jobs. The admins' Telegram groups stay connected.
+  const zeroSnapshot = () => JSON.parse(JSON.stringify({ catalog: db.catalog, sent: db.sent, psent: db.psent, jobs: db.jobs, batches: db.batches }));
+  async function zeroWipe() { const n = { models: db.catalog.length, sent: db.sent.length }; db.catalog = []; db.sent = []; db.psent = {}; db.jobs = {}; db.batches = {}; await persist(); return n; }
+  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.catalog = Array.isArray(snap.catalog) ? snap.catalog : []; db.sent = Array.isArray(snap.sent) ? snap.sent : []; db.psent = snap.psent && typeof snap.psent === "object" ? snap.psent : {}; db.jobs = snap.jobs && typeof snap.jobs === "object" ? snap.jobs : {}; db.batches = snap.batches && typeof snap.batches === "object" ? snap.batches : {}; await persist(); return true; }
+  // v192 MONTH END: only the Sent log is cleared. Saved models, production jobs and the Telegram groups stay for the next month.
+  const monthPreview = () => ({ sent: db.sent.length, models: db.catalog.length });
+  async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
+  // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
+  const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
+  return { load, handleCallback, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
