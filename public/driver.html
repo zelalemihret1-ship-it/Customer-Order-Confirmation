@@ -159,7 +159,7 @@ function dDef(p){const today=ethNow().date;let v="";
   const a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||""),b=/^(\d{4})\/(\d{2})\/(\d{2})/.exec(p.deliveryDate||""),c=/^(\d{4})-(\d{2})-(\d{2})/.exec(p.deliveryDate||"");
   if(a&&+a[1]>=2024)v=a[0];else if(b&&+b[1]<2100)v=ethToGreg(+b[1],+b[2],+b[3]);else if(c&&+c[1]>=2024)v=c[0].slice(0,10);
   return v&&v>=today?v:today;}
-function tDef(p){return p.whenTime||ethNow().time;}
+function tDef(p){return p.whenTime||p.orderTime||ethNow().time;}
 // Ethiopian-calendar day picker (days before today in Ethiopia are not selectable)
 function ethPicker(cur,onPick){
   const today=ethNow().date,tm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(today),te=gregToEth(+tm[1],+tm[2],+tm[3]);
