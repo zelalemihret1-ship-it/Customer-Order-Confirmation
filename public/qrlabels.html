@@ -41,14 +41,16 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .card h2{margin:0 0 8px;font-size:15.5px}
 .shot{width:100%;height:auto;border-radius:14px;background:#eef0f3;margin-bottom:10px}
 /* ── the label itself (screen preview + print) : 70 × 40 mm ── */
-.lab{width:70mm;height:40mm;background:#fff;color:#000;display:flex;align-items:center;gap:2.5mm;padding:2.5mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
-.lab .qr{width:33mm;height:33mm;flex:none}.lab .qr svg{width:100%;height:100%;display:block}
+.lab{width:var(--lw,70mm);height:var(--lh,40mm);background:#fff;color:#000;display:flex;align-items:center;gap:calc(2.5mm*var(--k,1));padding:calc(2.5mm*var(--k,1));overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
+.lab.pt{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
+.lab .qr{width:var(--qs,33mm);height:var(--qs,33mm);flex:none}.lab .qr svg{width:100%;height:100%;display:block}
 .lab .tx{flex:1;min-width:0;line-height:1.25}
-.lab .nm{font-size:11pt;font-weight:800;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
-.lab .id{font-size:9.5pt;margin-top:1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lab .id i{font-style:normal;font-size:7pt;color:#444;display:inline-block;min-width:11mm}.lab .id b{font-weight:800}
-.lab .pid{font-size:15pt;font-weight:900;letter-spacing:.3px;word-break:break-all;line-height:1.1}
-.lab .ds{font-size:8pt;margin-top:1.2mm;color:#222;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
-.lab .wait{font-size:8pt;font-style:italic;color:#555}
+.lab .nm{font-size:calc(11pt*var(--k,1));font-weight:800;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.lab .id{font-size:calc(9.5pt*var(--k,1));margin-top:calc(1mm*var(--k,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lab .id i{font-style:normal;font-size:calc(7pt*var(--k,1));color:#444;display:inline-block;min-width:calc(11mm*var(--k,1))}.lab .id b{font-weight:800}
+.lab .pid{font-size:calc(15pt*var(--k,1));font-weight:900;letter-spacing:.3px;word-break:break-all;line-height:1.1}
+.lab .ds{font-size:calc(8pt*var(--k,1));margin-top:calc(1.2mm*var(--k,1));color:#222;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
+.lab .wait{font-size:calc(8pt*var(--k,1));font-style:italic;color:#555}
+.bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
 .pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
 #printArea{display:none}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:18px}.ov.on{display:flex}
@@ -84,7 +86,8 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 
 <div class="bar" id="bar" hidden><div class="in">
   <span class="n" id="cnt">0 selected</span>
-  <select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option></select>
+  <select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option><optgroup label="More sticker sizes"><option value="s:50x30">Sticker 50×30 mm</option><option value="s:60x40">Sticker 60×40 mm</option><option value="s:80x50">Sticker 80×50 mm</option><option value="s:100x50">Sticker 100×50 mm</option><option value="s:100x70">Sticker 100×70 mm</option><option value="s:100x150">Sticker 100×150 mm</option></optgroup><option value="other">Other — type the size…</option></select>
+  <span id="szOther" style="display:none;align-items:center;gap:5px;font-size:13px;font-weight:700"><input class="num" type="number" id="szW" min="20" max="300" step="1" inputmode="decimal" placeholder="width"> × <input class="num" type="number" id="szH" min="20" max="300" step="1" inputmode="decimal" placeholder="height"> mm</span>
   <button class="btn sec sm" type="button" id="btnMark" disabled>✔ Mark printed</button>
   <button class="btn sec sm" type="button" id="btnImg" disabled>🖼 Save image</button>
   <button class="btn sm" type="button" id="btnPrint" disabled>🖨 Print</button>
@@ -103,30 +106,40 @@ let DATA={orders:[],readymade:[]},TAB="orders",SEL=new Set(),SHOW=40;
 const qrSvg=(link,quiet)=>{try{return QRMini.svg(link,{quiet:quiet==null?1:quiet});}catch(e){return '<div style="font-size:10px;padding:4px">QR too long</div>';}};
 
 // ── one label (order label has customer name + the 3 ids; readymade label has only the product id) ──
-function labelHtml(l){
+// label size (mm): the two original layouts stay 70×40; more sizes, or "Other" typed by you
+function curSize(){const v=$("lay").value;
+  if(v==="other"){const w=parseFloat($("szW").value),h=parseFloat($("szH").value);return{kind:"sticker",w,h,ok:w>=20&&w<=300&&h>=20&&h<=300};}
+  if(v.startsWith("s:")){const [w,h]=v.slice(2).split("x").map(Number);return{kind:"sticker",w,h,ok:true};}
+  return{kind:v==="sheet"?"sheet":"sticker",w:70,h:40,ok:true};}
+function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.5*k,qs=pt?Math.min(sz.w-2*pad,sz.h*.55):Math.min(sz.h-2*pad,sz.w*.47);return{k,pt,pad,qs};}
+function labelHtml(l,sz){
+  const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab';
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
   if(l.kind==="order"){
     const pid=l.productId?'<div class="id"><i>Product</i> <b>'+eh(l.productId)+'</b></div>':'<div class="id"><i>Model</i> <b>'+eh(l.model||"—")+'</b></div><div class="wait">Product ID: after workshop</div>';
-    return '<div class="lab">'+qr+'<div class="tx"><div class="nm">'+eh(l.customerName||"Customer")+'</div>'
+    return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="nm">'+eh(l.customerName||"Customer")+'</div>'
       +'<div class="id"><i>Customer</i> <b>'+eh(l.customerId)+'</b></div><div class="id"><i>Order</i> <b>'+eh(l.orderId)+'</b></div>'+pid
       +(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
   }
-  return '<div class="lab">'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div>'+(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
+  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div>'+(l.desc?'<div class="ds">'+eh(l.desc)+'</div>':'')+'</div></div>';
 }
-// the same label as a PNG (for printers / label apps that want an image): 700 × 400 px = 70 × 40 mm at 254 dpi
-function labelCanvas(l){
-  const W=700,H=400,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+// the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
+function labelCanvas(l,sz){
+  sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
   x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
-  const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.floor(330/(n+q*2)),side=mod*(n+q*2),ox=25+Math.floor((330-side)/2),oy=Math.floor((H-side)/2);
+  const pad=Math.round(25*k),qs=Math.round(g.qs*P),gap=Math.round(25*k);
+  const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?pad:Math.round((H-qs)/2);
+  const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor(qs/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
   for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
-  const tx=385,tw=W-tx-20,fit=(t,px,wt)=>{let s=px;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>18&&x.measureText(t).width>tw){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
+  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):Math.round(50*k),bottom=H-pad;
+  const F=px=>Math.round(px*k),fit=(t,px,wt)=>{let s=F(px);x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>12&&x.measureText(t).width>tw){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
   x.textBaseline="top";
   if(l.kind==="order"){
-    let y=50;x.fillText(fit(l.customerName||"Customer",44,"800"),tx,y);y+=70;
-    [["Customer",l.customerId],["Order",l.orderId],[l.productId?"Product":"Model",l.productId||l.model||"—"]].forEach(r=>{x.font="700 22px Arial";x.fillStyle="#444";x.fillText(r[0],tx,y+6);x.fillStyle="#000";x.fillText(fit(String(r[1]),34,"800"),tx+112,y);y+=52;});
+    let y=top;x.fillText(fit(l.customerName||"Customer",44,"800"),tx,y);y+=F(70);
+    [["Customer",l.customerId],["Order",l.orderId],[l.productId?"Product":"Model",l.productId||l.model||"—"]].forEach(r=>{if(y+F(34)>bottom)return;x.font="700 "+F(22)+"px Arial";x.fillStyle="#444";x.fillText(r[0],tx,y+F(6));x.fillStyle="#000";x.fillText(fit(String(r[1]),34,"800"),tx+F(112),y);y+=F(52);});
   }else{
-    x.fillText(fit(l.productId,64,"900"),tx,110);
-    if(l.desc){x.font="700 26px Arial";x.fillStyle="#222";const w=l.desc.split(" ");let line="",y=210;for(const t of w){const nx=line?line+" "+t:t;if(x.measureText(nx).width>tw&&line){x.fillText(line,tx,y);y+=34;line=t;if(y>330)break;}else line=nx;}if(line&&y<=330)x.fillText(line,tx,y);}
+    let y=g.pt?top:Math.round(110*k);x.fillStyle="#000";x.fillText(fit(l.productId,64,"900"),tx,y);y+=F(100);
+    if(l.desc){x.font="700 "+F(26)+"px Arial";x.fillStyle="#222";const w=l.desc.split(" ");let line="";for(const t of w){const nx=line?line+" "+t:t;if(x.measureText(nx).width>tw&&line){if(y+F(34)>bottom)break;x.fillText(line,tx,y);y+=F(34);line=t;}else line=nx;}if(line&&y+F(34)<=bottom)x.fillText(line,tx,y);}
   }
   return c;
 }
@@ -166,16 +179,39 @@ async function setPrinted(L,val){try{const d=await (await fetch("/api/qr/printed
 $("btnMark").onclick=()=>{const L=chosen();if(L.length)setPrinted(L,GRP!=="pr");};
 function tab(t){TAB=t;SHOW=40;SEL.clear();$("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t!=="orders");draw();}
 $("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");
+const pngName=(l,sz)=>"label-"+String(l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_")+"-"+sz.w+"x"+sz.h+"mm.png";
+const sizeTxt=sz=>sz.w+" × "+sz.h+" mm";
+const inTg=()=>{try{return !!(Telegram.WebApp&&Telegram.WebApp.initData);}catch{return false;}};
+const toBlob=c=>new Promise(r=>c.toBlob(b=>r(b),"image/png"));
+// ⬇ download one label (works inside Telegram too): Telegram download → phone share sheet → normal browser download
+async function downloadLabel(l,sz){
+  const name=pngName(l,sz),blob=await toBlob(labelCanvas(l,sz));if(!blob){say("Could not make the image.");return false;}
+  if(inTg()&&Telegram.WebApp.downloadFile){ // the server keeps the picture for 10 minutes so Telegram can fetch and save it
+    try{const r=await fetch("/api/qr/png?name="+encodeURIComponent(name),{method:"POST",headers:{"Content-Type":"image/png"},body:blob}),d=await r.json();
+      if(d&&d.ok){Telegram.WebApp.downloadFile({url:location.origin+d.url,file_name:name});return true;}}catch(e){}
+  }
+  try{const f=new File([blob],name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true;}}catch(e){if(e&&e.name==="AbortError")return true;}
+  try{const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);return true;}catch(e){}
+  say("Could not download. Press and hold the picture and save it.");return false;
+}
+$("lay").addEventListener("change",()=>{$("szOther").style.display=$("lay").value==="other"?"inline-flex":"none";try{localStorage.setItem("qrLay",$("lay").value);}catch{}});
+["szW","szH"].forEach(id=>$(id).addEventListener("input",()=>{try{localStorage.setItem("qr_"+id,$(id).value);}catch{}}));
+try{const v=localStorage.getItem("qrLay");if(v&&[...$("lay").options].some(o=>o.value===v))$("lay").value=v;$("szW").value=localStorage.getItem("qr_szW")||"";$("szH").value=localStorage.getItem("qr_szH")||"";$("szOther").style.display=$("lay").value==="other"?"inline-flex":"none";}catch{}
+const needSize=sz=>{if(sz.ok)return true;say("Type the label size: width and height between 20 and 300 mm.");$("szW").focus();return false;};
 $("btnPrint").onclick=()=>{
-  const L=chosen();if(!L.length)return;const lay=$("lay").value,pa=$("printArea");
-  pa.className=lay;pa.innerHTML=L.map(labelHtml).join("");
+  const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const lay=sz.kind,pa=$("printArea");
+  pa.className=lay;pa.innerHTML=L.map(l=>labelHtml(l,sz)).join("");
   let st=document.getElementById("pgStyle");if(!st){st=document.createElement("style");st.id="pgStyle";document.head.appendChild(st);}
-  st.textContent=lay==="sticker"?"@page{size:70mm 40mm;margin:0}":"@page{size:A4;margin:8mm}";
+  st.textContent=lay==="sticker"?"@page{size:"+sz.w+"mm "+sz.h+"mm;margin:0}":"@page{size:A4;margin:8mm}";
   try{window.print();if(GRP!=="pr")setPrinted(L,true);}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app, then press ✔ Mark printed.","warn");}
 };
 $("btnImg").onclick=()=>{
-  const L=chosen();if(!L.length)return;
-  $("ovBody").innerHTML='<b>Press and hold an image to save it</b><p class="hint">Each image is one label (70 × 40 mm).</p>'+L.slice(0,12).map(l=>{const u=labelCanvas(l).toDataURL("image/png");return '<p><img src="'+u+'" alt="label"><br><a href="'+u+'" download="label-'+eh((l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_"))+'.png" style="font-size:13px;font-weight:700">⬇ Download</a></p>';}).join("")+(L.length>12?'<p class="hint">Showing the first 12 — save these, then select the rest.</p>':"");
+  const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const shown=L.slice(0,12);
+  $("ovBody").innerHTML='<b>Save the label image'+(L.length>1?'s':'')+'</b><p class="hint">Each image is one label ('+sizeTxt(sz)+'). Tap <b>⬇ Download</b>, or press and hold an image to save it.</p>'+
+    (shown.length>1?'<button class="btn" type="button" id="dlAll" style="width:100%;margin-bottom:8px">⬇ Download all ('+shown.length+')</button>':'')+
+    shown.map((l,i)=>'<p><img src="'+labelCanvas(l,sz).toDataURL("image/png")+'" alt="label"><br><button class="btn sm" type="button" data-dl="'+i+'">⬇ Download</button></p>').join("")+(L.length>12?'<p class="hint">Showing the first 12 — save these, then select the rest.</p>':"");
+  $("ovBody").querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{b.disabled=true;await downloadLabel(shown[+b.dataset.dl],sz);b.disabled=false;});
+  const da=$("dlAll");if(da)da.onclick=async()=>{da.disabled=true;for(const l of shown){await downloadLabel(l,sz);await new Promise(r=>setTimeout(r,900));}da.disabled=false;};
   $("ov").classList.add("on");
 };
 
