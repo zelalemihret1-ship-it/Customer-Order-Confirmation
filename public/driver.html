@@ -198,10 +198,10 @@ function ethPicker(cur,onPick){
     for(let i=0;i<ethWday(vy,vm,1);i++)h+='<div></div>';
     for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+'>'+d+'</button>';}
     h+='</div><div class="btns"><button type="button" class="btn sm gold" id="eToday">Today</button><button type="button" class="btn sm sec" id="eClose">Close</button></div>';cal.innerHTML=h;
-    $("ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};$("eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
-    $("eToday").onclick=()=>{onPick(today);shut();};$("eClose").onclick=shut;
+    cal.querySelector("#ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};cal.querySelector("#eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
+    cal.querySelector("#eToday").onclick=()=>{onPick(today);shut();};cal.querySelector("#eClose").onclick=shut;
     cal.querySelectorAll(".dy").forEach(b=>b.onclick=()=>{onPick(b.dataset.g);shut();});};
-  draw();document.body.appendChild(ov);}
+  document.body.appendChild(ov);draw();}
 function fmt12(t){const m=/^(\d{2}):(\d{2})$/.exec(t||"");if(!m)return t||"";const hr=+m[1];return pad2(hr%12||12)+":"+m[2]+" "+(hr<12?"AM":"PM");}
 // 🕒 clock picker: tap the hour, tap the minutes, press OK (Ethiopia time)
 function timePicker(cur,onPick){
@@ -213,8 +213,8 @@ function timePicker(cur,onPick){
       Array.from({length:24},(_,i)=>pad2(i)).map(x=>'<button type="button" class="dy'+(x===hh?" sel":"")+'" data-h="'+x+'">'+x+'</button>').join("")+'</div><div class="hint keep" style="margin:10px 0 6px;text-align:center">Minutes</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
       mins.map(x=>'<button type="button" class="dy'+(x===mi?" sel":"")+'" data-m="'+x+'">'+x+'</button>').join("")+'</div><div class="btns"><button type="button" class="btn sm" id="tOk" style="flex:1">✅ OK</button><button type="button" class="btn sm gold" id="tNow">Now</button><button type="button" class="btn sm sec" id="tX">Close</button></div>';
     cal.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hh=b.dataset.h;draw();});cal.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=b.dataset.m;draw();});
-    $("tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};$("tOk").onclick=()=>{onPick(hh+":"+mi);shut();};$("tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};$("tX").onclick=shut;};
-  draw();document.body.appendChild(ov);}
+    cal.querySelector("#tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tOk").onclick=()=>{onPick(hh+":"+mi);shut();};cal.querySelector("#tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};cal.querySelector("#tX").onclick=shut;};
+  document.body.appendChild(ov);draw();}
 function sendSheet(p){
   const cu=p.customer||{};
   open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
