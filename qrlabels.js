@@ -41,6 +41,22 @@ function register(app, ctx) {
     try { fs.mkdirSync(path.dirname(PR_FILE), { recursive: true }); fs.writeFileSync(PR_FILE, JSON.stringify(printed)); } catch {}
     if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_printed", value: printed, updated_at: new Date().toISOString() }); } catch {} }
   };
+  // v217: a label picture kept for 10 minutes so Telegram's download (Telegram.WebApp.downloadFile) can fetch and save it
+  const pngs = new Map();
+  app.post("/api/qr/png", requireAccess, require("express").raw({ type: "image/png", limit: "8mb" }), (req, res) => {
+    const buf = req.body;
+    if (!Buffer.isBuffer(buf) || buf.length < 100 || buf.subarray(1, 4).toString() !== "PNG") return res.status(400).json({ ok: false, error: "Not a PNG picture." });
+    const now = Date.now(); for (const [k, v] of pngs) if (v.exp < now) pngs.delete(k);
+    if (pngs.size > 80) pngs.delete(pngs.keys().next().value);
+    const token = require("crypto").randomBytes(18).toString("hex");
+    pngs.set(token, { buf, name: String(req.query.name || "label.png").replace(/[^\w.-]+/g, "_").slice(0, 80) || "label.png", exp: now + 10 * 60 * 1000 });
+    res.json({ ok: true, url: "/api/qr/png/" + token });
+  });
+  app.get("/api/qr/png/:token", (req, res) => {
+    const v = pngs.get(String(req.params.token || ""));
+    if (!v || v.exp < Date.now()) return res.status(404).send("This download expired. Make it again.");
+    res.set({ "Content-Type": "image/png", "Content-Disposition": 'attachment; filename="' + v.name + '"', "Cache-Control": "no-store" }).send(v.buf);
+  });
   app.post("/api/qr/printed", requireAccess, async (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can do this." });
     const list = (Array.isArray(req.body?.payloads) ? req.body.payloads : []).map(x => String(x || "")).filter(x => /^[op]_[A-Za-z0-9_-]+$/.test(x) && x.length <= 120).slice(0, 500);
