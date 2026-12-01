@@ -313,7 +313,7 @@ function register(app, ctx) {
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "1mb" }));
-  const NEED = { "/send": "send", "/delivered": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  const NEED = { "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
 
@@ -323,6 +323,16 @@ function register(app, ctx) {
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
     const r = await sendToDriver(p, req.actor, req.body?.note, { date: req.body?.deliveryDate, time: req.body?.deliveryTime });
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
+  });
+  // v218: choose / change the delivery date + time (Ethiopia) of a product without sending it (or before sending it again)
+  router.post("/schedule", (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const w = cleanWhen({ date: req.body?.deliveryDate, time: req.body?.deliveryTime }); if (!w) return res.json({ ...view(req.actor), ok: false, error: "Choose the delivery date and the delivery time." });
+    const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
+    if (it) { it.whenDate = w.date; it.whenTime = w.time; } else db.items[p.id] = { sig: sigOf(p), state: "planned", whenDate: w.date, whenTime: w.time, key: keyOf(req.actor) };
+    persist();
+    res.json({ ...view(req.actor), ok: true, message: `📅 ${labelOf(p)} scheduled for ${w.shown} · ${w.time}.` + (it?.state === "sent" ? " The driver group still shows the old time — press ↻ Send again to update it." : "") });
   });
   router.post("/delivered", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
