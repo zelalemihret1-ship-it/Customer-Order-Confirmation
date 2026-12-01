@@ -326,9 +326,10 @@ function register(app, ctx) {
   }
   function batchCaption(b) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
-    const wait = b.pieces.filter(x => !x.done).map(x => x.code), done = b.pieces.filter(x => x.done && !x.gone).map(x => x.code), gone = b.pieces.filter(x => x.gone).map(x => x.code);
+    const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. CH4-E3
+    const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
-      "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
+      "<b>" + esc(clip(b.pieces.map(pid).join(", ") || "Product", 80)) + "</b>" + (total > 1 ? " · ×" + total : ""),
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
       done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
@@ -344,7 +345,7 @@ function register(app, ctx) {
   };
   const kbPick = b => {
     const sel = new Set(b.sel || []), rows = []; let row = [];
-    b.pieces.forEach((x, i) => { if (x.done) return; row.push({ text: (sel.has(i) ? "☑️ " : "⬜ ") + x.code, callback_data: "ws:t:" + b.id + ":" + i }); if (row.length === 3) { rows.push(row); row = []; } });
+    b.pieces.forEach((x, i) => { if (x.done) return; row.push({ text: (sel.has(i) ? "☑️ " : "⬜ ") + x.code + ((b.info || {}).model ? "-" + b.info.model : ""), callback_data: "ws:t:" + b.id + ":" + i }); if (row.length === 3) { rows.push(row); row = []; } });
     if (row.length) rows.push(row);
     const n = pendingIdx(b).length;
     rows.push([{ text: sel.size >= n ? "⬜ Clear all" : "☑️ Select all", callback_data: "ws:a:" + b.id }]);
