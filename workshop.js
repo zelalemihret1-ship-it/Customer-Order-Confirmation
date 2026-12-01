@@ -238,7 +238,7 @@ function register(app, ctx) {
   const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
-    const fg = finGroupOf(actor); if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
+    const fg = finGroupOf(actor) || null; // v222: the finishing group is no longer needed — "Finished product" goes straight to Stock
     if (o.status === "Rejected") return { ok: false, error: "The customer REJECTED this order." };
     if (o.workshopSent && !again) return { ok: false, code: "ALREADY", error: `This order was already sent to the workshop (${o.workshopSent.at || ""}).` };
     const cust = customerOfOrder(o), buf = await orderPhotoBuf(o), by = clip(actor?.name || "Admin", 60);
@@ -286,21 +286,26 @@ function register(app, ctx) {
   }
 
   // a product that IS in stock: product info + customer info → the Sold Out group; the product is marked Sold Out (linked to the customer)
+  const soldBusy = new Set(); // v222: a product being sent to the Sold Out group cannot be sent twice
   async function sendSold(list, actor, customerId, note, delivery) {
     const g = soldGroupOf(actor); if (!g) return { ok: false, error: noSoldGroup, sent: 0 };
     const cust = customerById(customerId); if (!cust) return { ok: false, error: "Customer not found.", sent: 0 };
     const by = clip(actor?.name || "Admin", 60), who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")"; let sent = 0, err = ""; const sentNames = [];
     for (const p of list) {
+      const st0 = typeof R().wsStatus === "function" ? R().wsStatus(p.id) : null;
+      if (soldBusy.has(p.id) || (st0 && st0.status !== "stock")) continue; // already Sold Out / being sent → never send again
+      soldBusy.add(p.id);
       if (sent || err) await wait(700);
       const buf = await productPhotoBuf(p);
       try { await post(actor, g, buf, soldCaption(p, cust, note, by, delivery && delivery.pay && delivery.pay[p.id])); }
-      catch (e) { err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
+      catch (e) { soldBusy.delete(p.id); err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
       sent++; sentNames.push((p.code || "") + (p.model ? "-" + p.model : ""));
       const r = typeof R().wsSoldOut === "function" ? R().wsSoldOut(p.id, by, who) : { ok: false, error: "Reports is not ready." };
       if (r.ok) applyDelivery([p.id], delivery, by);
       log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, true, r.ok ? "" : "Posted, but not marked Sold Out: " + (r.error || ""));
+      setTimeout(() => soldBusy.delete(p.id), 60000);
     }
-    if (sentNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, sentNames.join(", "), by); } catch (e) { console.warn("Workshop: customer info not updated:", e.message); } } // the customer becomes "Customer" and the sale is written in the customer's info
+    if (sentNames.length && typeof ctx.onSold === "function") { Promise.resolve().then(() => ctx.onSold(cust.id, sentNames.join(", "), by)).catch(e => console.warn("Workshop: customer info not updated:", e.message)); } // v222: runs in the background — the screen never waits ("Sending…") for it // the customer becomes "Customer" and the sale is written in the customer's info
     return { ok: sent > 0, sent, error: err };
   }
   // ── v188 catalog: saved Standard / Custom models; ordering one makes real products (Reports → Workflow) ──
@@ -325,7 +330,7 @@ function register(app, ctx) {
       "<b>" + esc(clip(b.pieces.map(x => x.code).join(", ") || "Product", 40)) + " · " + esc(clip(i.model || "Product", 40)) + "</b>" + (total > 1 ? " · ×" + total : ""),
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
-      done.length ? (finishing ? "📦 In Stock (" : "✅ Finished (") + done.length + "): " + esc(done.join(", ")) : false,
+      done.length ? "📦 In Stock (" + done.length + "): " + esc(done.join(", ")) : false,
       gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
       "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
       i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
@@ -333,7 +338,7 @@ function register(app, ctx) {
   }
   const kbMain = b => {
     const n = pendingIdx(b).length;
-    if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to finishing", callback_data: "ws:n:" }]] };
+    if (!n) return { inline_keyboard: [[{ text: "✔ All finished · in Stock", callback_data: "ws:n:" }]] };
     return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
   };
   const kbPick = b => {
@@ -358,7 +363,6 @@ function register(app, ctx) {
     if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
     const g = groupOf(actor), fg = finGroupOf(actor);
     if (!g) return { ok: false, error: noGroup };
-    if (!fg) return { ok: false, error: "First choose the finishing group (Workshop page → Telegram groups → Finishing group)." };
     qty = Math.max(1, Math.min(parseInt(qty, 10) || 1, 20));
     const by = clip(actor?.name || "Admin", 60), measure = fmtSize(size) || c.size, custom = c.kind === "custom";
     capacity = clip(capacity, 40) || (c.sizeCaps || {})[measure] || c.capacity || "";
@@ -413,19 +417,7 @@ function register(app, ctx) {
   }
   async function completeBatch(cb, b, sel, who, answer) {
     const chosen = sel.map(i => b.pieces[i]).filter(Boolean);
-    if (b.stage === "workshop") { // workshop → finishing group (the chosen pieces become one finishing post)
-      if (!b.fin) { await answer("The finishing group is not set for this post.", true); return true; }
-      const fb = newBatch({ stage: "finishing", info: b.info, pieces: chosen.map(x => ({ id: x.id, code: x.code })), parent: b.id, by: who, key: b.key });
-      let buf = null; try { buf = b.info?.photo && typeof R().wsPhotoBuf === "function" ? await R().wsPhotoBuf(b.info.photo) : null; } catch {}
-      try { await botPost(b.fin, buf, batchCaption(fb), kbMain(fb)); }
-      catch (e) { delete db.batches[fb.id]; await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
-      for (const x of chosen) { x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.finBy = who; j.finAt = stamp(); } R().wsSetStage(x.id, "finishing", who); }
-      b.mode = "main"; b.sel = []; persist();
-      await editBatchMsg(cb, b, true);
-      await answer("✅ " + chosen.length + " piece" + (chosen.length === 1 ? "" : "s") + " sent to the finishing group");
-      return true;
-    }
-    let ok = 0, err = ""; // finishing → Stock
+    let ok = 0, err = ""; // v222: Finished product → Stock immediately
     for (const x of chosen) { const r = R().wsFinish(x.id, who); if (r.ok) { ok++; x.done = true; const j = db.jobs[x.id]; if (j) { j.stage = "done"; j.doneBy = who; j.doneAt = stamp(); } } else if (!err) err = r.error || "Could not finish."; }
     b.mode = "main"; b.sel = []; persist();
     await editBatchMsg(cb, b, true);
@@ -446,17 +438,6 @@ function register(app, ctx) {
     const mark = text => { if (chat && mid) ctx.tgApi.call("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text, callback_data: "ws:n:" }]] } }).catch(() => {}); };
     if (!job || !st) { await answer("This product was not found any more.", true); return true; }
     if (st.status !== "workflow") { await answer("Already done — this product is in " + (st.status === "stock" ? "Stock" : "the " + st.status + " list") + ".", true); mark("✔ Already in Stock"); return true; }
-    if (m[1] === "f") {
-      if (job.stage === "finishing") { await answer("Already sent to the finishing group."); mark("✔ Sent to finishing"); return true; }
-      const p = allProducts().find(x => x.id === id); if (!p) { await answer("Product not found.", true); return true; }
-      try { await botPost(job.fin, await productPhotoBuf(p), jobCaption(p, "finishing", 1, 1, who), jobButton("finishing", id)); }
-      catch (e) { await answer("Could not post in the finishing group: " + botFriendly(e), true); return true; }
-      job.stage = "finishing"; job.finBy = who; job.finAt = stamp(); persist();
-      R().wsSetStage(id, "finishing", who);
-      await answer("✅ Sent to the finishing group"); mark("✔ Finished product · sent to finishing (" + who + ")");
-      return true;
-    }
-    if (job.stage !== "finishing") { await answer("This product has not passed the workshop yet.", true); return true; }
     const r = R().wsFinish(id, who);
     if (!r.ok) { await answer(r.error || "Could not finish.", true); return true; }
     job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist();
@@ -575,7 +556,7 @@ function register(app, ctx) {
     const o = findOrder(req.body?.id);
     if (!o || !mineOnly(req.actor, o)) return res.json({ ok: false, error: "Order not found." });
     const r = await sendOrder(o, req.actor, { note: req.body?.note, again: !!req.body?.again });
-    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → finishing group ✅ Finished → Stock.` : undefined });
+    res.json({ ...view(req.actor), ok: r.ok, code: r.code, error: r.error, message: r.ok ? `✅ Order ${o.orderId || o.id} sent to the workshop group as product ${(r.codes || []).join(", ")}${r.model ? "-" + r.model : ""} (own Product ID). Next: workshop ✅ Finished product → Stock.` : undefined });
   });
   router.post("/sent/reset", (req, res) => { const k = keyOf(req.actor); db.admins[k] = { ...(db.admins[k] || {}), sentFrom: Date.now() }; persist(); res.json({ ...view(req.actor), ok: true, message: "✅ The Sent list now starts from now." }); });
   // ♻️ Restock: a Sold Out product returns to In Stock
@@ -692,7 +673,7 @@ function register(app, ctx) {
     const by = clip(req.actor?.name, 60), id = String(req.body?.id || ""), p = allProducts().find(x => x.id === id);
     const r = R().wsSoldOut(id, by, clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")");
     if (r.ok && !r.already) applyDelivery([id], req.body?.delivery, by);
-    if (r.ok && !r.already && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, (p?.code || r.code) + (p?.model ? "-" + p.model : ""), by); } catch {} }
+    if (r.ok && !r.already && typeof ctx.onSold === "function") { Promise.resolve().then(() => ctx.onSold(cust.id, (p?.code || r.code) + (p?.model ? "-" + p.model : ""), by)).catch(() => {}); }
     res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} marked Sold Out to ${clip(cust.name, 60)}.` : undefined });
   });
   router.post("/product/delete", async (req, res) => {
@@ -734,7 +715,7 @@ function register(app, ctx) {
       if (r.ok && !r.already) { done++; if (wasStock) { const p = byId.get(id); soldNames.push((p.code || "") + (p.model ? "-" + p.model : "")); } } else if (!r.ok && !err) err = r.error || "Could not advance.";
     }
     if (cust && soldNames.length) { const nowSold = new Set(allProducts().filter(p => p.status === "sold").map(p => p.id)); applyDelivery(selling.filter(id => nowSold.has(id)), req.body?.delivery, by); } // v194
-    if (cust && soldNames.length && typeof ctx.onSold === "function") { try { await ctx.onSold(cust.id, soldNames.join(", "), by); } catch (e) { console.warn("Products: customer info not updated:", e.message); } }
+    if (cust && soldNames.length && typeof ctx.onSold === "function") { Promise.resolve().then(() => ctx.onSold(cust.id, soldNames.join(", "), by)).catch(e => console.warn("Products: customer info not updated:", e.message)); }
     const word = { workshop: "now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
   });
