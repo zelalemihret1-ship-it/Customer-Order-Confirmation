@@ -3064,15 +3064,10 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     //   2) Telegram Business (the main admin's chat with the customer),
     //   3) ONLY if neither exists: the AMBAR bot (last resort, and the answer says so).
     // v193s: ONE message = the card + 3 buttons (✅ Confirm Order · ❌ Reject Order · 💬 Comment). Routes, in order:
-    //   1) Telegram Business (from the admin's own account), 2) the admin's account via the bot's inline mode, 3) (removed: the bot no longer sends the card),
+    //   v229 order: 1) the admin's own account via the bot's inline mode, 2) Telegram Business (backup), 3) (removed: the bot no longer sends the card),
     //   4) the card alone from the admin's account (no buttons possible) with the reason shown.
     let buttonsReason = "";
-    if (!order.sent && myConn) {
-      try {
-        const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
-        order.sender = "admin_business_account"; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with the 3 buttons)";
-      } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Business: " + (error.raw || error.message); }
-    }
+    // v229: the admin's OWN connected account goes FIRST (the card is sent by you); Telegram Business is only the backup.
     if (!order.sent && account?.ready) {
       try {
         const r = await sendCardViaUserAccount(order, cardImage.path);
@@ -3080,6 +3075,12 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
         order.sender = "admin_user_account"; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label + " (your Telegram account, with the 3 buttons)";
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
       } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Your account: " + (error.inlineError || error.message); }
+    }
+    if (!order.sent && myConn) {
+      try {
+        const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
+        order.sender = "admin_business_account"; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with the 3 buttons)";
+      } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Business: " + (error.raw || error.message); }
     }
     if (!order.sent && account?.ready) {
       try {
