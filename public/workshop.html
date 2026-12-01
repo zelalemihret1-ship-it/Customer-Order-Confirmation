@@ -61,6 +61,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .dg{flex:none;width:28px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.srow{background:#fff;border-radius:12px;transition:box-shadow .15s;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.srow input,.srow textarea{-webkit-user-select:text;user-select:text}
 .bigc .dgc{position:absolute;top:6px;left:6px;z-index:2;width:34px;height:34px;background:rgba(255,255,255,.92);border-radius:11px;box-shadow:0 2px 8px rgba(0,0,0,.18)}.it.srow{align-items:center}
 .gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
+.sw{position:relative;display:block;flex:none}.bigc .sw{width:100%}.sot{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;background:rgba(198,40,40,.92);color:#fff;font-weight:900;font-size:9px;letter-spacing:.4px;padding:2px 0;pointer-events:none;line-height:1.2}.bigc .sot{font-size:20px;padding:7px 0;letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -122,6 +123,7 @@ $("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x
 
 async function refresh(){const d=await api("/api/workshop/state");if(d&&d.ok){S=d;render();}else if(!S)$("out").innerHTML='<div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div>';}
 const when=v=>{const t=Date.parse(v||"");return Number.isFinite(t)?new Date(t).toLocaleDateString(undefined,{day:"2-digit",month:"short"})+" "+new Date(t).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";};
+const SW=(p,h)=>p&&p.status==="sold"?'<span class="sw">'+h+'<b class="sot">SOLD OUT</b></span>':h; // v222: SOLD OUT in bold on the product photo only
 const thumb=u=>u?'<img class="th" loading="lazy" src="'+esc(u)+'" alt="" onerror="this.outerHTML=\'<div class=th>🛋</div>\'">':'<div class="th">🛋</div>';
 const pthumb=p=>p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>';
 
@@ -131,7 +133,7 @@ function render(){
   $("gHint").textContent=S.group?"Ordered products are posted here by the AMBAR bot (it must be an admin of the group) with a “Finished product” button.":"Choose the Telegram group (and topic) of the workshop first.";
   $("gTest").style.display=S.group?"":"none";
   $("fgName").textContent=S.finGroup?S.finGroupName:"No finishing group chosen yet";
-  $("fgHint").textContent=S.finGroup?"When the workshop man presses “Finished product”, the product is posted here with a “Finished” button.":"Choose the Telegram group (and topic) of the finishing team.";
+  $("fgHint").textContent=S.finGroup?"Not needed any more: when the workshop man presses “Finished product”, the product goes to Stock immediately.":"Choose the Telegram group (and topic) of the finishing team.";
   $("fgTest").style.display=S.finGroup?"":"none";
   $("sgName").textContent=S.soldGroup?S.soldGroupName:"No Sold Out group chosen yet";
   $("sgHint").textContent=S.soldGroup?"Products sold from stock (Customer ID → Move → Readymade, Products → Sold) are posted here with the customer info.":"Choose the Telegram group (and topic) that receives the sold products.";
@@ -169,10 +171,10 @@ const sizesTxt=p=>(p.sizes&&p.sizes.length?p.sizes:(p.size?[p.size]:[])).map(z=>
 const hasCaps=p=>!!(p.sizeCaps&&Object.keys(p.sizeCaps).length);
 const cMeta=p=>[p.ptype,sizesTxt(p)&&("📏 "+sizesTxt(p)),p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),!hasCaps(p)&&p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
 const cardBtns=(p,custom)=>'<button class="btn sm" data-order="'+esc(p.id)+'">➕ Prepare</button><button class="btn sm sec" data-cedit="'+esc(p.id)+'">✏️</button>'+(custom?'<button class="btn sm sec" data-tostd="'+esc(p.id)+'">⬆️ Standard</button>':'')+'<button class="btn sm red" data-cdel="'+esc(p.id)+'">🗑</button>';
-const bigCard=(p,custom,sort)=>'<div class="bigc'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg dgc" title="Hold and move">⠿</span>':'')+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div><div class="btns">'+cardBtns(p,custom)+'</div></div></div>';
-const prodRow=(p,custom,sort)=>'<div class="it'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg" title="Hold and move">⠿</span>':'')+(p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>')+'<div class="mid"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div></div><div class="rt">'+cardBtns(p,custom)+'</div></div>';
+const bigCard=(p,custom,sort)=>'<div class="bigc'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg dgc" title="Hold and move">⠿</span>':'')+SW(p,(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>'))+'<div class="bd"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div><div class="btns">'+cardBtns(p,custom)+'</div></div></div>';
+const prodRow=(p,custom,sort)=>'<div class="it'+(sort?' srow':'')+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'" style="cursor:pointer">'+(sort?'<span class="dg" title="Hold and move">⠿</span>':'')+SW(p,(p.photo?thumb("/api/reports-photo/"+p.photo+".jpg"):'<div class="th">🛋</div>'))+'<div class="mid"><div class="t">'+esc(p.model)+'</div><div class="m">'+esc(cMeta(p))+'</div></div><div class="rt">'+cardBtns(p,custom)+'</div></div>';
 const pMeta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),p.capacity&&("👟 "+p.capacity),p.note].filter(Boolean).join(" · ")||"—";
-const stState=p=>p.status==="stock"?'<span class="pill ok">📦 In stock</span>':p.status==="sold"?'<span class="pill bad">🔴 Sold</span>':p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>';
+const stState=p=>p.status==="stock"?'<span class="pill ok">📦 In stock</span>':p.status==="sold"?'':p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>';
 function drawReady(){
   const custom=RTAB==="custom",q=Q.toLowerCase(),base=(S.catalog||[]).filter(p=>(p.kind==="custom")===custom),L=base.filter(p=>!q||[p.model,p.ptype,p.size,p.handle,p.color,p.material,p.capacity].join(" ").toLowerCase().includes(q));
   const ttl=custom?"Custom models":"Standard products",ic=custom?"🎨":"📦";
@@ -239,7 +241,7 @@ function reviewSheet(){
   $("rvGo").onclick=async()=>{
     if(BUSY)return;
     if(!S.group){fm("First choose the workshop group.","bad");return;}
-    if(!S.finGroup){fm("First choose the finishing group (📨 Telegram groups).","bad");return;}
+    
     for(const e of DRAFT){const c=catOf(e.id),rows=e.items.filter(r=>(parseInt(r.qty,10)||0)>0);
       if(!rows.length){fm(c.model+": type a quantity (or remove it).","bad");return;}
       if(rows.some(r=>!String(r.size).trim())){fm(c.model+": type the measurement.","bad");return;}}
@@ -254,7 +256,7 @@ function orderSheet(id,idx){
   const c=(S.catalog||[]).find(x=>x.id===id);if(!c)return;
   const E=(typeof idx==="number"&&DRAFT[idx]&&DRAFT[idx].id===id)?DRAFT[idx]:null; // editing a prepared product
   if(!S.group){say("First choose the workshop group.","bad");return;}
-  if(!S.finGroup){say("First choose the finishing group (📨 Telegram groups).","bad");return;}
+  
   const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom";
   open('<div class="hd"><b>'+(E?"✏️ Edit prepared product":"➕ Prepare for the workshop")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
@@ -422,7 +424,7 @@ function fm(t,k){const m=$("fMsg");if(m){m.className="msg "+k;m.textContent=t;}}
 // ── SENT LOG ────────────────────────────────────────────────────────────────
 function drawSent(){
   const sp=S.sentProducts||[],so=S.orders.filter(o=>o.sent&&Number(o.sentTs||0)>=Number(S.sentFrom||0)).slice().sort((a,b)=>Number(b.sentTs||0)-Number(a.sentTs||0)),bad=S.sent.filter(x=>!x.ok).slice(0,10);
-  const sCard=p=>VIEW==="large"?'<div class="bigc">'+(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>')+'<div class="bd"><div class="t">'+esc(p.code+(p.model?"-"+p.model:""))+(p.custom?' <span class="pill blue">🎨 Custom</span>':'')+'</div><div class="m">'+esc(pMeta(p))+'</div><div style="margin-bottom:4px">'+stState(p)+'</div><div class="hint" style="margin:0">📤 '+esc(p.sent.at||"")+' · '+esc(p.sent.by||"")+'</div></div></div>'
+  const sCard=p=>VIEW==="large"?'<div class="bigc">'+SW(p,(p.photo?'<img class="ph" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=ph>🛋</div>\'">':'<div class="ph">🛋</div>'))+'<div class="bd"><div class="t">'+esc(p.code+(p.model?"-"+p.model:""))+(p.custom?' <span class="pill blue">🎨 Custom</span>':'')+'</div><div class="m">'+esc(pMeta(p))+'</div><div style="margin-bottom:4px">'+stState(p)+'</div><div class="hint" style="margin:0">📤 '+esc(p.sent.at||"")+' · '+esc(p.sent.by||"")+'</div></div></div>'
     :'<div class="it">'+pthumb(p)+'<div class="mid"><div class="t">'+esc(p.code+(p.model?"-"+p.model:""))+(p.custom?' <span class="pill blue">🎨 Custom</span>':'')+'</div><div class="m">'+esc(pMeta(p))+'<br>📤 '+esc(p.sent.at||"")+' · '+esc(p.sent.by||"")+'</div></div><div class="rt">'+stState(p)+'</div></div>';
   $("out").innerHTML='<div class="card" style="padding:10px 15px"><div class="grp"><div style="font-size:12.5px;color:var(--muted)">Showing only what was sent <b>from now</b> on (since '+esc(S.sentFrom?new Date(S.sentFrom).toLocaleString():"the last reset")+').</div><button class="btn sm sec" data-reset="1">🔄 Start from now</button></div></div>'+
    '<div class="card"><h2>📤 Sent products <span class="pill ok">'+sp.length+'</span><span class="vt"><button data-view="list" class="'+(VIEW==="list"?"on":"")+'">☰ List</button><button data-view="large" class="'+(VIEW==="large"?"on":"")+'">▦ Large</button></span></h2><div class="hint">Every product sent to the workshop group, with its photo, info and where it is now (workshop → finishing → stock).</div>'+
