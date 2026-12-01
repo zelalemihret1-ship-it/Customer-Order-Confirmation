@@ -50,6 +50,11 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;justify-content:space-between;z-index:20;box-shadow:0 -8px 24px rgba(16,24,40,.08)}.bar.on{display:flex}
 #gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
+.it[data-id]{cursor:pointer}.it[data-id]:active{background:#f6faf8}
+.ethov{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}.ethcal{background:#fff;border-radius:18px;width:100%;max-width:340px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ethhd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}.ethhd b{flex:1;text-align:center;font-size:15px}.ethhd button{border:0;padding:8px 14px;background:var(--brand);color:#fff;border-radius:10px;font-size:16px;line-height:1;cursor:pointer}
+.ethgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ethgrid .dw{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
+.ethgrid button.dy{border:0;padding:0;height:38px;border-radius:10px;background:#f2f5f4;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}.ethgrid button.dy.td{box-shadow:inset 0 0 0 2px var(--gold)}.ethgrid button.dy.sel{background:var(--brand);color:#fff}.ethgrid button.dy:disabled{opacity:.3;cursor:default}
 .dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 </style>
 </head>
@@ -132,26 +137,59 @@ function row(p){
 }
 function chooserRow(p){
   const cu=p.customer||{};
-  return '<div class="it">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+'</div><div class="m">'+esc([p.ptype,p.desc].filter(Boolean).join(" · "))+(cu.name?'<br>👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+'</div></div>'+
+  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+'</div><div class="m">'+esc([p.ptype,p.desc].filter(Boolean).join(" · "))+(cu.name?'<br>👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+'</div></div>'+
     '<div class="rt"><button class="btn sm" data-dv="'+esc(p.id)+'" type="button">🚚 Delivery</button></div></div>';
 }
 const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)return x;}return (S.chooser||[]).find(i=>i.id===id);};
 
 // ── send to driver ──
 const pad2=n=>String(n).padStart(2,"0");
-function dDef(p){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||p.deliveryDate||"");if(m&&+m[1]>=2024)return m[0];const n=new Date();return n.getFullYear()+"-"+pad2(n.getMonth()+1)+"-"+pad2(n.getDate());}
-function tDef(p){return p.whenTime||"09:00";}
+// 🇪🇹 Ethiopia time + Ethiopian calendar (whatever the phone's own clock/zone says)
+const EAT="Africa/Addis_Ababa",EM=["Meskerem","Tikimt","Hidar","Tahsas","Tir","Yekatit","Megabit","Miazia","Ginbot","Sene","Hamle","Nehase","Pagume"],EDOW=["Su","Mo","Tu","We","Th","Fr","Sa"];
+function ethNow(){const o={};try{new Intl.DateTimeFormat("en-CA",{timeZone:EAT,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date()).forEach(x=>o[x.type]=x.value);}catch{const n=new Date(Date.now()+3*3600000);return{date:n.toISOString().slice(0,10),time:n.toISOString().slice(11,16)};}
+  return{date:o.year+"-"+o.month+"-"+o.day,time:(o.hour==="24"?"00":o.hour)+":"+o.minute};}
+function gregToEth(y,m,d){const a=Math.floor((14-m)/12),yy=y+4800-a,mm=m+12*a-3,jdn=d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-Math.floor(yy/100)+Math.floor(yy/400)-32045,r=(jdn-1723856)%1461,n=(r%365)+365*Math.floor(r/1460);return{y:4*Math.floor((jdn-1723856)/1461)+Math.floor(r/365)-Math.floor(r/1460),m:Math.floor(n/30)+1,d:(n%30)+1};}
+const ethJdn=(y,m,d)=>1723856+365*y+Math.floor(y/4)+30*m+d-31;
+function ethToGreg(y,m,d){const j=ethJdn(y,m,d),a=j+32044,b=Math.floor((4*a+3)/146097),c=a-Math.floor(146097*b/4),dd=Math.floor((4*c+3)/1461),e=c-Math.floor(1461*dd/4),mm=Math.floor((5*e+2)/153);return(100*b+dd-4800+Math.floor(mm/10))+"-"+pad2(mm+3-12*Math.floor(mm/10))+"-"+pad2(e-Math.floor((153*mm+2)/5)+1);}
+const ethDays=(y,m)=>m<13?30:(y%4===3?6:5),ethWday=(y,m,d)=>(ethJdn(y,m,d)+1)%7;
+const gTxt=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";};
+function ethTxt(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");if(!m)return"Select date";const e=gregToEth(+m[1],+m[2],+m[3]);return EM[e.m-1]+" "+e.d+", "+e.y;}
+function dDef(p){const today=ethNow().date;let v="";
+  const a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||""),b=/^(\d{4})\/(\d{2})\/(\d{2})/.exec(p.deliveryDate||""),c=/^(\d{4})-(\d{2})-(\d{2})/.exec(p.deliveryDate||"");
+  if(a&&+a[1]>=2024)v=a[0];else if(b&&+b[1]<2100)v=ethToGreg(+b[1],+b[2],+b[3]);else if(c&&+c[1]>=2024)v=c[0].slice(0,10);
+  return v&&v>=today?v:today;}
+function tDef(p){return p.whenTime||ethNow().time;}
+// Ethiopian-calendar day picker (days before today in Ethiopia are not selectable)
+function ethPicker(cur,onPick){
+  const today=ethNow().date,tm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(today),te=gregToEth(+tm[1],+tm[2],+tm[3]);
+  const cm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(cur||""),se=cm?gregToEth(+cm[1],+cm[2],+cm[3]):te;
+  let vy=se.y,vm=se.m;const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
+  const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
+  const draw=()=>{let h='<div class="ethhd"><button type="button" id="ePrev">‹</button><b>'+EM[vm-1]+' '+vy+'</b><button type="button" id="eNext">›</button></div><div class="ethgrid">'+EDOW.map(n=>'<div class="dw">'+n+'</div>').join("");
+    for(let i=0;i<ethWday(vy,vm,1);i++)h+='<div></div>';
+    for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+(g<today?" disabled":"")+'>'+d+'</button>';}
+    h+='</div><div class="btns"><button type="button" class="btn sm gold" id="eToday">Today</button><button type="button" class="btn sm sec" id="eClose">Close</button></div>';cal.innerHTML=h;
+    $("ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};$("eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
+    $("eToday").onclick=()=>{onPick(today);shut();};$("eClose").onclick=shut;
+    cal.querySelectorAll(".dy").forEach(b=>b.onclick=()=>{onPick(b.dataset.g);shut();});};
+  draw();document.body.appendChild(ov);}
 function sendSheet(p){
   const cu=p.customer||{};
   open('<div class="hd"><b>🚚 Send to driver</b><button class="x" type="button">✕</button></div>'+
    '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
    '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
-   '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — fill both</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
-   '<div style="display:flex;gap:8px;margin-top:6px"><input type="date" id="drDate" value="'+esc(dDef(p))+'" style="flex:1.3;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"><input type="time" id="drTime" value="'+esc(tDef(p))+'" style="flex:1;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"></div>'+
+   '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
+   '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small></span><span>📅</span></button>'+
+   '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span style="font-size:20px">🕒</span><input type="time" id="drTime" value="'+esc(tDef(p))+'" style="flex:1;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;min-width:0"></div>'+
+   '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button></div>');
-  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),dd=$("drDate").value,tt=$("drTime").value;
-    if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drDate"))($("drDate").value?$("drTime"):$("drDate")).style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
+  let dd=dDef(p);
+  const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
+  const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
+  $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),tt=$("drTime").value;
+    if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drTime"))$("drTime").style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
     const d=await api("/api/driver/send",{id:p.id,note,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
 }
 // ── ✅ Delivered from the mini app ──
@@ -167,6 +205,7 @@ function deliverySheet(p){
   $("sheet").querySelectorAll("[data-dt]").forEach(el=>el.onclick=async()=>{const v=el.dataset.dt;close();take(await api("/api/driver/delivery",{id:p.id,type:v==="SELF"?"Self Pick Up":"By Ambar Delivery",service:v==="SELF"?"Economy":v}));});
 }
 $("out").addEventListener("click",e=>{
+  if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):sendSheet(p);}return;}} // tap the product → choose date & time (Ethiopia) → send
   const s=e.target.closest("[data-send]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
   if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
   if(s){const p=find(s.dataset.send);if(p)sendSheet(p);}
