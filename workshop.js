@@ -100,7 +100,7 @@ function register(app, ctx) {
   const customerOfOrder = o => customerById(o.customerId || (typeof ctx.customerIdFor === "function" ? ctx.customerIdFor(o) : "")) || null;
   const findOrder = id => (ctx.getOrders() || []).find(o => String(o.id) === String(id));
   // v194: when a product is marked Sold Out the admin may choose how the customer gets it → "By Ambar Delivery" products appear in Home → Driver
-  const applyDelivery = (ids, delivery, by) => { if (!delivery || typeof ctx.setSoldDelivery !== "function") return; for (const id of ids) { try { ctx.setSoldDelivery(id, delivery, by); } catch (e) { console.warn("Workshop: delivery choice not saved:", e.message); } } };
+  const applyDelivery = (ids, delivery, by) => { if (!delivery || typeof ctx.setSoldDelivery !== "function") return; for (const id of ids) { try { ctx.setSoldDelivery(id, { ...delivery, pay: delivery.pay && delivery.pay[id] }, by); } catch (e) { console.warn("Workshop: delivery choice not saved:", e.message); } } };
   const log = (actor, kind, title, ref, customer, ok, error) => { db.sent.push({ id: uid(), at: stamp(), ts: Date.now(), by: clip(actor?.name || "Admin", 60), key: keyOf(actor), kind, title: clip(title, 100), ref: clip(ref, 80), customer: clip(customer, 80), ok: !!ok, error: clip(error, 200) }); if (db.sent.length > 400) db.sent.splice(0, db.sent.length - 400); persist(); };
 
   // ── Telegram groups: @username · group id (-100…) · t.me link, + optional forum TOPIC ───────
@@ -194,6 +194,8 @@ function register(app, ctx) {
   }
   function readymadeCaption(p, cust, note) {
     const L = ["<b>AMBAR FURNITURE</b>", p.custom ? "🎨 <b>CUSTOM PRODUCT</b>" : "📦 <b>READYMADE PRODUCT</b> · STANDARD", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : "", "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : "", p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : "", p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : "", p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : "", p.note ? "📝 " + esc(clip(p.note, 200)) : "", ...custLines(cust, null)];
+    const nn = v => Math.max(0, Number(v) || 0), pl = pay && typeof pay === "object" ? [nn(pay.total) > 0 ? "🏷 Product balance: " + nn(pay.total) + " Birr" : false, nn(pay.advance) > 0 ? "💵 Advance: " + nn(pay.advance) + " Birr" : false, pay.balance !== undefined && pay.balance !== "" ? "💰 Remaining balance: " + nn(pay.balance) + " Birr" : false, nn(pay.fee) > 0 ? "🚚 Delivery fee: " + nn(pay.fee) + " Birr" : false].filter(Boolean) : [];
+    if (pl.length) L.push("", ...pl); // v220
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
     return capLines([...L, ...tail], 1000);
   }
@@ -204,7 +206,7 @@ function register(app, ctx) {
     return capLines(L, 1000);
   }
   const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
-  function soldCaption(p, cust, note, by) {
+  function soldCaption(p, cust, note, by, pay) {
     const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
     return capLines([...L, ...tail, "", "Sold by " + esc(clip(by, 60))], 1000);
@@ -291,7 +293,7 @@ function register(app, ctx) {
     for (const p of list) {
       if (sent || err) await wait(700);
       const buf = await productPhotoBuf(p);
-      try { await post(actor, g, buf, soldCaption(p, cust, note, by)); }
+      try { await post(actor, g, buf, soldCaption(p, cust, note, by, delivery && delivery.pay && delivery.pay[p.id])); }
       catch (e) { err = e.message; log(actor, "sold", p.model || p.desc || "Product", p.code, cust.name, false, e.message); continue; }
       sent++; sentNames.push((p.code || "") + (p.model ? "-" + p.model : ""));
       const r = typeof R().wsSoldOut === "function" ? R().wsSoldOut(p.id, by, who) : { ok: false, error: "Reports is not ready." };
