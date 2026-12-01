@@ -22,7 +22,8 @@ svg.i{width:20px;height:20px}
 header{background:radial-gradient(120% 140% at 85% -20%,#2a8a6c 0%,transparent 55%),linear-gradient(160deg,var(--brand),var(--brand2));color:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) 20px 66px}
 .top{max-width:760px;margin:auto;display:flex;align-items:center;gap:14px}
 .logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(150deg,#ffe58f,#e0a21a);color:#5a3a00;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;box-shadow:0 8px 14px rgba(0,0,0,.3),inset 0 2px 2px rgba(255,255,255,.7),inset 0 -4px 6px rgba(120,70,0,.3)}
-.top .ttl{min-width:0}
+.top .ttl{min-width:0;flex:1}
+.qrc{flex:none;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;margin-left:auto}.qrc svg{width:24px;height:24px}
 .logo{position:relative;overflow:hidden;flex:none}
 .logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .logo.has span{display:none}
@@ -239,7 +240,7 @@ button.tile{appearance:none}
 <div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
 <div id="gate"><div class="panel"><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your administrator access…</p></div></div>
 
-<header><div class="top"><div class="logo" id="logo" role="button" aria-label="Logo"><span id="logoA">A</span><img id="logoImg" alt="" hidden><i class="logoEdit" id="logoEdit" hidden>📷</i></div><input type="file" id="logoFile" accept="image/*" hidden><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div>
+<header><div class="top"><div class="logo" id="logo" role="button" aria-label="Logo"><span id="logoA">A</span><img id="logoImg" alt="" hidden><i class="logoEdit" id="logoEdit" hidden>📷</i></div><input type="file" id="logoFile" accept="image/*" hidden><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div><a class="qrc hide" id="qrTile" href="/qrlabels.html" title="QR Labels" aria-label="QR Labels"><svg viewBox="0 0 64 64"><use href="#d-qr"/></svg></a>
   </div></header>
 
 <main>
@@ -247,8 +248,6 @@ button.tile{appearance:none}
   <a class="matAlert" id="matAlert" href="/material.html"></a>
 
 
-
-  <a class="big hide" id="qrTile" href="/qrlabels.html" style="flex-direction:row;align-items:center;min-height:0;margin-bottom:12px"><svg class="d3" viewBox="0 0 64 64"><use href="#d-qr"/></svg><div><b>🏷 QR Labels</b><span class="d">Order label · Customer ID · Order ID · Product ID — and readymade product labels</span></div></a>
 
   <div class="duo">
     <a class="big first" data-perm="orders" href="/orders.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Customer Order Confirmation</b><span class="d">Create an order card and send it</span></div></a>
