@@ -195,8 +195,6 @@ function sendSheet(p){
    '<div class="hint keep" style="margin-top:10px"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+')':'')+'</div>'+
    '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
    '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drTimeTxt"></b><small>Tap to choose the time</small></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
-   '<div class="btns" style="margin-top:8px" id="drDayChips"><button type="button" class="btn sm sec" data-add="0">Today</button><button type="button" class="btn sm sec" data-add="1">Tomorrow</button><button type="button" class="btn sm sec" data-add="2">In 2 days</button><button type="button" class="btn sm sec" data-add="7">Next week</button></div>'+
-   '<div class="btns" style="margin-top:6px" id="drTimeChips">'+["08:00","09:00","10:00","12:00","14:00","16:00"].map(t=>'<button type="button" class="btn sm sec" data-tm="'+t+'">'+t+'</button>').join("")+'</div>'+
    '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
@@ -204,11 +202,8 @@ function sendSheet(p){
   const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
   const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
   $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
-  const addDays=(iso,n)=>{const d=new Date(iso+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
-  $("drDayChips").onclick=e=>{const b=e.target.closest("[data-add]");if(b){dd=addDays(ethNow().date,+b.dataset.add);showD();}};
   const showT=()=>{$("drTimeTxt").textContent=fmt12($("drTime").value)||"Select time";};showT();
   $("drTimeBtn").onclick=()=>timePicker($("drTime").value,v=>{$("drTime").value=v;showT();});
-  $("drTimeChips").onclick=e=>{const b=e.target.closest("[data-tm]");if(b){$("drTime").value=b.dataset.tm;showT();}};
   $("drSave").onclick=async()=>{if(BUSY)return;const tt=$("drTime").value;if(!dd||!tt){fm("Choose the date and the time first.","bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
   $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),tt=$("drTime").value;
     if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drTime"))$("drTime").style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
