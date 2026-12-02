@@ -70,6 +70,18 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
 <header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🧱 Material</h1><div class="sub" id="sub">Cut · Add · Edit materials</div></div></div></header>
 <main>
+  <div class="card" id="sendCard" style="display:none;padding:10px 12px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="sendNow" type="button" title="Send ✂️ ➕ buttons to the group" style="font-size:22px;padding:8px 18px;margin:0">📤</button>
+      <span id="sendWarn" style="display:none;font-size:22px;cursor:pointer" role="button">⚠️</span>
+      <div id="sendDaily" style="display:flex;align-items:center;gap:8px;margin-left:auto">
+        <span style="font-size:22px">🔁</span>
+        <input class="chk" type="checkbox" id="dailyOn" style="width:26px;height:26px;margin:0">
+        <span id="dailyTimeRow" style="display:none;align-items:center;gap:6px"><span style="font-size:20px">🕗</span><input type="time" id="dailyTime" value="08:00" style="border:1.5px solid #e1e5eb;border-radius:12px;padding:8px 10px;font-size:15px;background:#fbfcfd;font-family:inherit"><button class="btn sm sec" id="dailySave" type="button" style="font-size:18px;margin:0">💾</button></span>
+      </div>
+    </div>
+  </div>
+
   <div class="msg" id="msg"></div>
 
   <div class="alert" id="alert"></div>
@@ -84,18 +96,6 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
     <div id="setBody" style="display:none;margin-top:10px"><div class="grp"><div><b id="cgName">—</b><div class="hint" style="margin:2px 0 0">Telegram group topic where confirmation requests are posted (Approve / Reject). Nothing is sent to private chats.</div></div><div class="btns" style="margin:0"><button class="btn sm" id="cgPick">Choose group</button><button class="btn sm sec" id="cgTest">Send test</button></div></div>
     <div class="hint" style="margin-top:14px;font-weight:700">Who can Cut / Add / Edit</div>
     <div id="rights"></div>
-    </div>
-  </div>
-
-  <div class="card" id="sendCard" style="display:none">
-    <h2>📤 Send</h2>
-    <div class="hint keep">Posts the material list with <b>✂️ Cut</b> and <b>➕ Add</b> buttons in the group topic.</div>
-    <div class="btns" style="margin-top:6px"><button class="btn" id="sendNow" type="button">📤 Send now</button></div>
-    <div id="sendDaily" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      <div class="grp"><div><b>🔁 Send daily</b> <span class="pill" id="dailyPill">OFF</span></div>
-        <label style="display:flex;align-items:center;gap:8px;margin:0"><span id="dailyLbl" style="font-size:13px;font-weight:700">Off</span><input class="chk" type="checkbox" id="dailyOn" style="width:26px;height:26px"></label></div>
-      <div id="dailyTimeRow" style="display:flex;gap:8px;align-items:flex-end;margin-top:6px"><div style="flex:1"><label>Time every day</label><input type="time" id="dailyTime" value="08:00" style="width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;font-family:inherit"></div><button class="btn sm sec" id="dailySave" type="button">Save time</button></div>
-      <div class="hint keep" id="sendLast" style="margin-top:8px"></div>
     </div>
   </div>
 
@@ -314,19 +314,19 @@ async function multiSend(){
 $("mCut").onclick=()=>multiSheet("cut");$("mAdd").onclick=()=>multiSheet("add");
 
 
-// ── v237 SEND: now · daily on/off + time ──
+// ── v237/v238 SEND (top of page, emoji only): 📤 now · 🔁 daily on/off · 🕗 time · 💾 save ──
 function drawSend(){
   const sd=S.send||{},owner=S.me.owner,anyAcc=owner||S.can.cut||S.can.add||S.can.edit;
   $("sendCard").style.display=anyAcc?"":"none";if(!anyAcc)return;
-  $("sendNow").disabled=!S.confirmGroup;
-  $("sendDaily").style.display=owner?"":"none";
-  const on=!!sd.daily;$("dailyOn").checked=on;$("dailyLbl").textContent=on?"On":"Off";
-  $("dailyPill").textContent=on?"ON · "+sd.time:"OFF";$("dailyPill").className="pill "+(on?"ok":"");
+  $("sendNow").disabled=!S.confirmGroup;$("sendWarn").style.display=S.confirmGroup?"none":"";
+  $("sendDaily").style.display=owner?"flex":"none";
+  const on=!!sd.daily;$("dailyOn").checked=on;
   if(document.activeElement!==$("dailyTime"))$("dailyTime").value=sd.time||"08:00";
   $("dailyTimeRow").style.display=on?"flex":"none";
-  $("sendLast").textContent=(S.confirmGroup?"":"⚠️ Choose the group first (Settings → Choose group). ")+(sd.lastAt?"Last sent: "+sd.lastAt+(sd.lastBy?" · "+sd.lastBy:""):"Not sent yet.");
+  $("sendNow").title=sd.lastAt?"Last sent: "+sd.lastAt+(sd.lastBy?" · "+sd.lastBy:""):"Not sent yet";
 }
-$("sendNow").onclick=async()=>{if(BUSY)return;BUSY=true;const b=$("sendNow");b.disabled=true;b.textContent="Sending…";const d=await api("/api/material/send/now",{});BUSY=false;b.textContent="📤 Send now";take(d);};
+$("sendWarn").onclick=()=>say("Choose the group first (Settings → Choose group).","warn");
+$("sendNow").onclick=async()=>{if(BUSY)return;BUSY=true;const b=$("sendNow");b.disabled=true;b.textContent="⏳";const d=await api("/api/material/send/now",{});BUSY=false;b.textContent="📤";take(d);};
 $("dailyOn").onchange=async()=>{const d=await api("/api/material/send/settings",{daily:$("dailyOn").checked,time:$("dailyTime").value});take(d);};
 $("dailySave").onclick=async()=>{take(await api("/api/material/send/settings",{time:$("dailyTime").value}));};
 
