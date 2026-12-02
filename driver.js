@@ -427,6 +427,10 @@ function register(app, ctx) {
   // Home badge (any admin who has the Driver section)
   app.get("/api/driver-badge", requireAccess, (req, res) => hasPerm(req.actor, "driver") ? res.json({ ok: true, ...badgeCount() }) : res.status(403).json({ ok: false }));
 
-  return { load, handleCallback, setDelivery };
+  // v231 START ALL NEW: delivery choices + driver records of the erased products are cleared; the driver / delivered Telegram groups are kept.
+  const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items }));
+  async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; await persist(); return n; }
+  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; await persist(); return true; }
+  return { load, handleCallback, setDelivery, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
