@@ -286,6 +286,8 @@ button.tile{appearance:none}
     <a class="list" href="/groups.html" style="display:block;margin-bottom:14px;text-decoration:none;color:inherit">
       <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Order confirmation</b><span class="d" id="tcOrder">⚪ Checking…</span></div><div class="chev">›</div></div>
       <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-star"/></svg><div><b>Customer rating</b><span class="d" id="tcRate">⚪ Checking…</span></div><div class="chev">›</div></div>
+      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Paid in full topic</b><span class="d" id="tcPaid">⚪ Checking…</span></div><div class="chev">›</div></div>
+      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Confirmed / Rejected topic</b><span class="d" id="tcDecision">⚪ Checking…</span></div><div class="chev">›</div></div>
     </a>
   </div>
 
@@ -450,7 +452,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
 async function chk(){const a=document.getElementById("tcOrder"),b=document.getElementById("tcRate");if(!a)return;a.textContent=b.textContent="⚪ Checking…";
- try{const r=await fetch("/api/notify-groups/status");const d=await r.json();if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);}else{a.textContent=b.textContent="🔒 "+((d&&d.error)||"Could not check");}}catch(e){a.textContent=b.textContent="🔴 Could not check";}}
+ try{const r=await fetch("/api/notify-groups/status");const d=await r.json();if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);put("tcPaid",d.paid||{state:"none",text:"Not assigned"});put("tcDecision",d.decision||{state:"none",text:"Not assigned"});}else{a.textContent=b.textContent="🔒 "+((d&&d.error)||"Could not check");}}catch(e){a.textContent=b.textContent="🔴 Could not check";}}
 document.addEventListener("DOMContentLoaded",()=>{const bt=document.getElementById("tcBtn");if(bt)bt.onclick=chk;chk();});})();
 </script>
 <script src="/emoji.js?v=197" defer></script>
