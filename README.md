@@ -89,6 +89,8 @@ An admin can connect their own Telegram account (QR login via the `telegram` MTP
 |---|---|---|---|
 | 🧾 **Order confirmation group** | original main admin | Setup & Checks → Assigned Telegram groups | The order card's cross-check copy with **💰 Paid in full** and ✏️ Edit order, the customer's answer (confirmed / rejected), comments, edits, paid-in-full notices |
 | ⭐ **Rating group** | original main admin | Setup & Checks → Assigned Telegram groups | Every new customer rating (stars, order, customer, comment) |
+| 💰 **Paid in full topic** | original main admin | Home → Telegram groups · Setup & Checks | A notice each time an admin records an order as paid in full (own unique topic, posted from the admin's **own Telegram account**, never the bot) |
+| ✅❌ **Confirmed / Rejected topic** | original main admin | Home → Telegram groups · Setup & Checks | The customer's confirm / reject (with comment) (own unique topic, posted from the admin's **own Telegram account**, never the bot) |
 | Workshop group (+ topic) | each admin | Workshop → 📨 Telegram groups | Products and orders for production |
 | Finishing group (+ topic) | each admin | Workshop → 📨 Telegram groups | Finished-product posts |
 | Sold Out group (+ topic) | each admin | Workshop → 📨 Telegram groups | Products sold from stock, with the customer's info |
