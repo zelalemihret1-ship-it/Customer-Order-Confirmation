@@ -3872,7 +3872,7 @@ const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders:
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
 const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
-const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, getAppAdmins: () => appAdmins });
+const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, publicBaseUrl: PUBLIC_BASE_URL, getAppAdmins: () => appAdmins });
 // ── v191 START FROM ZERO + BACKUP ───────────────────────────────────────────────────────────────────────────────
 // Erases the workshop side only: Reports data (products · stock · sold · materials · movements), Workshop models / sent list / jobs, material edit requests.
 // NEVER touched: Customer Order Confirmation (orders), Customer ID, First Greeting, Customer Rating, Weekly Story, admins, Telegram groups, Google Sheet link.
@@ -4018,7 +4018,7 @@ if (require.main === module) app.listen(PORT, "0.0.0.0", () => {
     await reportsModule.load(); // the reports Google Sheet link comes back by itself
     await workshopModule.load(); // each admin's workshop group
     await driverModule.load(); // v194: driver / delivered groups + what was sent to the driver
-    await materialModule.load(); // pending material edit requests
+    await materialModule.start(); // pending material edit requests + daily send timer
     await ratingModule.load(); ratingModule.start(); // customer rating links (sent after delivery)
     await storyPlanner.start(); // weekly story scheduler (one photo per day, never repeated)
     await tgApi.configureWebhook();
