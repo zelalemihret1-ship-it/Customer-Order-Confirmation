@@ -1,3 +1,4 @@
+// v238: 📤 Send posts ONLY the ✂️ Cut / ➕ Add buttons (no list); pressing one opens a button wizard in the person's private chat: material type → material → quantity 1-100 → ➕ Add another material → ✅ OK.
 // v237: 📤 Send section — post the material list with ✂️ Cut / ➕ Add buttons in the group topic: Send now, or every day (on / off + time).
 // v236: the main admin's own movements (cut / add / new / edit) are posted in the selected group topic as well.
 // v178: ALERT to the main admin (Telegram message with ✅ Approve / ❌ Reject buttons + red alert on Home and on the Material page) · the sender sees ⏳ Waiting confirmation and gets a Telegram message when it is decided.
@@ -113,24 +114,9 @@ function register(app, ctx) {
   const postMove = (icon, lines, who) => tgSend([icon, "", ...lines.map(esc), "", "👤 " + esc(who) + " · " + esc(stamp())].join("\n"));
   // ── v237 SEND: the material list + ✂️ Cut / ➕ Add buttons posted in the group topic — by hand (📤 Send now) or every day (on / off) ──
   const localNow = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { date: g.slice(0, 10), time: g.slice(11, 16) }; };
-  function stockText() {
-    const r = reports(), L = ["📦 <b>MATERIAL STOCK</b>", esc(stamp()), ""];
-    const groups = (r.groups || []).slice(); for (const m of r.materials) if (!groups.includes(m.group)) groups.push(m.group);
-    let low = 0;
-    for (const g of groups) {
-      const items = r.materials.filter(m => m.group === g); if (!items.length) continue;
-      L.push("<b>" + esc(g) + "</b>");
-      for (const m of items) { const isLow = m.min > 0 && m.qty <= m.min; if (isLow) low++; L.push((isLow ? "🔴 " : "▫️ ") + esc(m.name + (m.type ? " " + m.type : "")) + " — <b>" + esc(fnum(m.qty)) + "</b> " + esc(m.unit || "pcs") + (isLow ? " · LOW" : "")); }
-      L.push("");
-    }
-    if (!r.materials.length) L.push("No materials yet.", "");
-    if (low) L.push("⚠️ " + low + " material" + (low === 1 ? " is" : "s are") + " low.", "");
-    L.push("Press ✂️ Cut or ➕ Add to open the Material page.");
-    return L.join("\n");
-  }
   async function sendButtons(who) {
     if (!cg()) return { ok: false, error: "Choose the group first (Settings → Choose group)." };
-    const r = await tgSend(stockText(), { inline_keyboard: [[{ text: "✂️ Cut", callback_data: "mat:open:cut" }, { text: "➕ Add", callback_data: "mat:open:add" }]] });
+    const r = await tgSend("📦", { inline_keyboard: [[{ text: "✂️ Cut", callback_data: "mat:open:cut" }, { text: "➕ Add", callback_data: "mat:open:add" }]] });
     if (!r) return { ok: false, error: "The AMBAR bot could not post there. Add the bot to the group (as admin) and check the topic." };
     db.send.lastAt = stamp(); db.send.lastBy = who || ""; db.send.lastDate = localNow().date; persist();
     return { ok: true };
@@ -145,20 +131,93 @@ function register(app, ctx) {
     try { const r = await sendButtons("Daily send"); if (!r.ok) console.warn("Material daily send:", r.error); } catch (e) { console.warn("Material daily send:", e.message); } finally { sending = false; }
   }
   const start = async () => { await load(); if (!timer) { timer = setInterval(dailyTick, 30000); setTimeout(dailyTick, 20000); } };
-  // 🔘 ✂️ Cut / ➕ Add pressed in the group → the bot sends the person a private "Open Material" button
+  // 🔘 v238: ✂️ Cut / ➕ Add pressed in the group → a BUTTON wizard opens in the person's private chat with the bot:
+  //   material type → material → quantity 1-100 → ➕ Add another material (repeat) → ✅ OK (applies every line, same rules / confirmation as the page).
+  const WZ = new Map(); // telegram user id → { act, rows:[{id,name,unit,qty}], step, groups, g, page, chat, mid, at }
+  const mname = m => m.name + (m.type ? " " + m.type : "");
+  const wzGroupList = () => { const r = reports(), g = (r.groups || []).slice(); for (const m of r.materials) if (!g.includes(m.group)) g.push(m.group); return g.filter(x => r.materials.some(m => m.group === x)); };
+  const wzActor = cb => {
+    const from = String(cb.from?.id || ""), name = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Admin";
+    if (owners().includes(from)) return { name, telegramId: from, role: "owner" };
+    const ad = adminList().find(x => String(x.telegramId) === from);
+    return ad ? { name: clip(ad.name, 60) || name, telegramId: from, role: "admin", perms: ["material"] } : null;
+  };
+  const wzHead = w => (w.act === "cut" ? "✂️ <b>Cut</b>" : "➕ <b>Add</b>") + (w.rows.length ? "\n\n" + w.rows.map((x, i) => `${i + 1}. ${esc(x.name)} — ${w.act === "cut" ? "cut " : "+"}${fnum(x.qty)} ${esc(x.unit)}`).join("\n") : "");
+  const wzBtns = (...rows) => ({ inline_keyboard: rows.filter(r => r.length) });
+  const wzCancel = { text: "❌ Cancel", callback_data: "mat:w:x" };
+  function wzScreen(w) {
+    const nav = (back) => [...(back ? [{ text: "⬅️ Back", callback_data: "mat:w:back" }] : []), wzCancel];
+    if (w.step === "type") {
+      w.groups = wzGroupList();
+      const row = []; const rows = [];
+      w.groups.forEach((g, i) => { row.push({ text: g, callback_data: "mat:w:g:" + i }); if (row.length === 2) rows.push(row.splice(0)); });
+      if (row.length) rows.push(row);
+      return { text: wzHead(w) + "\n\nChoose the material type:", markup: wzBtns(...rows, nav(w.rows.length > 0)) };
+    }
+    if (w.step === "mat") {
+      const items = reports().materials.filter(m => m.group === w.groups[w.g]);
+      return { text: wzHead(w) + "\n\n<b>" + esc(w.groups[w.g] || "") + "</b> — choose the material:", markup: wzBtns(...items.map(m => [{ text: `${mname(m)} · ${fnum(m.qty)} ${m.unit || "pcs"}`.slice(0, 60), callback_data: "mat:w:m:" + m.id }]), nav(true)) };
+    }
+    if (w.step === "qty") {
+      const pg = w.page, nums = []; for (let n = pg * 20 + 1; n <= pg * 20 + 20; n++) nums.push({ text: String(n), callback_data: "mat:w:q:" + n });
+      const rows = []; for (let i = 0; i < nums.length; i += 5) rows.push(nums.slice(i, i + 5));
+      const pager = []; if (pg > 0) pager.push({ text: `◀️ ${pg * 20 - 19}–${pg * 20}`, callback_data: "mat:w:p:" + (pg - 1) }); if (pg < 4) pager.push({ text: `${pg * 20 + 21}–${pg * 20 + 40} ▶️`, callback_data: "mat:w:p:" + (pg + 1) });
+      return { text: wzHead(w) + `\n\n<b>${esc(w.cur.name)}</b> (${w.act === "cut" ? "available" : "now"}: ${fnum(w.cur.stock)} ${esc(w.cur.unit)})\nHow many? (1–100)`, markup: wzBtns(...rows, pager, nav(true)) };
+    }
+    return { text: wzHead(w) + "\n\nAdd another material, or press OK.", markup: wzBtns([{ text: "➕ Add another material", callback_data: "mat:w:more" }, { text: "✅ OK", callback_data: "mat:w:ok" }], [{ text: "↩️ Remove last", callback_data: "mat:w:rm" }, wzCancel]) };
+  }
+  async function wzShow(cb, w) {
+    const sc = wzScreen(w);
+    await ctx.tgApi.call("editMessageText", { chat_id: w.chat, message_id: w.mid, text: sc.text, parse_mode: "HTML", reply_markup: sc.markup }).catch(() => {});
+  }
   async function openCallback(cb) {
     const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
-    const from = String(cb.from?.id || ""), act = /cut$/.test(cb.data) ? "cut" : "add";
-    if (!(owners().includes(from) || adminList().some(a => String(a.telegramId) === from))) { await answer("You do not have access to Material.", true); return true; }
-    const base = String(ctx.publicBaseUrl || "").replace(/\/+$/, "");
-    if (!base) { await answer("The app address is not set on the server.", true); return true; }
+    const from = String(cb.from?.id || ""), act = /cut$/.test(cb.data) ? "cut" : "add", a = wzActor(cb);
+    if (!a) { await answer("You do not have access to Material.", true); return true; }
+    if (!can(a, act)) { await answer(noRight(act).error, true); return true; }
+    if (!reports().materials.length) { await answer("No materials yet.", true); return true; }
+    const w = { act, rows: [], step: "type", groups: [], g: 0, page: 0, cur: null, chat: from, mid: 0, at: Date.now() };
+    const sc = wzScreen(w);
     try {
-      await ctx.tgApi.call("sendMessage", { chat_id: from, text: (act === "cut" ? "✂️ Cut material" : "➕ Add material") + "\nPress the button to open the Material page.", reply_markup: { inline_keyboard: [[{ text: "🧱 Open Material", web_app: { url: base + "/material.html?act=" + act } }]] } });
+      const sent = await ctx.tgApi.call("sendMessage", { chat_id: from, text: sc.text, parse_mode: "HTML", reply_markup: sc.markup });
+      w.mid = sent.message_id; WZ.set(from, w);
       await answer("✅ Check your private chat with the AMBAR bot.");
     } catch (e) { await answer("Open the AMBAR bot privately and press Start, then press the button again.", true); }
     return true;
   }
-  // the decision is posted in the same topic
+  async function wizardCallback(cb) {
+    const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
+    const from = String(cb.from?.id || ""), m = /^mat:w:([a-z]+)(?::(\w+))?$/.exec(String(cb.data || "")), w = WZ.get(from);
+    if (!m) return false;
+    if (!w || Date.now() - w.at > 3 * 3600 * 1000 || String(cb.message?.message_id) !== String(w.mid)) { WZ.delete(from); await answer("This menu is old. Press ✂️ Cut or ➕ Add in the group again.", true); return true; }
+    const a = wzActor(cb); if (!a || !can(a, w.act)) { WZ.delete(from); await answer("You do not have access to Material.", true); return true; }
+    w.at = Date.now(); const k = m[1], arg = m[2];
+    if (k === "x") { WZ.delete(from); await ctx.tgApi.call("editMessageText", { chat_id: w.chat, message_id: w.mid, text: "❌ Cancelled.", reply_markup: { inline_keyboard: [] } }).catch(() => {}); await answer("Cancelled"); return true; }
+    if (k === "back") { w.step = w.step === "qty" ? "mat" : w.step === "mat" ? "type" : w.rows.length ? "review" : "type"; if (w.step === "mat" && w.groups.length < 2) w.step = w.rows.length ? "review" : "type"; }
+    else if (k === "g") { const i = Number(arg); if (!(i >= 0 && i < w.groups.length)) { await answer("Choose again.", true); return true; } w.g = i; w.step = "mat"; }
+    else if (k === "m") { const mt = reports().materials.find(x => x.id === arg); if (!mt) { await answer("Material not found.", true); return true; } w.cur = { id: mt.id, name: mname(mt), unit: mt.unit || "pcs", stock: mt.qty }; w.page = 0; w.step = "qty"; }
+    else if (k === "p") { w.page = Math.max(0, Math.min(4, Number(arg) || 0)); }
+    else if (k === "q") {
+      const n = Number(arg); if (!(n >= 1 && n <= 100) || !w.cur) { await answer("Choose again.", true); return true; }
+      const mt = reports().materials.find(x => x.id === w.cur.id), used = w.rows.filter(x => x.id === w.cur.id).reduce((t, x) => t + x.qty, 0);
+      if (w.act === "cut" && mt && used + n > mt.qty) { await answer(`Not enough ${w.cur.name}: only ${fnum(mt.qty - used)} ${w.cur.unit} left.`, true); return true; }
+      w.rows.push({ id: w.cur.id, name: w.cur.name, unit: w.cur.unit, qty: n }); w.cur = null; w.step = "review";
+    }
+    else if (k === "more") { w.step = "type"; }
+    else if (k === "rm") { w.rows.pop(); w.step = w.rows.length ? "review" : "type"; }
+    else if (k === "ok") {
+      if (!w.rows.length) { await answer("Choose a material first.", true); return true; }
+      WZ.delete(from); const out = []; let pend = false;
+      for (const x of w.rows) {
+        const r = w.act === "cut" ? cutCore(a, { id: x.id, qty: x.qty, note: "Telegram" }) : addCore(a, { kind: "add", id: x.id, qty: x.qty, note: "Telegram" });
+        if (r.ok) { if (r.pendingConfirmation) pend = true; out.push(`✅ ${esc(x.name)} — ${w.act === "cut" ? "cut " : "+"}${fnum(x.qty)} ${esc(x.unit)}`); } else out.push(`⚠️ ${esc(x.name)} — ${esc(r.error || "not saved")}`);
+      }
+      await ctx.tgApi.call("editMessageText", { chat_id: w.chat, message_id: w.mid, text: (w.act === "cut" ? "✂️ <b>Cut</b>" : "➕ <b>Add</b>") + "\n\n" + out.join("\n") + (pend ? "\n\n⏳ Sent to the main admin for confirmation." : ""), parse_mode: "HTML", reply_markup: { inline_keyboard: [] } }).catch(() => {});
+      await answer(pend ? "⏳ Sent for confirmation" : "✅ Done"); return true;
+    }
+    else { await answer("Choose again.", true); return true; }
+    await wzShow(cb, w); await answer(); return true;
+  }
   function tellSender(q, approved, r, by) {
     if (!q) return;
     const head = approved && r.ok ? "✅ <b>MATERIAL — approved</b>" : "❌ <b>MATERIAL — " + (approved ? "could not be applied" : "rejected") + "</b>";
@@ -205,6 +264,7 @@ function register(app, ctx) {
   // Telegram button (called from server.js for callback data "mat:y|n:kind:id")
   async function handleCallback(cb) {
     if (/^mat:open:(cut|add)$/.test(String(cb?.data || ""))) return openCallback(cb);
+    if (/^mat:w:/.test(String(cb?.data || ""))) return wizardCallback(cb);
     const m = /^mat:([yn]):(cut|add|edit):([0-9a-f]{6,32})$/.exec(String(cb?.data || "")); if (!m) return false;
     const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     const from = String(cb.from?.id || "");
@@ -231,23 +291,23 @@ function register(app, ctx) {
   router.get("/state", (req, res) => res.json(view(req.actor)));
 
   // ✂️ CUT
-  router.post("/cut", (req, res) => {
-    const a = req.actor, b = req.body || {};
-    if (!can(a, "cut")) return res.json({ ...view(a), ...noRight("cut") });
+  function cutCore(a, b) {
+    if (!can(a, "cut")) return noRight("cut");
     if (isOwnerA(a)) {
       const r = R().wsCutNow({ id: b.id, qty: b.qty }, { name: by(a), telegramId: tid(a) }, clip(b.note, 200) || "Cut");
       if (r.ok) { const m = findMat(b.id); postMove("✂️ <b>MATERIAL — Cut</b>", [`${r.material}${m && m.type ? " " + m.type : ""}`, `Quantity: ${fnum(r.qty)} ${r.unit}`, `Stock: ${fnum(Number(r.after) + Number(r.qty))} → ${fnum(r.after)} ${r.unit}`, ...(clip(b.note, 200) && clip(b.note, 200) !== "Cut" ? ["📝 " + clip(b.note, 200)] : [])], by(a)); }
-      return res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? `✂️ Cut ${r.qty} ${r.unit} of ${r.material}. Left: ${r.after}.` : undefined });
+      return { ok: !!r.ok, error: r.error, message: r.ok ? `✂️ Cut ${r.qty} ${r.unit} of ${r.material}. Left: ${r.after}.` : undefined };
     }
     const r = R().wsRequestCut({ id: b.id, qty: b.qty, note: b.note }, { name: by(a), telegramId: tid(a) });
     if (r.ok) alertOwners(shape("cut", r.request));
-    res.json({ ...view(a), ok: !!r.ok, error: r.error, pendingConfirmation: !!r.ok, message: r.ok ? `⏳ Cut request sent for confirmation: ${r.request.material}${r.request.mtype ? " " + r.request.mtype : ""} ${r.request.qty} ${r.request.unit}. The stock changes only after the main admin approves.` : undefined });
-  });
+    return { ok: !!r.ok, error: r.error, pendingConfirmation: !!r.ok, message: r.ok ? `⏳ Cut request sent for confirmation: ${r.request.material}${r.request.mtype ? " " + r.request.mtype : ""} ${r.request.qty} ${r.request.unit}. The stock changes only after the main admin approves.` : undefined };
+  }
+  router.post("/cut", (req, res) => { const a = req.actor; res.json({ ...view(a), ...cutCore(a, req.body || {}) }); });
 
   // ➕ ADD (kind "new" = a new material, kind "add" = more stock on an existing material)
-  router.post("/add", (req, res) => {
-    const a = req.actor, b = req.body || {}, kind = b.kind === "new" ? "new" : "add";
-    if (!can(a, "add")) return res.json({ ...view(a), ...noRight("add") });
+  function addCore(a, b) {
+    const kind = b.kind === "new" ? "new" : "add";
+    if (!can(a, "add")) return noRight("add");
     if (isOwnerA(a)) {
       const m0 = kind === "new" ? null : findMat(b.id), before0 = m0 ? m0.qty : 0;
       const r = R().wsMaterial(kind === "new" ? "add" : "move", kind === "new" ? { name: b.name, type: b.type, unit: b.unit, group: b.group, qty: b.qty, min: b.min, note: b.note } : { id: b.id, type: "add", qty: b.qty, note: b.note }, by(a));
@@ -255,12 +315,13 @@ function register(app, ctx) {
         if (kind === "new") postMove("🆕 <b>MATERIAL — New material</b>", [`${clip(b.name, 100)}${clip(b.type, 30) ? " " + clip(b.type, 30) : ""}`, `Opening stock: ${fnum(numOf(b.qty) || 0)} ${clip(b.unit, 20) || "pcs"}`], by(a));
         else { const m1 = findMat(b.id); postMove("➕ <b>MATERIAL — Add</b>", [`${m1 ? m1.name + (m1.type ? " " + m1.type : "") : (m0 ? m0.name : "Material")}`, `Quantity: +${fnum(numOf(b.qty))} ${(m1 || m0 || {}).unit || ""}`.trim(), `Stock: ${fnum(before0)} → ${fnum(m1 ? m1.qty : before0 + numOf(b.qty))} ${(m1 || m0 || {}).unit || ""}`.trim(), ...(clip(b.note, 200) ? ["📝 " + clip(b.note, 200)] : [])], by(a)); }
       }
-      return res.json({ ...view(a), ok: r.ok, error: r.error, message: r.ok ? r.message : undefined });
+      return { ok: r.ok, error: r.error, message: r.ok ? r.message : undefined };
     }
     const r = R().wsRequestAdd(kind, b, { name: by(a), telegramId: tid(a) });
     if (r.ok) alertOwners(shape("add", r.request));
-    res.json({ ...view(a), ok: !!r.ok, error: r.error, pendingConfirmation: !!r.ok, message: r.ok ? r.message : undefined });
-  });
+    return { ok: !!r.ok, error: r.error, pendingConfirmation: !!r.ok, message: r.ok ? r.message : undefined };
+  }
+  router.post("/add", (req, res) => { const a = req.actor; res.json({ ...view(a), ...addCore(a, req.body || {}) }); });
 
   // ✏️ EDIT (name · type · unit · low-stock alert · and, if wanted, the real stock quantity)
   function cleanEdit(b) {
@@ -356,7 +417,7 @@ function register(app, ctx) {
     res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? r.message : undefined });
   });
 
-  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v237" }));
+  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v238" }));
   app.use("/api/material", router);
   // v191 START FROM ZERO / backup: only the edit requests are cleared; the admins\' rights and the confirmation group stay.
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ editRequests: db.editRequests }));
