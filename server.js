@@ -795,9 +795,20 @@ KXtzaG93KGF3YWl0IGNhbGwoIi9hcGkvc2V0dXAvdGVzdCIse3RhcmdldDokKCJ0YXJnZXQiKS52YWx1
 const NOZOOM_HEAD = `<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover"><style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style><script>(function(){var p=function(e){e.preventDefault()};["gesturestart","gesturechange","gestureend"].forEach(function(t){document.addEventListener(t,p,{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});var l=0;document.addEventListener("touchend",function(e){var n=Date.now();if(n-l<350&&e.cancelable)e.preventDefault();l=n},{passive:false});document.addEventListener("wheel",function(e){if(e.ctrlKey)e.preventDefault()},{passive:false});document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&["+","-","=","0"].indexOf(e.key)>-1)e.preventDefault()});})();</script>`;
 const noZoom = html => html.includes("user-scalable=no") ? html : html.replace(/<meta[^>]*name=["']viewport["'][^>]*>/i, "").replace(/<head[^>]*>/i, m => m + NOZOOM_HEAD);
 // Serves public/<file> when it exists (so you can edit it); otherwise the built-in copy above, so the app always starts.
+// v231 speed: pages are kept 30 s by the phone and then shown at once while a fresh copy loads in the background (was no-cache: every tap re-downloaded the page).
+const PAGE_CACHE = "private, max-age=30, stale-while-revalidate=600";
+const pageMem = new Map(); // file -> { mtime, html } so the page is not read and rewritten again for every request
+const readPage = (file, cb) => {
+  const f = path.join(__dirname, "public", file);
+  fs.stat(f, (e, st) => {
+    if (e) return cb(e);
+    const m = pageMem.get(file); if (m && m.mtime === st.mtimeMs) return cb(null, m.html);
+    fs.readFile(f, "utf8", (err, txt) => { if (err) return cb(err); const html = noZoom(txt); pageMem.set(file, { mtime: st.mtimeMs, html }); cb(null, html); });
+  });
+};
 const sendPage = (file, fallback) => (req, res) => {
-  res.set("Cache-Control", "no-cache");
-  fs.readFile(path.join(__dirname, "public", file), "utf8", (err, txt) => res.type("html").send(noZoom(err || !txt ? fallback : txt)));
+  res.set("Cache-Control", PAGE_CACHE);
+  readPage(file, (err, html) => res.type("html").send(err || !html ? noZoom(fallback) : html));
 };
 // The Mini App opens on the HOME page (choose an area). The order form lives at /orders.html (and /index.html);
 // "/?edit=<order id>" (the ✏️ Edit order button in the admin bot) still opens the order form directly.
@@ -805,9 +816,9 @@ const sendPage = (file, fallback) => (req, res) => {
 const sendOrderForm = sendPage("index.html", PAGE_INDEX);
 const sendHome = (req, res) => {
   if (req.query.edit) return sendOrderForm(req, res);
-  fs.readFile(path.join(__dirname, "public", "home.html"), "utf8", (err, txt) => {
-    if (err || !txt) return sendOrderForm(req, res);
-    res.set("Cache-Control", "no-cache").type("html").send(noZoom(txt));
+  readPage("home.html", (err, html) => {
+    if (err || !html) return sendOrderForm(req, res);
+    res.set("Cache-Control", PAGE_CACHE).type("html").send(html);
   });
 };
 app.get("/", sendHome);
@@ -826,7 +837,7 @@ app.get("/greeting.html", sendPage("greeting.html", "<!doctype html><meta charse
 app.get(["/home", "/home.html"], sendHome);
 app.get("/rating.html", sendPage("rating.html", "<!doctype html><meta charset=utf-8><p>public/rating.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/customers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
-app.use(express.static(path.join(__dirname, "public"), { maxAge: "10m" }));
+app.use(express.static(path.join(__dirname, "public"), { maxAge: "1d" })); // v231: files are versioned (?v=…), so they can be kept a day
 
 app.get("/healthz", (req, res) => res.status(200).json({ ok: true, service: "ambar-furniture-mini-app" }));
 
@@ -1417,12 +1428,15 @@ async function saveOrderRecordCore(order) {
 let ordersLoadedAt = 0, ordersLoading = null;
 const invalidateOrders = () => { ordersLoadedAt = 0; };
 // Reads are cached for 5 s and run one at a time; every write (and "Start from ZERO") invalidates the cache.
+// v231 speed: stale-while-revalidate — when the copy in memory is older than 5 s it is answered AT ONCE and refreshed in the background (before, every
+// request after 5 s waited for a full Supabase download of all orders). Only the very first load, or a load right after a write, still waits.
 function loadOrders() {
   if (!supabase) return Promise.resolve();
-  if (ordersLoading) return ordersLoading;
+  if (ordersLoading) return ordersLoadedAt > 0 ? Promise.resolve() : ordersLoading;
   if (Date.now() - ordersLoadedAt < 5000) return Promise.resolve();
-  ordersLoading = loadOrdersNow().finally(() => { ordersLoading = null; });
-  return ordersLoading;
+  const wasLoaded = ordersLoadedAt > 0;
+  ordersLoading = loadOrdersNow().catch(e => console.error("Supabase order refresh failed:", e && e.message)).finally(() => { ordersLoading = null; });
+  return wasLoaded ? Promise.resolve() : ordersLoading;
 }
 async function loadOrdersNow() {
   if (!supabase) return;
@@ -3756,7 +3770,7 @@ async function customerBoughtFromStock(customerId, text, by) {
 }
 const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
-require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR });
+const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
 const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
@@ -3767,8 +3781,9 @@ const materialModule = require("./material").register(app, { requireAccess, supa
 // A full backup is saved FIRST (server file + Supabase); if the backup (or the Google-Sheet archive) fails, nothing is erased. Backups can be restored.
 const ZERO_DIR = path.join(BUSINESS_STORE_DIR, "backups");
 const zeroParts = () => ({ reports: reportsModule, workshop: workshopModule, material: materialModule });
-async function zeroMakeBackup(by, why) {
+async function zeroMakeBackup(by, why, extra) {
   const P = zeroParts(), snap = { version: 1, at: new Date().toISOString(), by: String(by || ""), why: String(why || ""), reports: P.reports.zeroSnapshot(), workshop: P.workshop.zeroSnapshot(), material: P.material.zeroSnapshot() };
+  if (extra && typeof extra === "object") Object.assign(snap, extra);   // v231: START ALL NEW also keeps the driver records and the workshop links of the orders
   snap.counts = { products: (snap.reports.products || []).length, materials: (snap.reports.materials || []).length, movements: (snap.reports.log || []).length, models: (snap.workshop.catalog || []).length, sent: (snap.workshop.sent || []).length };
   const id = "zero-" + snap.at.replace(/[:.]/g, "-").slice(0, 19), text = JSON.stringify(snap);
   fs.mkdirSync(ZERO_DIR, { recursive: true });
@@ -3799,6 +3814,53 @@ async function zeroRun(by) {
   try { sheets.log("START FROM ZERO", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s) erased`, by); } catch {}
   return { ok: true, backupId: b.id, message: `✅ Started from ZERO. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s), ${r.materials} material(s), ${r.movements} movement(s), ${w.models} saved model(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
 }
+// ── v231 START ALL NEW (Home → Administration, ONE button, ONE time; original main admin) ──
+// Same safe order as Start from ZERO (backup → Google-Sheet archive → erase), and also clears the Driver records and the "sent to the workshop" link on each order
+// (otherwise an order would still say "already sent to the workshop" and could never get a new Product ID).
+// KEPT: Customer ID, Customer Order Confirmation (the order cards themselves), First Greeting, Customer Rating, Weekly Story, admins, groups, Google Sheet link.
+const ORDER_LINK_KEYS = ["workshopSent", "productIds", "productCodes", "productId"];
+async function restoreOrderLinks(map) {
+  for (const o of orders) { const l = map && map[String(o.id)]; if (!l) continue; Object.assign(o, l); try { await saveOrderRecordCore(o); } catch {} }
+}
+async function startNewRun(by) {
+  const links = {};
+  for (const o of orders) { const l = {}; for (const k of ORDER_LINK_KEYS) if (o[k] !== undefined) l[k] = o[k]; if (Object.keys(l).length) links[String(o.id)] = JSON.parse(JSON.stringify(l)); }
+  const b = await zeroMakeBackup(by, "before QR Labels START ALL NEW", { driver: driverModule.zeroSnapshot(), orderLinks: links });   // 1) backup — stops everything if it fails
+  let sheetNote = "";
+  try { const a = await reportsModule.wsArchiveSheet(); sheetNote = a.connected ? ` The Google Sheet kept ${a.archived} old tab(s) as "Archive …" tabs.` : ""; }   // 2) sheet archive — stops everything if the sheet is connected but fails
+  catch (e) { throw new Error("The Google Sheet backup failed: " + e.message); }
+  const P = zeroParts(), r = await P.reports.zeroWipe(), w = await P.workshop.zeroWipe(); await P.material.zeroWipe(); const d = await driverModule.zeroWipe();   // 3) erase the workshop side
+  let unlinked = 0;
+  for (const o of orders) { // 4) orders keep everything they had in Customer Order Confirmation; only the workshop link is removed
+    if (!ORDER_LINK_KEYS.some(k => o[k] !== undefined)) continue;
+    for (const k of ORDER_LINK_KEYS) delete o[k];
+    try { await saveOrderRecordCore(o); unlinked++; } catch (e) { console.warn("Start all new: order save failed:", e.message); }
+  }
+  try { sheets.log("START ALL NEW", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s), ${d.items} driver record(s) erased; ${unlinked} order(s) unlinked`, by); } catch {}
+  return { ok: true, backupId: b.id, message: `✅ Everything started new. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s) with their Product IDs (numbering starts again), ${w.models} saved Workshop model(s), ${w.sent} Workshop sent line(s), ${r.materials} material(s), ${r.movements} movement(s), ${d.items} driver record(s). ${unlinked} order(s) can be sent to the workshop again.\nNOT touched: Customer ID, Customer Order Confirmation, First Greeting, Customer Rating, Weekly Story.` };
+}
+// v231: the button lives on HOME (Administration), not in QR Labels. ONE button, ONE time: afterwards the server remembers it and the button is gone for good.
+const START_NEW_FILE = path.join(BUSINESS_STORE_DIR, "start-new.json");
+let startNewState = null, startNewBusy = false; // { at, by, backupId } once used
+try { startNewState = JSON.parse(fs.readFileSync(START_NEW_FILE, "utf8")) || null; } catch {}
+if (supabase) (async () => { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "start_new_done").maybeSingle(); if (data?.value?.at && !startNewState) startNewState = data.value; } catch {} })();
+app.get("/api/start-new/state", requireAccess, primaryOnly, (req, res) => res.set("Cache-Control", "no-store").json({ ok: true, available: !startNewState, doneAt: startNewState ? startNewState.at : "" }));
+app.post("/api/start-new", requireAccess, primaryOnly, async (req, res) => {
+  if (startNewState) return res.json({ ok: false, used: true, error: "This button was already used and is gone." });
+  if (req.body?.confirm !== "START") return res.json({ ok: false, error: "Not confirmed." });
+  if (startNewBusy) return res.json({ ok: false, error: "It is already running. Wait a moment." });
+  startNewBusy = true;
+  try {
+    const by = req.actor?.name || "Main admin";
+    const r = await startNewRun(by);                       // backup first → if anything fails, nothing is erased
+    try { await qrModule.wipeProductLabels(); } catch {}   // QR printed marks + descriptions of the erased products
+    startNewState = { at: new Date().toISOString(), by, backupId: r.backupId || "" };
+    try { fs.mkdirSync(path.dirname(START_NEW_FILE), { recursive: true }); fs.writeFileSync(START_NEW_FILE, JSON.stringify(startNewState)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "start_new_done", value: startNewState, updated_at: startNewState.at }); } catch {} }
+    res.json({ ok: true, message: r.message });
+  } catch (e) { res.json({ ok: false, error: e.message + " — nothing was erased." }); }
+  finally { startNewBusy = false; }
+});
 // ── v192 MONTH END · START FROM ZERO (Reports + Workshop pages, every main admin) ──
 // Monthly use only: backup first, then the finished month's records are cleared and the balances move to the new month.
 // KEPT: Standard / Workflow / In-stock products, every material with its quantity (shown as the first "Opening balance" movement), saved Workshop models, jobs, groups.
@@ -3829,6 +3891,8 @@ app.post("/api/zero/restore", async (req, res) => {
     const snap = await zeroLoadBackup(req.body?.id); if (!snap) return res.json({ ok: false, error: "That backup was not found." });
     const by = req.actor?.name || "Owner", pre = await zeroMakeBackup(by, "before restoring " + req.body.id), P = zeroParts();   // the current data is saved first, so a restore can be undone too
     await P.reports.zeroRestore(snap.reports); await P.workshop.zeroRestore(snap.workshop); await P.material.zeroRestore(snap.material);
+    if (snap.driver) await driverModule.zeroRestore(snap.driver);                       // v231: backups made by START ALL NEW also bring back the driver records …
+    if (snap.orderLinks) await restoreOrderLinks(snap.orderLinks);                      // … and the "sent to the workshop" links of the orders
     try { sheets.log("BACKUP RESTORED", String(req.body.id) + " (current data saved as " + pre.id + ")", by); } catch {}
     res.json({ ok: true, message: `✅ Backup restored. The data that was there before is saved as ${pre.id}.` });
   } catch (e) { res.json({ ok: false, error: e.message }); }
