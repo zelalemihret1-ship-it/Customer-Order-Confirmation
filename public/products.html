@@ -66,10 +66,10 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 </style></head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>📊 Products</h1><div class="sub">Workshop · Stock · Sold — advance every product</div></div></div></header>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>📊 Products</h1><div class="sub">Workshop · Finishing · Stock · Sold — advance every product</div></div></div></header>
 <main>
   <div class="msg" id="msg"></div>
-  <div class="tabs" id="tabs"><button data-t="workshop">⏳ Workshop<small id="nW">0</small></button><button data-t="stock">📦 Stock<small id="nS">0</small></button><button data-t="sold">🔴 Sold<small id="nD">0</small></button></div>
+  <div class="tabs" id="tabs"><button data-t="workshop">⏳ Workshop<small id="nW">0</small></button><button data-t="finishing">🎨 Finishing<small id="nF">0</small></button><button data-t="stock">📦 Stock<small id="nS">0</small></button><button data-t="sold">🔴 Sold<small id="nD">0</small></button></div>
   <div class="tools"><input type="text" id="q" placeholder="🔎 Code, model, type, handle…" autocomplete="off"><span class="vt"><button data-view="list">☰ List</button><button data-view="large">▦ Large</button></span></div>
   <div id="out"></div>
 </main>
@@ -79,9 +79,9 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let D=null,TAB="workshop",VIEW="list",SEL=new Set(),BUSY=false,CAN=true,OWNER=false,ONCLOSE=null;
-try{const t=localStorage.getItem("prTab");if(["workshop","stock","sold"].includes(t))TAB=t;if(localStorage.getItem("prView")==="large")VIEW="large";}catch{}
-const ACT={workshop:{label:"✅ Finished → Stock",bulk:"✅ Finished → Stock",ask:"Move to Stock? The product is finished in the workshop."},stock:{label:"🔴 Sold",bulk:"🔴 Sold → customer",ask:"Mark as Sold Out? It leaves the stock."},sold:{label:"♻️ Restock",bulk:"♻️ Restock",ask:"Restock? The product goes back In Stock."}};
-const EMPTY={workshop:"<b>No product in the workshop.</b><br>Products you save in <b>Workshop → Standard / Custom</b> appear here until they are finished.",stock:"<b>Nothing in stock.</b><br>Finish a workshop product to move it here.",sold:"<b>No sold product.</b><br>Products marked sold appear here — you can restock them."};
+try{const t=localStorage.getItem("prTab");if(["workshop","finishing","stock","sold"].includes(t))TAB=t;if(localStorage.getItem("prView")==="large")VIEW="large";}catch{}
+const ACT={workshop:{label:"✅ Finished → Finishing",bulk:"✅ Finished → Finishing",ask:"Send to Finishing? The product is finished in the workshop and is posted in the Finishing group."},finishing:{label:"✅ Finished → Stock",bulk:"✅ Finished → Stock",ask:"Move to Stock? The product is finished in finishing."},stock:{label:"🔴 Sold",bulk:"🔴 Sold → customer",ask:"Mark as Sold Out? It leaves the stock."},sold:{label:"♻️ Restock",bulk:"♻️ Restock",ask:"Restock? The product goes back In Stock."}};
+const EMPTY={workshop:"<b>No product in the workshop.</b><br>Products you save in <b>Workshop → Standard / Custom</b> appear here until they are finished.",finishing:"<b>No product in finishing.</b><br>Products finished in the workshop appear here until they are finished.",stock:"<b>Nothing in stock.</b><br>Finish a finishing product to move it here.",sold:"<b>No sold product.</b><br>Products marked sold appear here — you can restock them."};
 async function api(path,body){try{const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});let d={};try{d=await r.json();}catch{}if(r.status===401||(r.status===403&&d.code==="NO_PERMISSION")){gate(d.error||"No access.");}return d;}catch(e){return{ok:false,error:"Could not reach the server. Try again."};}}
 function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
 function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textContent=text;m.scrollIntoView({block:"nearest"});if(kind!=="bad"&&kind!=="warn")setTimeout(()=>{if(m.textContent===text)m.className="msg";},6000);}
@@ -93,7 +93,7 @@ const imgRaw=(p,cls)=>p.photo?'<img class="'+cls+'" loading="lazy" src="/api/rep
 const name=p=>p.code+(p.model?"-"+p.model:"");
 const meta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "+p.color),p.handle&&("🔧 "+p.handle),p.capacity&&("👟 "+p.capacity)].filter(Boolean).join(" · ")||"—";
 const kind=p=>/CUS|ORD/i.test(p.orderType||"")?'<span class="pill wait">ORDER</span>':p.custom?'<span class="pill blue">🎨 Custom</span>':'<span class="pill ok">Standard</span>';
-const stagePill=p=>TAB==="workshop"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
+const stagePill=p=>TAB==="workshop"||TAB==="finishing"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
 const list=()=>D?D[TAB]:[];
 // hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
 function makeSortable(box,onDrop){
@@ -139,7 +139,7 @@ function card(p){const a=ACT[TAB],chk=CAN?'<input class="chk" type="checkbox" da
   return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
 function render(){
   if(!D)return;
-  $("nW").textContent=D.counts.workshop;$("nS").textContent=D.counts.stock;$("nD").textContent=D.counts.sold;
+  $("nW").textContent=D.counts.workshop;$("nF").textContent=D.counts.finishing||0;$("nS").textContent=D.counts.stock;$("nD").textContent=D.counts.sold;
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===TAB));
   document.querySelectorAll(".vt button").forEach(b=>b.classList.toggle("on",b.dataset.view===VIEW));
   const L=filtered(),all=list(),ids=new Set(all.map(p=>p.id));for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
