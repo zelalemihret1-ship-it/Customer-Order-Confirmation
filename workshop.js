@@ -1,3 +1,4 @@
+// v236: Products page ↩ Back (Finishing → Workshop · Stock → Finishing · Sold → Stock), linked with the Telegram groups.
 // v234: Products page has a FINISHING section (Workshop → Finishing → Stock). Moving a product on the page works like the Telegram buttons: Workshop → Finishing posts it in the Finishing group (with its ✅ Finished button) and the old workshop button closes; Finishing → Stock closes the finishing button.
 // v233: (1) the Telegram buttons (✅ Finished product / ✅ Finished) work at ANY time — after 100 or 1000 days: unfinished posts are never deleted and a post that was lost is rebuilt from its Telegram text · (2) an order can be sent to the workshop even if the customer has NOT confirmed it yet (only a Rejected order is blocked).
 // v226: the two-step flow is back — workshop "Finished product" → the pieces go to the FINISHING group (stage "In finishing"); finishing "Finished" → Stock. The finishing group must be chosen.
@@ -449,6 +450,16 @@ function register(app, ctx) {
     for (const x of pieces) { R().wsSetStage(x.id, "finishing", who); const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.workshopDoneBy = who; j.workshopDoneAt = stamp(); j.batch = fb.id; } }
     persist(); return { ok: true };
   }
+  // v236: a product moved BACK to Workshop on the Products page is posted again in the WORKSHOP group (with its ✅ Finished product button)
+  async function sendToWorkshop(info, pieces, who, key, fin, g) {
+    if (!g) return { ok: false, error: noGroup };
+    const wb = newBatch({ stage: "workshop", info, pieces: pieces.map(x => ({ id: x.id, code: x.code })), by: who, key: key || "", fin: fin || null });
+    let buf = null; try { buf = info.photo ? await R().wsPhotoBuf(info.photo) : null; } catch {}
+    try { await botPost(g, buf, batchCaption(wb), kbMain(wb)); }
+    catch (e) { delete db.batches[wb.id]; persist(); return { ok: false, error: botFriendly(e) }; }
+    for (const x of pieces) { const j = db.jobs[x.id] || (db.jobs[x.id] = { cat: "", key: key || "", fin: fin || null, by: who, at: stamp() }); j.stage = "workshop"; j.batch = wb.id; }
+    persist(); return { ok: true };
+  }
   async function completeBatch(cb, b, sel, who, answer) {
     const chosen = sel.map(i => b.pieces[i]).filter(Boolean);
     let ok = 0, err = "";
@@ -784,6 +795,27 @@ function register(app, ctx) {
     if (cust && soldNames.length && typeof ctx.onSold === "function") { Promise.resolve().then(() => ctx.onSold(cust.id, soldNames.join(", "), by)).catch(e => console.warn("Products: customer info not updated:", e.message)); }
     const word = { workshop: "sent to Finishing (posted in the Finishing group)", finishing: "finished — now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
+  });
+  // v236: ↩ BACK one step (Sold → Stock · Stock → Finishing · Finishing → Workshop). The Telegram post is made again in the group of the section the product returns to.
+  app.post("/api/products/back", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section. Ask them to turn it on in Manage Admins." });
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(x => String(x || "")).filter(Boolean).slice(0, 200);
+    if (!ids.length) return res.json({ ...productsView(), ok: false, error: "Choose at least one product." });
+    if (typeof R().wsBack !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
+    const by = clip(req.actor?.name || "Admin", 60), byId = new Map(allProducts().map(p => [p.id, p]));
+    if (ids.some(id => byId.get(id)?.status === "sold") && !canDo(req.actor, "products", "sold")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
+    if (ids.some(id => byId.get(id)?.status !== "sold") && !canDo(req.actor, "products", "advance")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
+    let done = 0, err = ""; const toFin = [], toWork = [];
+    for (const id of ids) { const r = R().wsBack(id, by); if (r.ok) { done++; if (r.to === "finishing") toFin.push(id); else if (r.to === "workshop") toWork.push(id); if (r.to !== "stock" && db.jobs[id]) db.jobs[id].stage = r.to; } else if (!err) err = r.error || "Could not move back."; }
+    persist();
+    const post = async (idList, fn) => { // one Telegram post per model
+      const gr = new Map(); for (const p of allProducts().filter(x => idList.includes(x.id))) { const k = [p.model, p.ptype, p.desc, p.material, p.color, p.handle, p.capacity, p.custom].join("|"); if (!gr.has(k)) gr.set(k, []); gr.get(k).push(p); }
+      for (const l of gr.values()) { const p = l[0], info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" }; const r = await fn(info, l.map(x => ({ id: x.id, code: x.code }))); if (!r.ok && !err) err = "Moved, but not posted in Telegram: " + r.error; }
+    };
+    await post(toWork, (info, pcs) => sendToWorkshop(info, pcs, by, keyOf(req.actor), finGroupOf(req.actor), groupOf(req.actor)));
+    await post(toFin, (info, pcs) => sendToFinishing(info, pcs, by, keyOf(req.actor), finGroupOf(req.actor)));
+    const word = { finishing: "moved back to Workshop (posted in the Workshop group)", stock: "moved back to Finishing (posted in the Finishing group)", sold: "moved back to Stock" }[String(req.body?.from || "")] || "moved back";
+    res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? err : "", message: done ? `↩ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
   });
   // v189: 🗑 delete products from the Products page (main admin only)
   // v209: hold & move on the Products page — the order is saved for everyone
