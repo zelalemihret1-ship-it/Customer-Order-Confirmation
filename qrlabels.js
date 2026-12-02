@@ -41,6 +41,53 @@ function register(app, ctx) {
     try { fs.mkdirSync(path.dirname(PR_FILE), { recursive: true }); fs.writeFileSync(PR_FILE, JSON.stringify(printed)); } catch {}
     if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_printed", value: printed, updated_at: new Date().toISOString() }); } catch {} }
   };
+  // v231: QR SETTINGS — the main admin decides what the PRINTED label shows and what the SCANNED page shows: arrange (▲ ▼), hide / show, add new lines and sections.
+  //   print.order / print.product = label lines · view = sections of the scanned page. Saved on the server (qr-settings.json, and Supabase when connected).
+  const SET_FILE = path.join(ctx.baseDir || __dirname, "qr-settings.json");
+  const PRINT_ORDER = [["name", "Customer name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["productName", "Product name"], ["size", "Size"], ["date", "Order date"], ["desc", "Description line"]];
+  const PRINT_PRODUCT = [["productId", "Product ID with model"], ["desc", "Product type & description"]];
+  const VIEW_SECTIONS = [["photo", "Product photo"], ["product", "Product details"], ["customer", "Customer information"], ["order", "Order details"], ["description", "Product description"]];
+  const ON_BY_DEFAULT = { order: ["name", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "description"] };
+  const cleanList = (list, builtins, defOn, opt) => {
+    const known = new Set(builtins.map(b => b[0])), out = [], seen = new Set(); let custom = 0;
+    for (const x of Array.isArray(list) ? list : []) {
+      const k = String((x && x.k) || ""); if (!k || seen.has(k)) continue;
+      if (known.has(k)) { seen.add(k); out.push({ k, on: !!x.on }); }
+      else if (/^c_[a-z0-9]{3,12}$/.test(k) && custom < 12) { seen.add(k); custom++; out.push({ k, custom: true, on: !!x.on, label: clip(x.label, opt.labelMax), text: opt.multi ? String(x.text == null ? "" : x.text).replace(/\r/g, "").trim().slice(0, 2000) : clip(x.text, opt.textMax) }); }
+    }
+    for (const [k] of builtins) if (!seen.has(k)) out.push({ k, on: defOn.includes(k) });
+    return out;
+  };
+  const cleanSettings = j => ({
+    print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) },
+    view: cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true })
+  });
+  let settings = cleanSettings(null);
+  try { settings = cleanSettings(JSON.parse(fs.readFileSync(SET_FILE, "utf8"))); } catch {}
+  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_settings").maybeSingle(); if (data?.value && typeof data.value === "object" && !fs.existsSync(SET_FILE)) settings = cleanSettings(data.value); } catch {} })();
+  const saveSettings = async () => {
+    try { fs.mkdirSync(path.dirname(SET_FILE), { recursive: true }); fs.writeFileSync(SET_FILE, JSON.stringify(settings)); } catch {}
+    if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_settings", value: settings, updated_at: new Date().toISOString() }); } catch {} }
+  };
+  const catalog = () => ({ print: { order: PRINT_ORDER, product: PRINT_PRODUCT }, view: VIEW_SECTIONS });
+  app.get("/api/qr/settings", requireAccess, (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 QR settings are only for the main admin." });
+    res.set("Cache-Control", "no-store").json({ ok: true, settings, catalog: catalog() });
+  });
+  app.post("/api/qr/settings", requireAccess, async (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can change the QR settings." });
+    if (req.body && req.body.reset === true) settings = cleanSettings(null); else settings = cleanSettings(req.body && req.body.settings);
+    await saveSettings();
+    res.json({ ok: true, settings, catalog: catalog() });
+  });
+
+  // v231: used by "Start all new" (Home): labels that carried a Product ID are gone; labels of orders not yet in the workshop stay.
+  const wipeProductLabels = async () => {
+    for (const k of Object.keys(printed)) if (/^p_/.test(k) || /^o_[^_]+_/.test(k)) delete printed[k];
+    for (const k of Object.keys(descs)) if (/^p_/.test(k) || /^o_[^_]+_/.test(k)) delete descs[k];
+    await savePrinted(); await saveDescs();
+  };
+
   // v217: a label picture kept for 10 minutes so Telegram's download (Telegram.WebApp.downloadFile) can fetch and save it
   const pngs = new Map();
   app.post("/api/qr/png", requireAccess, require("express").raw({ type: "image/png", limit: "8mb" }), (req, res) => {
@@ -113,13 +160,22 @@ function register(app, ctx) {
         }
       }
       const readymade = products().filter(p => !/ORD|CUS/i.test(p.orderType || "") && p.code).map(p => ({ kind: "product", key: "p:" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, p.desc].filter(Boolean).join(" · "), 90), photo: photoOf(p), payload: productPayload(p), link: linkFor(lb, productPayload(p)), written: descOf(productPayload(p)), printed: !!printed[productPayload(p)] }));
-      res.set("Cache-Control", "no-store").json({ ok: true, mode: lb.kind, orders: outOrders, readymade });
+      res.set("Cache-Control", "no-store").json({ ok: true, mode: lb.kind, orders: outOrders, readymade, settings: { print: settings.print } });
     } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
   // everything a scanned label shows (customer · order · product, or product only)
   function scanData(c) {
-    const r = scanData0(c); if (r.ok) r.description = descOf(c); return r;
+    const r = scanData0(c); if (!r.ok) return r;
+    const on = k => { const s = settings.view.find(x => x.k === k); return !s || s.on; };
+    r.description = on("description") ? descOf(c) : "";
+    r.photo = on("photo") ? ((r.product && r.product.photo) || (r.order && r.order.photo) || "") : ""; // the photo is its own section
+    if (r.product) { r.productId = r.product.productId; r.product.photo = ""; }
+    if (r.order) { r.orderId = r.order.orderId; if (!on("order")) r.order = null; else r.order.photo = ""; }
+    if (!on("product")) r.product = null;
+    if (!on("customer")) r.customer = null;
+    r.layout = settings.view.filter(s => s.on).map(s => s.custom ? { k: s.k, custom: true, label: s.label, text: s.text } : { k: s.k });
+    return r;
   }
   function scanData0(c) {
     let m = /^o_([A-Za-z0-9-]+?)(?:_([A-Za-z0-9-]+))?$/.exec(c);
@@ -155,6 +211,6 @@ function register(app, ctx) {
     res.json(scanData(c));
   });
   app.get("/q/:payload/:sig", (req, res) => res.set("Cache-Control", "no-store").sendFile(require("path").join(__dirname, "public", "qrview.html")));
-  return { linkMode: () => cachedBase && cachedBase.kind };
+  return { linkMode: () => cachedBase && cachedBase.kind, wipeProductLabels };
 }
 module.exports = { register };
