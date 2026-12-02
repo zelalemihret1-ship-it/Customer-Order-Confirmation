@@ -44,9 +44,14 @@ function register(app, ctx) {
   // v231: QR SETTINGS — the main admin decides what the PRINTED label shows and what the SCANNED page shows: arrange (▲ ▼), hide / show, add new lines and sections.
   //   print.order / print.product = label lines · view = sections of the scanned page. Saved on the server (qr-settings.json, and Supabase when connected).
   const SET_FILE = path.join(ctx.baseDir || __dirname, "qr-settings.json");
-  const PRINT_ORDER = [["name", "Customer name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["productName", "Product name"], ["size", "Size"], ["date", "Order date"], ["desc", "Description line"]];
+  const PRINT_ORDER = [["name", "Customer name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["otherPhone", "Customer other phone"], ["username", "Customer Telegram"], ["location", "Customer location"], ["customerStatus", "Customer status"], ["productName", "Product name"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["orderStatus", "Order status"], ["date", "Order date"], ["desc", "Description line"]];
   const PRINT_PRODUCT = [["productId", "Product ID with model"], ["desc", "Product type & description"]];
   const VIEW_SECTIONS = [["photo", "Product photo"], ["product", "Product details"], ["customer", "Customer information"], ["order", "Order details"], ["description", "Product description"]];
+  const FIELDS = { // v231: the fields INSIDE a scanned-page section (each can be shown / hidden / moved; you can add your own)
+    product: [["productId", "Product ID (big heading)"], ["model", "Model"], ["ptype", "Type"], ["desc", "Measurement / description"], ["material", "Material"], ["color", "Colour"], ["handle", "Handle"], ["capacity", "Capacity"], ["location", "Location"], ["note", "Note"]],
+    customer: [["name", "Name"], ["id", "Customer ID"], ["phone", "Phone"], ["additionalPhone", "Other phone"], ["username", "Telegram"], ["location", "Location"], ["status", "Status"], ["salesName", "Sales"], ["totalSpend", "Total spend"], ["orderIds", "All orders"], ["lastConversation", "Last conversation"]],
+    order: [["orderId", "Order ID"], ["status", "Status"], ["product", "Product"], ["productModel", "Model"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["style", "Style"], ["design", "Design"], ["handle", "Handle"], ["door", "Door"], ["partition", "Partition"], ["drawer", "Drawer"], ["additionalFeatures", "Features"], ["payment", "Payment"], ["advance", "Advance"], ["orderDate", "Order date"], ["completionDate", "Completion"], ["deliveryType", "Delivery"], ["deliveryService", "Delivery service"], ["deliveryFee", "Delivery fee"], ["deliveryDate", "Delivery date"]]
+  };
   const ON_BY_DEFAULT = { order: ["name", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "description"] };
   const cleanList = (list, builtins, defOn, opt) => {
     const known = new Set(builtins.map(b => b[0])), out = [], seen = new Set(); let custom = 0;
@@ -58,10 +63,12 @@ function register(app, ctx) {
     for (const [k] of builtins) if (!seen.has(k)) out.push({ k, on: defOn.includes(k) });
     return out;
   };
-  const cleanSettings = j => ({
-    print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) },
-    view: cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true })
-  });
+  const cleanSettings = j => {
+    const view = cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true });
+    const src = new Map((Array.isArray(j && j.view) ? j.view : []).map(x => [x && x.k, x]));
+    for (const sec of view) if (FIELDS[sec.k]) sec.fields = cleanList(src.get(sec.k) && src.get(sec.k).fields, FIELDS[sec.k], FIELDS[sec.k].map(x => x[0]), { labelMax: 40, textMax: 300 });
+    return { print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) }, view };
+  };
   let settings = cleanSettings(null);
   try { settings = cleanSettings(JSON.parse(fs.readFileSync(SET_FILE, "utf8"))); } catch {}
   if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_settings").maybeSingle(); if (data?.value && typeof data.value === "object" && !fs.existsSync(SET_FILE)) settings = cleanSettings(data.value); } catch {} })();
@@ -69,7 +76,7 @@ function register(app, ctx) {
     try { fs.mkdirSync(path.dirname(SET_FILE), { recursive: true }); fs.writeFileSync(SET_FILE, JSON.stringify(settings)); } catch {}
     if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_settings", value: settings, updated_at: new Date().toISOString() }); } catch {} }
   };
-  const catalog = () => ({ print: { order: PRINT_ORDER, product: PRINT_PRODUCT }, view: VIEW_SECTIONS });
+  const catalog = () => ({ print: { order: PRINT_ORDER, product: PRINT_PRODUCT }, view: VIEW_SECTIONS, fields: FIELDS });
   app.get("/api/qr/settings", requireAccess, (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 QR settings are only for the main admin." });
     res.set("Cache-Control", "no-store").json({ ok: true, settings, catalog: catalog() });
@@ -151,7 +158,7 @@ function register(app, ctx) {
       for (const o of [...orders()].sort((a, b) => Number(b.id || 0) - Number(a.id || 0))) {
         if (!o.orderId) continue;
         const cust = customerOf(o.customerId);
-        const base = { kind: "order", customerId: clip(o.customerId, 20), customerName: clip(o.customerName || cust?.name, 80), phone: clip(o.phone || cust?.phone, 30), orderId: clip(o.orderId, 30), orderRowId: o.id, status: clip(o.status, 20), productName: clip(o.product, 60), size: sizeText(o), date: clip(o.orderDate, 20) };
+        const base = { kind: "order", customerId: clip(o.customerId, 20), customerName: clip(o.customerName || cust?.name, 80), phone: clip(o.phone || cust?.phone, 30), otherPhone: clip(cust?.additionalPhone, 30), username: clip(cust?.username || o.telegramUsername, 40), location: clip(cust?.location || o.location, 80), customerStatus: clip(cust?.customerStatus, 30), material: clip(o.material, 60), color: clip(o.color, 40), orderStatus: clip(o.status, 20), orderId: clip(o.orderId, 30), orderRowId: o.id, status: clip(o.status, 20), productName: clip(o.product, 60), size: sizeText(o), date: clip(o.orderDate, 20) };
         const pcs = piecesOf(o);
         if (pcs.length) for (const p of pcs) outOrders.push({ ...base, key: "o:" + o.id + ":" + p.id, productId: productId(p), code: p.code, model: p.model, desc: clip([p.ptype, o.color, o.material].filter(Boolean).join(" · ") || p.desc, 80), payload: orderPayload(o, p.code), link: linkFor(lb, orderPayload(o, p.code)), written: descOf(orderPayload(o, p.code)), printed: !!printed[orderPayload(o, p.code)], photo: photoOf(p) || (o.photo || "") });
         else { // not sent to the workshop yet: the Product ID does not exist yet → label with the ids we have; make it again later to include the Product ID
@@ -174,7 +181,16 @@ function register(app, ctx) {
     if (r.order) { r.orderId = r.order.orderId; if (!on("order")) r.order = null; else r.order.photo = ""; }
     if (!on("product")) r.product = null;
     if (!on("customer")) r.customer = null;
-    r.layout = settings.view.filter(s => s.on).map(s => s.custom ? { k: s.k, custom: true, label: s.label, text: s.text } : { k: s.k });
+    const secOf = k => settings.view.find(s => s.k === k);
+    const keep = (obj, k) => { // only the fields switched on are sent
+      const sec = secOf(k); if (!obj || !sec || !sec.fields) return obj;
+      const out = {}; for (const f of sec.fields) if (f.on && !f.custom && obj[f.k] !== undefined) out[f.k] = obj[f.k];
+      return out;
+    };
+    r.product = keep(r.product, "product"); r.customer = keep(r.customer, "customer"); r.order = keep(r.order, "order");
+    const labelOf = (k, fk) => ((FIELDS[k] || []).find(x => x[0] === fk) || [])[1] || fk;
+    r.layout = settings.view.filter(s => s.on).map(s => s.custom ? { k: s.k, custom: true, label: s.label, text: s.text }
+      : { k: s.k, fields: (s.fields || []).filter(f => f.on && (f.custom ? f.text : true)).map(f => f.custom ? { custom: true, label: f.label, text: f.text } : { k: f.k, label: labelOf(s.k, f.k) }) });
     return r;
   }
   function scanData0(c) {
