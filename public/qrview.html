@@ -27,25 +27,30 @@ main{max-width:640px;margin:auto;padding:14px 14px 40px}
 <script>
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd>'+eh(x[1])+'</dd>').join("")+'</dl>';
-const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
+// v231: the sections, their order and which ones are visible are decided by the main admin (QR Labels → ⚙ QR settings). The server sends d.layout.
 const desc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div class="txt">'+eh(t)+'</div>':'<div style="color:#6b7680">No description written yet.</div>')+'</div>';
-const photo=u=>u?'<img class="photo" src="'+eh(u)+'" alt="Product photo" onerror="this.remove()">':"";
+const photo=u=>u?'<div class="card" style="padding:10px"><img class="photo" style="margin:0" src="'+eh(u)+'" alt="Product photo" onerror="this.parentNode.remove()"></div>':"";
+const DEF=[{k:"photo"},{k:"product"},{k:"customer"},{k:"description"}];
+function render(d){
+  const p=d.product,cu=d.customer,o=d.order;let h="";
+  for(const s of (d.layout||DEF)){
+    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div class="txt">'+eh(s.text)+'</div></div>';continue;}
+    if(s.k==="photo")h+=photo(d.photo);
+    else if(s.k==="product"&&p)h+='<div class="card"><p class="big">'+eh(p.productId)+'</p>'+KV([["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
+    else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer '+eh(cu.id)+'</h2>'+KV([["Name",cu.name],["Customer ID",cu.id],["Phone",cu.phone],["Other phone",cu.additionalPhone],["Telegram",cu.username],["Location",cu.location],["Status",cu.status],["Sales",cu.salesName],["Total spend",cu.totalSpend],["All orders",cu.orderIds],["Last conversation",cu.lastConversation]])+'</div>';
+    else if(s.k==="order"&&o)h+='<div class="card"><h2>🧾 Order '+eh(o.orderId)+'</h2>'+KV([["Order ID",o.orderId],["Status",o.status],["Product",o.product],["Model",o.productModel],["Size",o.size],["Material",o.material],["Colour",o.color],["Style",o.style],["Design",o.design],["Handle",o.handle],["Door",o.door],["Partition",o.partition],["Drawer",o.drawer],["Features",o.additionalFeatures],["Payment",o.payment],["Advance",o.advance],["Order date",o.orderDate],["Completion",o.completionDate],["Delivery",o.deliveryType],["Delivery service",o.deliveryService],["Delivery fee",o.deliveryFee],["Delivery date",o.deliveryDate]])+'</div>';
+    else if(s.k==="description")h+=desc(d.description);
+  }
+  return h||'<div class="card" style="color:#6b7680">Nothing to show.</div>';
+}
 (async()=>{
   const seg=location.pathname.split("/").filter(Boolean),c=decodeURIComponent(seg[1]||""),s=decodeURIComponent(seg[2]||"");
   const m=document.getElementById("m");
   try{
     const d=await (await fetch("/api/qr/public?c="+encodeURIComponent(c)+"&s="+encodeURIComponent(s))).json();
     if(!d.ok){m.innerHTML='<div class="err">'+eh(d.error||"Could not open this label.")+'</div>';return;}
-    const p=d.product;let h="";
-    const prod=p=>'<div class="card">'+photo(p.photo)+'<p class="big">'+eh(p.productId)+'</p>'+KV([["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
-    if(d.type==="order"){
-      const cu=d.customer,o=d.order;
-      document.getElementById("sub").textContent="Order "+o.orderId;
-      h+=p?prod(p):(o.photo?'<div class="card">'+photo(o.photo)+'<p class="hint">Product ID is given when the order is sent to the workshop.</p></div>':"");
-      h+='<div class="card"><h2>👤 Customer '+eh(cu.id)+'</h2>'+KV([["Name",cu.name],["Customer ID",cu.id],["Phone",cu.phone],["Other phone",cu.additionalPhone],["Telegram",cu.username],["Location",cu.location],["Status",cu.status],["Sales",cu.salesName],["Total spend",cu.totalSpend],["All orders",cu.orderIds],["Last conversation",cu.lastConversation]])+'</div>';
-      h+=desc(d.description);
-    }else{document.getElementById("sub").textContent="Product "+p.productId;h=prod(p)+desc(d.description);}
-    m.innerHTML=h;
+    document.getElementById("sub").textContent=d.type==="order"?"Order "+(d.orderId||""):"Product "+(d.productId||"");
+    m.innerHTML=render(d);
   }catch(e){m.innerHTML='<div class="err">Could not reach the server. Try again.</div>';}
 })();
 </script>
