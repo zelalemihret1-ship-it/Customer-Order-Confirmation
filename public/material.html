@@ -88,7 +88,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
   </div>
 
   <div class="card">
-    <div class="btns" style="margin-top:0"><button class="btn gold" id="newM">➕ New material</button></div>
+    <div class="btns" style="margin-top:0"><button class="btn" id="mCut" type="button">✂️ Cut</button><button class="btn" id="mAdd" type="button">➕ Add</button><button class="btn gold" id="newM">🆕 New material</button></div>
     <label>🔎 Search material</label><input type="text" id="q" placeholder="Name or type…" autocomplete="off">
   </div>
   <div id="out"></div>
@@ -132,6 +132,7 @@ function render(){
   $("sub").textContent=owner?"Cut · Add · Edit — your changes apply at once":"Cut · Add · Edit — changes wait for the main admin's confirmation";
   drawAlert();drawConfirm();drawSettings();drawList();
   $("newM").style.display=S.can.add?"":"none";
+  $("mCut").style.display=S.can.cut?"":"none";$("mAdd").style.display=S.can.add?"":"none";
 }
 function drawSettings(){
   $("setCard").style.display=S.me.owner?"":"none";if(!S.me.owner)return;
@@ -261,6 +262,44 @@ function editSheet(id){
    '<div class="btns"><button class="btn block" id="fGo" type="button">'+(S.me.owner?"Save changes":"Send for confirmation")+'</button></div>');
   guard($("fGo"),S.me.owner?"Save changes":"Send for confirmation",()=>api("/api/material/edit",{id:m.id,name:$("fName").value,type:$("fType").value,unit:$("fUnit").value,qty:$("fQty").value,min:$("fMin").value,note:$("fNote").value}));
 }
+
+// ── v235: ✂️ Cut / ➕ Add buttons — choose from ALL materials, type the quantity, add another material, review, then send ──
+let MK="cut",ROWS=[];
+const mOpts=sel=>'<option value="">— Choose material —</option>'+(S.groups||[]).concat([...new Set(S.materials.map(m=>m.group))].filter(g=>!(S.groups||[]).includes(g))).map(g=>{const it=S.materials.filter(m=>m.group===g);return it.length?'<optgroup label="'+esc(g)+'">'+it.map(m=>'<option value="'+esc(m.id)+'"'+(m.id===sel?" selected":"")+'>'+esc(nm(m))+' — '+esc(fmt(m.qty))+' '+esc(m.unit||"pcs")+'</option>').join("")+'</optgroup>':"";}).join("");
+function multiSheet(kind){
+  MK=kind;ROWS=[{id:"",qty:""}];multiDraw();
+}
+function multiDraw(){
+  const cut=MK==="cut",ic=cut?"✂️ Cut":"➕ Add";
+  open('<div class="hd"><b>'+ic+' materials</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<div class="hint keep">Choose the material, type the quantity. Press <b>➕ Add another material</b> for more. Then press <b>Send</b>.</div>'+
+   ROWS.map((r,i)=>{const m=find(r.id);return '<div class="card" style="padding:10px 12px;margin:8px 0"><div style="display:flex;gap:6px;align-items:center"><b style="flex:1">'+(i+1)+'. Material</b>'+(ROWS.length>1?'<button class="btn sm red" type="button" data-mrm="'+i+'">✕</button>':'')+'</div><select data-mid="'+i+'">'+mOpts(r.id)+'</select>'+
+     (m?'<div class="hint keep" style="margin:4px 0 0">'+(cut?'Available':'Now')+': <b>'+esc(fmt(m.qty))+' '+esc(m.unit||"pcs")+'</b></div>':'')+
+     '<label>Quantity'+(m?' ('+esc(m.unit||"pcs")+')':'')+' *</label><input type="number" data-mq="'+i+'" inputmode="decimal" step="any" min="0" placeholder="0" value="'+esc(r.qty)+'"></div>';}).join("")+
+   '<div class="btns"><button class="btn sm sec" type="button" id="mMore">➕ Add another material</button></div>'+noteBox+approvalHint()+
+   '<div class="btns"><button class="btn block" id="mSend" type="button">📤 Send'+(S.me.owner?"":" for confirmation")+'</button></div>');
+  $("mMore").onclick=()=>{syncRows();const n=$("fNote").value;ROWS.push({id:"",qty:""});multiDraw();$("fNote").value=n;};
+  $("mSend").onclick=multiSend;
+}
+$("sheet").addEventListener("change",e=>{const s=e.target.closest("[data-mid]");if(s&&ROWS.length){syncRows();ROWS[+s.dataset.mid].id=s.value;const n=$("fNote")?$("fNote").value:"";multiDraw();if($("fNote"))$("fNote").value=n;}});
+$("sheet").addEventListener("click",e=>{const x=e.target.closest("[data-mrm]");if(x&&ROWS.length){syncRows();ROWS.splice(+x.dataset.mrm,1);const n=$("fNote").value;multiDraw();$("fNote").value=n;}});
+function syncRows(){document.querySelectorAll("[data-mq]").forEach(i=>{if(ROWS[+i.dataset.mq])ROWS[+i.dataset.mq].qty=i.value;});}
+async function multiSend(){
+  if(BUSY)return;syncRows();const cut=MK==="cut",note=$("fNote").value,L=[];
+  for(const [i,r] of ROWS.entries()){const m=find(r.id);
+    if(!m)return fm("Row "+(i+1)+": choose the material.","bad");
+    const q=Number(String(r.qty).replace(/,/g,""));
+    if(!(q>0))return fm("Row "+(i+1)+": type the quantity of "+nm(m)+".","bad");
+    L.push({m,q});}
+  if(cut){const tot={};for(const x of L)tot[x.m.id]=(tot[x.m.id]||0)+x.q;for(const x of L)if(tot[x.m.id]>x.m.qty)return fm("Not enough "+nm(x.m)+": only "+fmt(x.m.qty)+" "+(x.m.unit||"pcs")+" left.","bad");}
+  const sum=L.map(x=>"• "+nm(x.m)+" — "+(cut?"cut ":"add +")+fmt(x.q)+" "+(x.m.unit||"pcs")).join("\n");
+  if(!await confirmBox((cut?"✂️ Cut":"➕ Add")+" these "+L.length+" material"+(L.length===1?"":"s")+"?\n\n"+sum+(S.me.owner?"":"\n\n⏳ Sent to the main admin for confirmation."),"📤 Yes, send"))return;
+  BUSY=true;let ok=0,err="",d=null,pend=false;
+  for(const x of L){d=await api(cut?"/api/material/cut":"/api/material/add",cut?{id:x.m.id,qty:x.q,note}:{kind:"add",id:x.m.id,qty:x.q,note});if(d&&d.ok!==false){ok++;if(d.pendingConfirmation)pend=true;}else{err=nm(x.m)+": "+((d&&d.error)||"not saved");break;}}
+  BUSY=false;if(d&&d.materials)S=d;render();
+  say(err?(ok?"Sent "+ok+" of "+L.length+". Stopped at "+err:err):(pend?"⏳ "+ok+" request"+(ok===1?"":"s")+" sent for confirmation. The stock changes after the main admin approves.":"✅ "+ok+" material"+(ok===1?"":"s")+(cut?" cut":" added")+"."),err?"bad":pend?"warn":"ok");
+}
+$("mCut").onclick=()=>multiSheet("cut");$("mAdd").onclick=()=>multiSheet("add");
 
 // ── confirmation group picker (same list / topic / link tools as Workshop) ──
 let PICK=null;
