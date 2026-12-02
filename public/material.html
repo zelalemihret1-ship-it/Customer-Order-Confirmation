@@ -87,6 +87,18 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
     </div>
   </div>
 
+  <div class="card" id="sendCard" style="display:none">
+    <h2>📤 Send</h2>
+    <div class="hint keep">Posts the material list with <b>✂️ Cut</b> and <b>➕ Add</b> buttons in the group topic.</div>
+    <div class="btns" style="margin-top:6px"><button class="btn" id="sendNow" type="button">📤 Send now</button></div>
+    <div id="sendDaily" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="grp"><div><b>🔁 Send daily</b> <span class="pill" id="dailyPill">OFF</span></div>
+        <label style="display:flex;align-items:center;gap:8px;margin:0"><span id="dailyLbl" style="font-size:13px;font-weight:700">Off</span><input class="chk" type="checkbox" id="dailyOn" style="width:26px;height:26px"></label></div>
+      <div id="dailyTimeRow" style="display:flex;gap:8px;align-items:flex-end;margin-top:6px"><div style="flex:1"><label>Time every day</label><input type="time" id="dailyTime" value="08:00" style="width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;font-family:inherit"></div><button class="btn sm sec" id="dailySave" type="button">Save time</button></div>
+      <div class="hint keep" id="sendLast" style="margin-top:8px"></div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="btns" style="margin-top:0"><button class="btn" id="mCut" type="button">✂️ Cut</button><button class="btn" id="mAdd" type="button">➕ Add</button><button class="btn gold" id="newM">🆕 New material</button></div>
     <label>🔎 Search material</label><input type="text" id="q" placeholder="Name or type…" autocomplete="off">
@@ -130,7 +142,7 @@ function render(){
   if(!S)return;
   const owner=S.me.owner;
   $("sub").textContent=owner?"Cut · Add · Edit — your changes apply at once":"Cut · Add · Edit — changes wait for the main admin's confirmation";
-  drawAlert();drawConfirm();drawSettings();drawList();
+  drawAlert();drawConfirm();drawSettings();drawSend();drawList();
   $("newM").style.display=S.can.add?"":"none";
   $("mCut").style.display=S.can.cut?"":"none";$("mAdd").style.display=S.can.add?"":"none";
 }
@@ -301,6 +313,23 @@ async function multiSend(){
 }
 $("mCut").onclick=()=>multiSheet("cut");$("mAdd").onclick=()=>multiSheet("add");
 
+
+// ── v237 SEND: now · daily on/off + time ──
+function drawSend(){
+  const sd=S.send||{},owner=S.me.owner,anyAcc=owner||S.can.cut||S.can.add||S.can.edit;
+  $("sendCard").style.display=anyAcc?"":"none";if(!anyAcc)return;
+  $("sendNow").disabled=!S.confirmGroup;
+  $("sendDaily").style.display=owner?"":"none";
+  const on=!!sd.daily;$("dailyOn").checked=on;$("dailyLbl").textContent=on?"On":"Off";
+  $("dailyPill").textContent=on?"ON · "+sd.time:"OFF";$("dailyPill").className="pill "+(on?"ok":"");
+  if(document.activeElement!==$("dailyTime"))$("dailyTime").value=sd.time||"08:00";
+  $("dailyTimeRow").style.display=on?"flex":"none";
+  $("sendLast").textContent=(S.confirmGroup?"":"⚠️ Choose the group first (Settings → Choose group). ")+(sd.lastAt?"Last sent: "+sd.lastAt+(sd.lastBy?" · "+sd.lastBy:""):"Not sent yet.");
+}
+$("sendNow").onclick=async()=>{if(BUSY)return;BUSY=true;const b=$("sendNow");b.disabled=true;b.textContent="Sending…";const d=await api("/api/material/send/now",{});BUSY=false;b.textContent="📤 Send now";take(d);};
+$("dailyOn").onchange=async()=>{const d=await api("/api/material/send/settings",{daily:$("dailyOn").checked,time:$("dailyTime").value});take(d);};
+$("dailySave").onclick=async()=>{take(await api("/api/material/send/settings",{time:$("dailyTime").value}));};
+
 // ── confirmation group picker (same list / topic / link tools as Workshop) ──
 let PICK=null;
 $("cgPick").onclick=()=>{PICK=S.confirmGroup?{...S.confirmGroup}:null;open('<div class="hd"><b>📨 Confirmation group</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div id="gBody"></div>');gDraw();};
@@ -332,7 +361,7 @@ $("cgTest").onclick=async()=>{$("cgTest").disabled=true;take(await api("/api/mat
 
 setInterval(()=>{if(document.visibilityState==="visible"&&!$("ov").classList.contains("on")&&!BUSY)refresh();},8000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!$("ov").classList.contains("on")&&!BUSY)refresh();});
-refresh();
+refresh().then(()=>{try{const a=new URLSearchParams(location.search).get("act");if(S&&a==="cut"&&S.can.cut)multiSheet("cut");else if(S&&a==="add"&&S.can.add)multiSheet("add");}catch{}});
 </script>
 <script src="/emoji.js?v=197" defer></script>
 </body>
