@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=118">
+<link rel="stylesheet" href="/app.css?v=119">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -53,6 +53,16 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
 .pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
 #printArea{display:none}
+.btn.danger{background:linear-gradient(135deg,#b3261e,#d4453b)}
+[hidden]{display:none!important}
+.srow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.srow:last-of-type{border-bottom:0}
+.srow label{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;cursor:pointer;word-break:break-word}
+.srow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--brand2)}
+.srow.off label span{opacity:.45;text-decoration:line-through}
+.srow .sb{display:flex;gap:5px;flex:none}.srow .sb button{border:1.5px solid var(--line);background:#fff;border-radius:9px;width:34px;height:34px;font-size:14px;cursor:pointer;color:var(--brand);font-family:inherit}
+.srow .tag{font-size:10.5px;font-weight:800;background:var(--warnbg);color:var(--warn);border-radius:999px;padding:2px 7px;margin-left:6px}
+.sbar{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow);margin-bottom:14px}.sbar .n{flex:1;min-width:110px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.lbl{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 4px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:18px}.ov.on{display:flex}
 .ov .box{background:#fff;border-radius:18px;padding:14px;max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center}.ov img{max-width:100%;border:1px solid var(--line)}
 @media print{
@@ -73,14 +83,15 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 
   <!-- label maker -->
   <div id="maker" hidden>
-    <div class="seg"><button type="button" id="tabO" class="on">🧾 Customer orders</button><button type="button" id="tabP">🛋 Readymade products</button></div>
+    <div class="seg"><button type="button" id="tabO" class="on">🧾 Orders</button><button type="button" id="tabP">🛋 Readymade</button><button type="button" id="tabS">⚙ QR settings</button></div>
     <div class="seg" id="seg2"><button type="button" id="gU" class="on">🆕 Unprinted <span id="nU"></span></button><button type="button" id="gP">✅ Printed <span id="nP"></span></button></div>
-    <div class="card" style="padding:12px">
+    <div class="card" id="listCard" style="padding:12px">
       <input type="text" id="q" placeholder="🔎 Search name, customer ID, order ID, product ID…" autocomplete="off">
       <p class="hint" id="how"></p>
       <div id="list"></div>
       <div class="empty" id="more" hidden><button class="btn sec sm" type="button" id="moreBtn">Show more</button></div>
     </div>
+    <div id="settings" hidden></div>
   </div>
 </main>
 
@@ -97,7 +108,7 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 <div id="printArea"></div>
 
 <script src="/qrcode.js?v=212"></script>
-<script src="/app.js?v=118"></script>
+<script src="/app.js?v=119"></script>
 <script>
 const $=id=>document.getElementById(id);
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -105,23 +116,45 @@ const say=(t,k)=>{const m=$("msg");m.className="msg "+(k||"bad");m.textContent=t
 let DATA={orders:[],readymade:[]},TAB="orders",SEL=new Set(),SHOW=40;
 const qrSvg=(link,quiet)=>{try{return QRMini.svg(link,{quiet:quiet==null?1:quiet});}catch(e){return '<div style="font-size:10px;padding:4px">QR too long</div>';}};
 
-// ── one label (order label has customer name + the 3 ids; readymade label has only the product id) ──
+// ── one label: its LINES (which ones, and in which order) come from ⚙ QR settings ──
 // label size (mm): the two original layouts stay 70×40; more sizes, or "Other" typed by you
+let SET={print:{order:[],product:[]}};
+const DEFPRINT={order:[["name",1],["customerId",1],["orderId",1],["productId",1]],product:[["productId",1]]};
+const cfgOf=(kind,cfg)=>{const c=cfg||SET.print;const a=c&&c[kind==="order"?"order":"product"];return a&&a.length?a:DEFPRINT[kind==="order"?"order":"product"].map(x=>({k:x[0],on:!!x[1]}));};
+function linesOf(l,cfg){
+  const out=[];
+  for(const f of cfgOf(l.kind,cfg)){
+    if(!f.on)continue;
+    if(f.custom){if(f.text)out.push({label:f.label||"",value:f.text});continue;}
+    let lab="",v="",note="";
+    if(l.kind==="order"){
+      if(f.k==="name"){out.push({big:1,value:l.customerName||"Customer"});continue;}
+      if(f.k==="customerId"){lab="Customer";v=l.customerId;}
+      else if(f.k==="orderId"){lab="Order";v=l.orderId;}
+      else if(f.k==="productId"){if(l.productId){lab="Product";v=l.productId;}else{lab="Model";v=l.model||"—";note="Product ID: after workshop";}}
+      else if(f.k==="phone"){lab="Phone";v=l.phone;}
+      else if(f.k==="productName"){lab="Item";v=l.productName;}
+      else if(f.k==="size"){lab="Size";v=l.size;}
+      else if(f.k==="date"){lab="Date";v=l.date;}
+      else if(f.k==="desc"){lab="Info";v=l.desc;}
+    }else{
+      if(f.k==="productId"){out.push({big:1,value:l.productId});continue;}
+      if(f.k==="desc"){lab="Info";v=l.desc;}
+    }
+    if(v!==""&&v!=null){out.push({label:lab,value:String(v)});if(note)out.push({note:1,value:note});}
+  }
+  return out;
+}
 function curSize(){const v=$("lay").value;
   if(v==="other"){const w=parseFloat($("szW").value),h=parseFloat($("szH").value);return{kind:"sticker",w,h,ok:w>=20&&w<=300&&h>=20&&h<=300};}
   if(v.startsWith("s:")){const [w,h]=v.slice(2).split("x").map(Number);return{kind:"sticker",w,h,ok:true};}
   return{kind:v==="sheet"?"sheet":"sticker",w:70,h:40,ok:true};}
 function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.5*k,qs=pt?Math.min(sz.w-2*pad,sz.h*.55):Math.min(sz.h-2*pad,sz.w*.47);return{k,pt,pad,qs};}
-function labelHtml(l,sz){
+function labelHtml(l,sz,cfg){
   const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab';
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
-  if(l.kind==="order"){
-    const pid=l.productId?'<div class="id"><i>Product</i> <b>'+eh(l.productId)+'</b></div>':'<div class="id"><i>Model</i> <b>'+eh(l.model||"—")+'</b></div><div class="wait">Product ID: after workshop</div>';
-    return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="nm">'+eh(l.customerName||"Customer")+'</div>'
-      +'<div class="id"><i>Customer</i> <b>'+eh(l.customerId)+'</b></div><div class="id"><i>Order</i> <b>'+eh(l.orderId)+'</b></div>'+pid
-      +'</div></div>';
-  }
-  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="pid">'+eh(l.productId)+'</div></div></div>';
+  const tx=linesOf(l,cfg).map(x=>x.big?'<div class="'+(l.kind==="order"?"nm":"pid")+'">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id">'+(x.label?'<i>'+eh(x.label)+'</i> ':'')+'<b>'+eh(x.value)+'</b></div>').join("");
+  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx">'+tx+'</div></div>';
 }
 // the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
 function labelCanvas(l,sz){
@@ -131,28 +164,35 @@ function labelCanvas(l,sz){
   const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?pad:Math.round((H-qs)/2);
   const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor(qs/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
   for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
-  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):Math.round(50*k),bottom=H-pad;
-  const F=px=>Math.round(px*k),fit=(t,px,wt)=>{let s=F(px);x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>12&&x.measureText(t).width>tw){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
+  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):0,bottom=H-pad;
+  const F=px=>Math.round(px*k),fit=(t,px,wt,w)=>{w=w||tw;let s=F(px);x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>12&&x.measureText(t).width>w){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
   x.textBaseline="top";
-  if(l.kind==="order"){
-    let y=top;x.fillText(fit(l.customerName||"Customer",44,"800"),tx,y);y+=F(70);
-    [["Customer",l.customerId],["Order",l.orderId],[l.productId?"Product":"Model",l.productId||l.model||"—"]].forEach(r=>{if(y+F(34)>bottom)return;x.font="700 "+F(22)+"px Arial";x.fillStyle="#444";x.fillText(r[0],tx,y+F(6));x.fillStyle="#000";x.fillText(fit(String(r[1]),34,"800"),tx+F(112),y);y+=F(52);});
-  }else{
-    let y=g.pt?top:Math.round(110*k);x.fillStyle="#000";x.fillText(fit(l.productId,64,"900"),tx,y);y+=F(100);
+  const L=linesOf(l),hOf=r=>r.big?F(l.kind==="order"?70:100):r.note?F(40):F(52),total=L.reduce((a,r)=>a+hOf(r),0);
+  let y=g.pt?top:Math.max(pad,Math.round((H-total)/2));
+  for(const r of L){
+    if(y+F(34)>bottom)break;
+    x.fillStyle="#000";
+    if(r.big)x.fillText(fit(r.value,l.kind==="order"?44:64,l.kind==="order"?"800":"900"),tx,y);
+    else if(r.note){x.font="italic "+F(20)+"px Arial";x.fillStyle="#555";x.fillText(r.value,tx,y);}
+    else{
+      let off=0;if(r.label){x.font="700 "+F(22)+"px Arial";x.fillStyle="#444";x.fillText(r.label,tx,y+F(6));x.fillStyle="#000";off=F(112);}
+      x.fillText(fit(r.value,34,"800",tw-off),tx+off,y);
+    }
+    y+=hOf(r);
   }
   return c;
 }
 
 // ── list ──
 let GRP="un";
-const base=()=>TAB==="orders"?DATA.orders:DATA.readymade;
+const base=()=>TAB==="products"?DATA.readymade:DATA.orders;
 const items=()=>base().filter(l=>GRP==="pr"?l.printed:!l.printed);
 const hay=l=>[l.customerName,l.customerId,l.orderId,l.productId,l.model,l.desc,l.phone,l.productName,l.status].join(" ").toLowerCase();
 function draw(){
   const q=$("q").value.trim().toLowerCase(),all=items().filter(l=>!q||hay(l).includes(q)),shown=all.slice(0,SHOW);
   $("how").textContent=TAB==="orders"
-    ?"Label: customer name · Customer ID · Order ID · Product ID with model. Scanning the QR opens the full customer, order and product information on a web page."
-    :"Label: Product ID with model only. Scanning the QR opens the product description.";
+    ?"Scanning the QR opens a web page with the information you chose in ⚙ QR settings. The lines on the label are chosen there too."
+    :"Scanning the QR opens the product page. The label lines are chosen in ⚙ QR settings.";
   $("list").innerHTML=shown.length?shown.map(l=>{
     const st=l.kind==="order"&&l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':"";
     const t=l.kind==="order"?eh(l.customerName||"Customer")+' · '+eh(l.customerId):eh(l.productId);
@@ -176,8 +216,11 @@ function grp(g){GRP=g;SHOW=40;SEL.clear();$("gU").classList.toggle("on",g==="un"
 $("gU").onclick=()=>grp("un");$("gP").onclick=()=>grp("pr");
 async function setPrinted(L,val){try{const d=await (await fetch("/api/qr/printed",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({payloads:L.map(l=>l.payload),printed:val})})).json();if(d.ok){L.forEach(l=>l.printed=val);L.forEach(l=>SEL.delete(l.key));draw();say(val?"✅ Moved to Printed.":"↩ Moved back to Unprinted.","ok");}else say(d.error||"Could not save.");}catch(e){say("Could not reach the server.");}}
 $("btnMark").onclick=()=>{const L=chosen();if(L.length)setPrinted(L,GRP!=="pr");};
-function tab(t){TAB=t;SHOW=40;SEL.clear();$("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t!=="orders");draw();}
-$("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");
+function tab(t){TAB=t;SHOW=40;SEL.clear();const st=t==="settings";
+  $("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t==="products");$("tabS").classList.toggle("on",st);
+  $("seg2").hidden=$("listCard").hidden=$("bar").hidden=st;$("settings").hidden=!st;
+  if(st)openSettings();else draw();}
+$("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");$("tabS").onclick=()=>tab("settings");
 const pngName=(l,sz)=>"label-"+String(l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_")+"-"+sz.w+"x"+sz.h+"mm.png";
 const sizeTxt=sz=>sz.w+" × "+sz.h+" mm";
 const inTg=()=>{try{return !!(Telegram.WebApp&&Telegram.WebApp.initData);}catch{return false;}};
@@ -218,18 +261,91 @@ $("btnImg").onclick=()=>{
 const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd>'+eh(r[1])+'</dd>').join("")+'</dl>';
 const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
 const dsc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
+const DEFLAY=[{k:"photo"},{k:"product"},{k:"customer"},{k:"description"}];
+function viewHtml(d){ // same sections, same order as the public page people see after scanning
+  const p=d.product,cu=d.customer,o=d.order;let h="";
+  for(const s of (d.layout||DEFLAY)){
+    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div style="white-space:pre-wrap;line-height:1.6">'+eh(s.text)+'</div></div>';continue;}
+    if(s.k==="photo"){if(d.photo)h+='<div class="card" style="padding:10px"><img class="shot" style="margin:0" src="'+eh(d.photo)+'" alt="" onerror="this.parentNode.remove()"></div>';}
+    else if(s.k==="product"&&p)h+='<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
+    else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer '+eh(cu.id)+'</h2>'+KV([["Name",cu.name],["Customer ID",cu.id],["Phone",cu.phone],["Other phone",cu.additionalPhone],["Telegram",cu.username],["Location",cu.location],["Status",cu.status],["Sales",cu.salesName],["Total spend",cu.totalSpend],["All orders",cu.orderIds],["Last conversation",cu.lastConversation]])+'</div>';
+    else if(s.k==="order"&&o)h+='<div class="card"><h2>🧾 Order '+eh(o.orderId)+'</h2>'+KV([["Order ID",o.orderId],["Status",o.status],["Product",o.product],["Model",o.productModel],["Size",o.size],["Material",o.material],["Colour",o.color],["Style",o.style],["Design",o.design],["Handle",o.handle],["Door",o.door],["Partition",o.partition],["Drawer",o.drawer],["Features",o.additionalFeatures],["Payment",o.payment],["Advance",o.advance],["Order date",o.orderDate],["Completion",o.completionDate],["Delivery",o.deliveryType],["Delivery service",o.deliveryService],["Delivery fee",o.deliveryFee],["Delivery date",o.deliveryDate]])+'</div>';
+    else if(s.k==="description")h+=dsc(d.description);
+  }
+  return h;
+}
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
-  const prod=p=>'<div class="card"><h2>🛋 Product '+eh(p.productId)+'</h2>'+(p.photo?'<img class="shot" src="'+eh(p.photo)+'" alt="" onerror="this.remove()">':"")+KV([["Product ID",p.productId],["Model",p.model],["Type",p.ptype],["Description",p.desc],["Material",p.material],["Colour",p.color],["Handle",p.handle],["Capacity",p.capacity],["Location",p.location],["Note",p.note]])+'</div>';
-  let h="";
-  if(d.type==="order"){
-    const c=d.customer,o=d.order;
-    h+='<div class="card"><h2>👤 Customer '+eh(c.id)+'</h2>'+KV([["Name",c.name],["Customer ID",c.id],["Phone",c.phone],["Other phone",c.additionalPhone],["Telegram",c.username],["Location",c.location],["Status",c.status],["Sales",c.salesName],["Total spend",c.totalSpend],["All orders",c.orderIds],["Last conversation",c.lastConversation]])+'</div>';
-    h+=dsc(d.description);
-  }else h=prod(d.product)+dsc(d.description);
-  h+='<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
+  let h=viewHtml(d)+'<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
   $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
 }
+// ── ⚙ QR settings: choose what the PRINTED label and the SCANNED page show · arrange (▲ ▼) · hide / show · add new lines and sections ──
+let EDIT=null,CAT=null,DIRTY=false,SLOADED=false,RESET_ARM=false;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const BLOCKS=[
+  {id:"order",kind:"print",title:"🖨 Customer-order label",sub:"Lines printed on the label of a customer order (next to the QR).",path:s=>s.print.order,cat:c=>c.print.order,add:"➕ Add new line"},
+  {id:"product",kind:"print",title:"🖨 Readymade product label",sub:"Lines printed on the label of a readymade product.",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add new line"},
+  {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR (details). Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
+];
+const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"CH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"CH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
+function drawSettings(){
+  if(!EDIT||!CAT){return;}
+  let h='<p class="hint keep" style="margin:0 2px 10px">Tick = shown · untick = hidden. Use ▲ ▼ to arrange. <b>➕</b> adds your own line or section (for example a shop phone number or a care note). Press <b>💾 Save settings</b> when finished.</p>';
+  for(const b of BLOCKS){
+    const list=b.path(EDIT),names=Object.fromEntries(b.cat(CAT).map(x=>[x[0],x[1]]));
+    h+='<div class="card sblock" data-b="'+b.id+'"><h2>'+b.title+'</h2><p class="hint keep">'+b.sub+'</p>';
+    h+=list.map((f,i)=>'<div class="srow'+(f.on?"":" off")+'" data-i="'+i+'"><label><input type="checkbox" data-a="on"'+(f.on?" checked":"")+'><span>'+eh(f.custom?(f.label||(b.kind==="view"?"(no title)":"(text only)")):names[f.k]||f.k)+'</span>'+(f.custom?'<em class="tag">your own</em>':"")+'</label><span class="sb"><button type="button" data-a="up" aria-label="Move up"'+(i===0?" disabled":"")+'>▲</button><button type="button" data-a="dn" aria-label="Move down"'+(i===list.length-1?" disabled":"")+'>▼</button>'+(f.custom?'<button type="button" data-a="ed" aria-label="Edit">✎</button><button type="button" data-a="del" aria-label="Delete">🗑</button>':"")+'</span></div>').join("");
+    h+='<button class="btn sec sm" type="button" data-a="add" style="margin-top:10px">'+b.add+'</button>';
+    if(b.kind==="print"){const kind=b.id==="order"?"order":"product";h+='<div class="hint keep" style="margin-top:10px">Preview:</div><div class="pv">'+labelHtml(sample(kind),null,EDIT.print)+'</div>';}
+    h+='</div>';
+  }
+  h+='<div class="sbar"><span class="n" id="sSt">'+(DIRTY?"● Not saved yet":"✔ Saved")+'</span><button class="btn sec sm" type="button" id="sReset">'+(RESET_ARM?"Tap again to confirm":"↩ Default")+'</button><button class="btn sm" type="button" id="sSave"'+(DIRTY?"":" disabled")+'>💾 Save settings</button></div>';
+  $("settings").innerHTML=h;
+}
+async function openSettings(){
+  if(SLOADED){drawSettings();return;}
+  $("settings").innerHTML='<div class="card empty">Loading…</div>';
+  try{const d=await api("/api/qr/settings");if(!d.ok){$("settings").innerHTML='<div class="card empty">'+eh(d.error||"Could not load the settings.")+'</div>';return;}
+    EDIT=clone(d.settings);CAT=d.catalog;SET=clone(d.settings);SLOADED=true;DIRTY=false;drawSettings();}
+  catch(e){$("settings").innerHTML='<div class="card empty">Could not reach the server.</div>';}
+}
+const touch=()=>{DIRTY=true;RESET_ARM=false;drawSettings();};
+function editForm(b,idx){ // add (idx==null) or edit one of your own lines / sections
+  const list=b.path(EDIT),f=idx==null?{custom:true,on:true,label:"",text:""}:list[idx],isView=b.kind==="view";
+  $("ovBody").innerHTML='<div style="text-align:left"><b>'+(idx==null?(isView?"➕ New section":"➕ New line"):"✎ Edit")+'</b>'
+    +'<label class="lbl" for="fL">'+(isView?"Section title":"Small label (optional, e.g. Tel)")+'</label><input type="text" id="fL" maxlength="'+(isView?60:20)+'" value="'+eh(f.label)+'">'
+    +'<label class="lbl" for="fT">'+(isView?"Text shown in this section":"Text printed on the label")+'</label>'+(isView?'<textarea id="fT" rows="5" maxlength="2000"></textarea>':'<input type="text" id="fT" maxlength="60" value="'+eh(f.text)+'">')
+    +'<div id="fM" class="hint keep"></div><button class="btn" type="button" id="fS" style="width:100%;margin-top:6px">✔ OK</button></div>';
+  if(isView)$("fT").value=f.text||"";
+  $("ov").classList.add("on");
+  $("fS").onclick=()=>{const label=$("fL").value.trim(),text=$("fT").value.trim();
+    if(!text){$("fM").textContent="Write the text first.";return;}
+    if(idx==null){if(list.filter(x=>x.custom).length>=12){$("fM").textContent="You can add up to 12 of your own.";return;}
+      list.push({k:"c_"+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,"x").padEnd(6,"x"),custom:true,on:true,label,text});}
+    else{f.label=label;f.text=text;}
+    $("ov").classList.remove("on");touch();};
+}
+$("settings").addEventListener("click",async e=>{
+  const bt=e.target.closest("button");if(!bt)return;
+  if(bt.id==="sSave"){bt.disabled=true;$("sSt").textContent="Saving…";
+    try{const d=await (await fetch("/api/qr/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings:EDIT})})).json();
+      if(d.ok){EDIT=clone(d.settings);SET=clone(d.settings);DIRTY=false;drawSettings();say("✅ QR settings saved. New labels and scanned pages use them now.","ok");}else{bt.disabled=false;$("sSt").textContent="● Not saved yet";say(d.error||"Could not save.");}}
+    catch(err){bt.disabled=false;$("sSt").textContent="● Not saved yet";say("Could not reach the server.");}
+    return;}
+  if(bt.id==="sReset"){if(!RESET_ARM){RESET_ARM=true;drawSettings();return;}
+    try{const d=await (await fetch("/api/qr/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reset:true})})).json();
+      if(d.ok){EDIT=clone(d.settings);SET=clone(d.settings);DIRTY=false;RESET_ARM=false;drawSettings();say("↩ Back to the default settings.","ok");}else say(d.error||"Could not reset.");}catch(err){say("Could not reach the server.");}
+    return;}
+  const blk=e.target.closest(".sblock"),b=blk&&BLOCKS.find(x=>x.id===blk.dataset.b);if(!b)return;
+  const a=bt.dataset.a;if(a==="add"){editForm(b,null);return;}
+  const row=bt.closest(".srow");if(!row)return;const i=+row.dataset.i,list=b.path(EDIT);
+  if(a==="up"&&i>0){[list[i-1],list[i]]=[list[i],list[i-1]];touch();}
+  else if(a==="dn"&&i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];touch();}
+  else if(a==="ed")editForm(b,i);
+  else if(a==="del"){list.splice(i,1);touch();}
+});
+$("settings").addEventListener("change",e=>{const cb=e.target;if(cb.dataset.a!=="on")return;const blk=cb.closest(".sblock"),row=cb.closest(".srow"),b=BLOCKS.find(x=>x.id===blk.dataset.b);b.path(EDIT)[+row.dataset.i].on=cb.checked;touch();});
+
 async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));if(r.status===403||r.status===401)d.ok=false;return d;}
 (async()=>{
   let c=new URLSearchParams(location.search).get("c")||"";
@@ -240,7 +356,7 @@ async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:fal
     else{$("maker").hidden=false;$("bar").hidden=false;}
     const d=await api("/api/qr/list");
     if(!d.ok){$("maker").hidden=true;$("bar").hidden=true;say(d.error||"Could not load the labels.");return;}
-    DATA=d;
+    DATA=d;if(d.settings&&d.settings.print)SET=d.settings;
     draw();
   }catch(e){say("Could not reach the server. Try again.");}
 })();
