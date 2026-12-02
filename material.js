@@ -1,3 +1,4 @@
+// v236: the main admin's own movements (cut / add / new / edit) are posted in the selected group topic as well.
 // v178: ALERT to the main admin (Telegram message with ✅ Approve / ❌ Reject buttons + red alert on Home and on the Material page) · the sender sees ⏳ Waiting confirmation and gets a Telegram message when it is decided.
 // ── MATERIAL v177 (module + page: /material.html) ───────────────────────────────────────────────
 // The Material section of the Home screen. Same materials and same movement log as Reports → Material (view-only there).
@@ -105,6 +106,8 @@ function register(app, ctx) {
     const txt = ["🔔 <b>MATERIAL — needs main admin confirmation</b>", "", ...reqText(q).map(esc), "", "👤 " + esc(q.by) + (q.created ? " · " + esc(q.created) : ""), q.note ? "📝 " + esc(q.note) : "", "⏳ The stock does NOT change until the main admin approves."].filter(x => x !== "" || true).join("\n");
     tgSend(txt, { inline_keyboard: [[{ text: "✅ Approve", callback_data: `mat:y:${q.kind}:${q.id}` }, { text: "❌ Reject", callback_data: `mat:n:${q.kind}:${q.id}` }]] });
   }
+  // v236: every MOVEMENT (the main admin's own cut / add / new / edit, applied at once) is posted in the selected group topic too — the same place as the requests and decisions
+  const postMove = (icon, lines, who) => tgSend([icon, "", ...lines.map(esc), "", "👤 " + esc(who) + " · " + esc(stamp())].join("\n"));
   // the decision is posted in the same topic
   function tellSender(q, approved, r, by) {
     if (!q) return;
@@ -182,6 +185,7 @@ function register(app, ctx) {
     if (!can(a, "cut")) return res.json({ ...view(a), ...noRight("cut") });
     if (isOwnerA(a)) {
       const r = R().wsCutNow({ id: b.id, qty: b.qty }, { name: by(a), telegramId: tid(a) }, clip(b.note, 200) || "Cut");
+      if (r.ok) { const m = findMat(b.id); postMove("✂️ <b>MATERIAL — Cut</b>", [`${r.material}${m && m.type ? " " + m.type : ""}`, `Quantity: ${fnum(r.qty)} ${r.unit}`, `Stock: ${fnum(Number(r.after) + Number(r.qty))} → ${fnum(r.after)} ${r.unit}`, ...(clip(b.note, 200) && clip(b.note, 200) !== "Cut" ? ["📝 " + clip(b.note, 200)] : [])], by(a)); }
       return res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? `✂️ Cut ${r.qty} ${r.unit} of ${r.material}. Left: ${r.after}.` : undefined });
     }
     const r = R().wsRequestCut({ id: b.id, qty: b.qty, note: b.note }, { name: by(a), telegramId: tid(a) });
@@ -194,7 +198,12 @@ function register(app, ctx) {
     const a = req.actor, b = req.body || {}, kind = b.kind === "new" ? "new" : "add";
     if (!can(a, "add")) return res.json({ ...view(a), ...noRight("add") });
     if (isOwnerA(a)) {
+      const m0 = kind === "new" ? null : findMat(b.id), before0 = m0 ? m0.qty : 0;
       const r = R().wsMaterial(kind === "new" ? "add" : "move", kind === "new" ? { name: b.name, type: b.type, unit: b.unit, group: b.group, qty: b.qty, min: b.min, note: b.note } : { id: b.id, type: "add", qty: b.qty, note: b.note }, by(a));
+      if (r.ok) {
+        if (kind === "new") postMove("🆕 <b>MATERIAL — New material</b>", [`${clip(b.name, 100)}${clip(b.type, 30) ? " " + clip(b.type, 30) : ""}`, `Opening stock: ${fnum(numOf(b.qty) || 0)} ${clip(b.unit, 20) || "pcs"}`], by(a));
+        else { const m1 = findMat(b.id); postMove("➕ <b>MATERIAL — Add</b>", [`${m1 ? m1.name + (m1.type ? " " + m1.type : "") : (m0 ? m0.name : "Material")}`, `Quantity: +${fnum(numOf(b.qty))} ${(m1 || m0 || {}).unit || ""}`.trim(), `Stock: ${fnum(before0)} → ${fnum(m1 ? m1.qty : before0 + numOf(b.qty))} ${(m1 || m0 || {}).unit || ""}`.trim(), ...(clip(b.note, 200) ? ["📝 " + clip(b.note, 200)] : [])], by(a)); }
+      }
       return res.json({ ...view(a), ok: r.ok, error: r.error, message: r.ok ? r.message : undefined });
     }
     const r = R().wsRequestAdd(kind, b, { name: by(a), telegramId: tid(a) });
@@ -234,6 +243,7 @@ function register(app, ctx) {
     if (e.error) return res.json({ ...view(a), ok: false, error: e.error });
     if (isOwnerA(a)) {
       const r = await applyEdit(e, { name: by(a), telegramId: tid(a), role: a.role }, b.note);
+      if (r.ok) postMove("✏️ <b>MATERIAL — Edit</b>", [...reqText({ kind: "edit", material: e.m.name, mtype: e.m.type || "", unit: e.m.unit || "", before: e.m.qty, changes: { name: e.name, type: e.type, unit: e.unit, min: e.min, qty: e.qty } })], by(a));
       return res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${e.name}${e.type ? " " + e.type : ""} saved.` : undefined });
     }
     if (db.editRequests.some(x => x.status === "pending" && x.materialId === e.m.id)) return res.json({ ...view(a), ok: false, error: `${e.m.name}${e.m.type ? " " + e.m.type : ""} already has an edit waiting for confirmation.` });
@@ -278,7 +288,7 @@ function register(app, ctx) {
     res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? r.message : undefined });
   });
 
-  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v181" }));
+  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v236" }));
   app.use("/api/material", router);
   // v191 START FROM ZERO / backup: only the edit requests are cleared; the admins\' rights and the confirmation group stay.
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ editRequests: db.editRequests }));
