@@ -1,3 +1,4 @@
+// v237: 📤 Send section — post the material list with ✂️ Cut / ➕ Add buttons in the group topic: Send now, or every day (on / off + time).
 // v236: the main admin's own movements (cut / add / new / edit) are posted in the selected group topic as well.
 // v178: ALERT to the main admin (Telegram message with ✅ Approve / ❌ Reject buttons + red alert on Home and on the Material page) · the sender sees ⏳ Waiting confirmation and gets a Telegram message when it is decided.
 // ── MATERIAL v177 (module + page: /material.html) ───────────────────────────────────────────────
@@ -20,7 +21,7 @@ function register(app, ctx) {
   const owners = () => [...new Set((ctx.ownerIds || []).map(String).filter(x => /^\d+$/.test(x)))];
   const R = () => ctx.reports || {};
   const DATA_FILE = path.join(baseDir, "material-data.json");
-  let db = { editRequests: [], confirmGroup: null, rights: {}, savedAt: "" }; // cut + add requests live in Reports (v165 / v175); the edit requests live here
+  let db = { editRequests: [], confirmGroup: null, rights: {}, send: { daily: false, time: "08:00", lastDate: "", lastAt: "", lastBy: "" }, savedAt: "" }; // cut + add requests live in Reports (v165 / v175); the edit requests live here
 
   // ── storage (file + Supabase), same pattern as the other modules ────────────────────────────
   let chain = Promise.resolve();
@@ -33,9 +34,10 @@ function register(app, ctx) {
     let d = null;
     if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "material_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
     if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
-    if (d && typeof d === "object") db = { editRequests: [], confirmGroup: null, rights: {}, savedAt: "", ...d };
+    if (d && typeof d === "object") db = { editRequests: [], confirmGroup: null, rights: {}, send: {}, savedAt: "", ...d };
     if (!db.rights || typeof db.rights !== "object" || Array.isArray(db.rights)) db.rights = {};
     if (!Array.isArray(db.editRequests)) db.editRequests = [];
+    db.send = { daily: false, time: "08:00", lastDate: "", lastAt: "", lastBy: "", ...(db.send && typeof db.send === "object" ? db.send : {}) };
   }
 
   const isOwnerA = a => a?.role === "owner" || a?.role === "open";
@@ -70,6 +72,7 @@ function register(app, ctx) {
       ok: true, me: { name: by(actor), owner }, materials: r.materials, groups: r.groups,
       pending: q.pending, history: q.history, waitingCount: q.pending.length,
       can: { cut: can(actor, "cut"), add: can(actor, "add"), edit: can(actor, "edit") }, confirmGroup: cg(), confirmGroupName: cgName(),
+      send: { daily: !!db.send.daily, time: db.send.time, lastAt: db.send.lastAt || "", lastBy: db.send.lastBy || "" },
       admins: owner ? adminList().map(a => ({ telegramId: String(a.telegramId), name: clip(a.name, 60) || "Admin " + a.telegramId, cut: can({ telegramId: a.telegramId }, "cut"), add: can({ telegramId: a.telegramId }, "add"), edit: can({ telegramId: a.telegramId }, "edit") })) : [] // main admin: everything waiting · other admins: their own requests
     };
   }
@@ -108,6 +111,53 @@ function register(app, ctx) {
   }
   // v236: every MOVEMENT (the main admin's own cut / add / new / edit, applied at once) is posted in the selected group topic too — the same place as the requests and decisions
   const postMove = (icon, lines, who) => tgSend([icon, "", ...lines.map(esc), "", "👤 " + esc(who) + " · " + esc(stamp())].join("\n"));
+  // ── v237 SEND: the material list + ✂️ Cut / ➕ Add buttons posted in the group topic — by hand (📤 Send now) or every day (on / off) ──
+  const localNow = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: helpers.TZ || "Africa/Addis_Ababa" }); return { date: g.slice(0, 10), time: g.slice(11, 16) }; };
+  function stockText() {
+    const r = reports(), L = ["📦 <b>MATERIAL STOCK</b>", esc(stamp()), ""];
+    const groups = (r.groups || []).slice(); for (const m of r.materials) if (!groups.includes(m.group)) groups.push(m.group);
+    let low = 0;
+    for (const g of groups) {
+      const items = r.materials.filter(m => m.group === g); if (!items.length) continue;
+      L.push("<b>" + esc(g) + "</b>");
+      for (const m of items) { const isLow = m.min > 0 && m.qty <= m.min; if (isLow) low++; L.push((isLow ? "🔴 " : "▫️ ") + esc(m.name + (m.type ? " " + m.type : "")) + " — <b>" + esc(fnum(m.qty)) + "</b> " + esc(m.unit || "pcs") + (isLow ? " · LOW" : "")); }
+      L.push("");
+    }
+    if (!r.materials.length) L.push("No materials yet.", "");
+    if (low) L.push("⚠️ " + low + " material" + (low === 1 ? " is" : "s are") + " low.", "");
+    L.push("Press ✂️ Cut or ➕ Add to open the Material page.");
+    return L.join("\n");
+  }
+  async function sendButtons(who) {
+    if (!cg()) return { ok: false, error: "Choose the group first (Settings → Choose group)." };
+    const r = await tgSend(stockText(), { inline_keyboard: [[{ text: "✂️ Cut", callback_data: "mat:open:cut" }, { text: "➕ Add", callback_data: "mat:open:add" }]] });
+    if (!r) return { ok: false, error: "The AMBAR bot could not post there. Add the bot to the group (as admin) and check the topic." };
+    db.send.lastAt = stamp(); db.send.lastBy = who || ""; db.send.lastDate = localNow().date; persist();
+    return { ok: true };
+  }
+  // daily: once a day, at the chosen time (checked every 30 s; a failed send is retried every 10 min, 3 times at most)
+  let sending = false, tries = 0, tryDate = "", lastTry = 0, timer = null;
+  async function dailyTick() {
+    if (sending || !db.send.daily || !cg()) return;
+    const n = localNow(); if (n.date !== tryDate) { tryDate = n.date; tries = 0; }
+    if (db.send.lastDate === n.date || n.time < db.send.time || tries >= 3 || Date.now() - lastTry < 10 * 60 * 1000) return;
+    sending = true; tries++; lastTry = Date.now();
+    try { const r = await sendButtons("Daily send"); if (!r.ok) console.warn("Material daily send:", r.error); } catch (e) { console.warn("Material daily send:", e.message); } finally { sending = false; }
+  }
+  const start = async () => { await load(); if (!timer) { timer = setInterval(dailyTick, 30000); setTimeout(dailyTick, 20000); } };
+  // 🔘 ✂️ Cut / ➕ Add pressed in the group → the bot sends the person a private "Open Material" button
+  async function openCallback(cb) {
+    const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
+    const from = String(cb.from?.id || ""), act = /cut$/.test(cb.data) ? "cut" : "add";
+    if (!(owners().includes(from) || adminList().some(a => String(a.telegramId) === from))) { await answer("You do not have access to Material.", true); return true; }
+    const base = String(ctx.publicBaseUrl || "").replace(/\/+$/, "");
+    if (!base) { await answer("The app address is not set on the server.", true); return true; }
+    try {
+      await ctx.tgApi.call("sendMessage", { chat_id: from, text: (act === "cut" ? "✂️ Cut material" : "➕ Add material") + "\nPress the button to open the Material page.", reply_markup: { inline_keyboard: [[{ text: "🧱 Open Material", web_app: { url: base + "/material.html?act=" + act } }]] } });
+      await answer("✅ Check your private chat with the AMBAR bot.");
+    } catch (e) { await answer("Open the AMBAR bot privately and press Start, then press the button again.", true); }
+    return true;
+  }
   // the decision is posted in the same topic
   function tellSender(q, approved, r, by) {
     if (!q) return;
@@ -154,6 +204,7 @@ function register(app, ctx) {
   }
   // Telegram button (called from server.js for callback data "mat:y|n:kind:id")
   async function handleCallback(cb) {
+    if (/^mat:open:(cut|add)$/.test(String(cb?.data || ""))) return openCallback(cb);
     const m = /^mat:([yn]):(cut|add|edit):([0-9a-f]{6,32})$/.exec(String(cb?.data || "")); if (!m) return false;
     const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     const from = String(cb.from?.id || "");
@@ -281,6 +332,23 @@ function register(app, ctx) {
     db.rights[id] = { cut: pick("cut"), add: pick("add"), edit: pick("edit") };
     persist(); res.json({ ...view(req.actor), ok: true });
   });
+  // v237 SEND: send now (anyone with Material access) · daily on / off + time (main admin)
+  router.post("/send/now", async (req, res) => {
+    const a = req.actor; if (!(isOwnerA(a) || can(a, "cut") || can(a, "add") || can(a, "edit"))) return res.json({ ...view(a), ok: false, error: "You do not have access to send." });
+    if (sending) return res.json({ ...view(a), ok: false, error: "A send is already running. Try again in a moment." });
+    sending = true; let r; try { r = await sendButtons(by(a)); } finally { sending = false; }
+    res.json({ ...view(a), ok: r.ok, error: r.error, message: r.ok ? "✅ Sent to " + cgName() + "." : undefined });
+  });
+  router.post("/send/settings", (req, res) => {
+    if (!ownerOnly(req, res)) return;
+    const b = req.body || {};
+    if (b.time !== undefined) { const t = String(b.time).trim(); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return res.json({ ...view(req.actor), ok: false, error: "Choose a time like 08:00." }); db.send.time = t; }
+    if (b.daily !== undefined) {
+      if (b.daily && !cg()) return res.json({ ...view(req.actor), ok: false, error: "Choose the group first (Settings → Choose group)." });
+      db.send.daily = !!b.daily; if (db.send.daily) { db.send.lastDate = db.send.lastDate === localNow().date ? db.send.lastDate : ""; }
+    }
+    persist(); res.json({ ...view(req.actor), ok: true, message: db.send.daily ? "✅ Daily send is ON — every day at " + db.send.time + "." : "Daily send is OFF." });
+  });
   router.post("/decide", async (req, res) => {
     const a = req.actor, b = req.body || {};
     if (!isOwnerA(a)) return res.json({ ...view(a), ok: false, error: "Only the main admin can approve or reject." });
@@ -288,7 +356,7 @@ function register(app, ctx) {
     res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? r.message : undefined });
   });
 
-  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v236" }));
+  app.get("/api/material-version", (req, res) => res.json({ ok: true, material: "v237" }));
   app.use("/api/material", router);
   // v191 START FROM ZERO / backup: only the edit requests are cleared; the admins\' rights and the confirmation group stay.
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ editRequests: db.editRequests }));
@@ -296,6 +364,6 @@ function register(app, ctx) {
   async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.editRequests = Array.isArray(snap.editRequests) ? snap.editRequests : []; await persist(); return true; }
   // v192 MONTH END: only DECIDED edit requests are cleared; requests still waiting for the main admin stay.
   async function monthWipe() { const n = { editRequests: db.editRequests.filter(x => x.status !== "pending").length }; db.editRequests = db.editRequests.filter(x => x.status === "pending"); await persist(); return n; }
-  return { load, handleCallback, pending: () => allRequests({ role: "owner" }).pending.length, zeroSnapshot, zeroWipe, zeroRestore, monthWipe };
+  return { load, start, handleCallback, pending: () => allRequests({ role: "owner" }).pending.length, zeroSnapshot, zeroWipe, zeroRestore, monthWipe };
 }
 module.exports = { register };
