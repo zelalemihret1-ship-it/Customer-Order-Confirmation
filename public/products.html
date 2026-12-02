@@ -73,7 +73,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
   <div class="tools"><input type="text" id="q" placeholder="🔎 Code, model, type, handle…" autocomplete="off"><span class="vt"><button data-view="list">☰ List</button><button data-view="large">▦ Large</button></span></div>
   <div id="out"></div>
 </main>
-<div class="bar" id="bar"><b id="barTxt"></b><span style="display:flex;gap:8px"><button class="btn red" id="barDel" style="display:none">🗑 Delete</button><button class="btn" id="barGo">Advance</button></span></div>
+<div class="bar" id="bar"><b id="barTxt"></b><span style="display:flex;gap:8px"><button class="btn red" id="barDel" style="display:none">🗑 Delete</button><button class="btn sec" id="barBack" style="display:none">↩ Back</button><button class="btn" id="barGo">Advance</button></span></div>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -95,6 +95,8 @@ const meta=p=>[p.ptype,p.desc,p.material&&("🧱 "+p.material),p.color&&("🎨 "
 const kind=p=>/CUS|ORD/i.test(p.orderType||"")?'<span class="pill wait">ORDER</span>':p.custom?'<span class="pill blue">🎨 Custom</span>':'<span class="pill ok">Standard</span>';
 const stagePill=p=>TAB==="workshop"||TAB==="finishing"?((p.stage==="finishing"?'<span class="pill blue">🎨 In finishing</span>':'<span class="pill wait">🛠 In workshop</span>')+(p.sent?' <span class="pill">📤 '+esc(p.sent.at||"")+'</span>':'')):TAB==="sold"&&p.soldInfo?(p.soldInfo.info?' <span class="pill blue">👤 '+esc(p.soldInfo.info)+'</span>':""):"";
 const list=()=>D?D[TAB]:[];
+const BACK={finishing:{label:'↩ Back to Workshop',ask:'Move back to Workshop? It is posted again in the Workshop group.'},stock:{label:'↩ Back to Finishing',ask:'Move back to Finishing? It is posted again in the Finishing group.'},sold:{label:'↩ Back to Stock',ask:'Move back to Stock? The sale is removed.'}};
+const canBack=()=>MINI&&CAN&&!!BACK[TAB];
 // hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
 function makeSortable(box,onDrop){
   let row=null,timer=null,on=false,sx=0,sy=0,suppress=false;
@@ -132,11 +134,10 @@ function makeSortable(box,onDrop){
   box.addEventListener("click",e=>{if(suppress){e.stopPropagation();e.preventDefault();}},true);
 }
 const isShoe=p=>p.category==="SHOE SHELF"||/shoe\s*shelf/i.test(p.ptype||"");
-let MINI=false;try{MINI=!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData);}catch{} // v235: in the Telegram mini app the product lists are shown in REVERSE order
-function filtered(){const r=filteredBase();return MINI?r.slice().reverse():r;}
-function filteredBase(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));const ranked=r.some(p=>p.rank!==undefined);return ranked?r.slice().sort((a,b)=>(a.rank===undefined?1e9:a.rank)-(b.rank===undefined?1e9:b.rank)||(TAB==="stock"?(isShoe(b)?1:0)-(isShoe(a)?1:0):0)):(TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r);} // Stock: Shoe Shelf first
+let MINI=false;try{MINI=!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData);}catch{} // v236: ↩ Back buttons are shown in the Telegram mini app
+function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));const ranked=r.some(p=>p.rank!==undefined);return ranked?r.slice().sort((a,b)=>(a.rank===undefined?1e9:a.rank)-(b.rank===undefined?1e9:b.rank)||(TAB==="stock"?(isShoe(b)?1:0)-(isShoe(a)?1:0):0)):(TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r);} // Stock: Shoe Shelf first
 function card(p){const a=ACT[TAB],chk=CAN?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
-  const btn=CAN?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
+  const btn=CAN?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
   const sr=$("q").value.trim()?"":" srow";if(VIEW==="large")return'<div class="bigc'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
   return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
 function render(){
@@ -148,10 +149,10 @@ function render(){
   const allOn=L.length&&L.every(p=>SEL.has(p.id));
   $("out").innerHTML=(CAN&&L.length?'<label class="sa"><input class="chk" type="checkbox" id="selAll" '+(allOn?"checked":"")+'> Select all ('+L.length+')</label>':"")+
     (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1">'+L.map(card).join("")+'</div>':'<div class="card" id="pList" style="padding:4px 15px">'+L.map(card).join("")+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
-  const pl=$("pList");if(pl&&CAN&&!$("q").value.trim())makeSortable(pl,()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);if(MINI)ids.reverse();ids.forEach((id,i)=>{const p=list().find(x=>x.id===id);if(p)p.rank=i;});api("/api/products/reorder",{ids});});
+  const pl=$("pList");if(pl&&CAN&&!$("q").value.trim())makeSortable(pl,()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);ids.forEach((id,i)=>{const p=list().find(x=>x.id===id);if(p)p.rank=i;});api("/api/products/reorder",{ids});});
   bar();
 }
-function bar(){const n=SEL.size;$("bar").classList.toggle("on",CAN&&n>0);$("barTxt").textContent=n+" selected";$("barGo").textContent=ACT[TAB].bulk+" ("+n+")";$("barDel").style.display=OWNER?"inline-flex":"none";$("barDel").textContent="🗑 Delete ("+n+")";}
+function bar(){const n=SEL.size;$("bar").classList.toggle("on",CAN&&n>0);$("barTxt").textContent=n+" selected";$("barGo").textContent=ACT[TAB].bulk+" ("+n+")";$("barBack").style.display=canBack()?"inline-flex":"none";if(canBack())$("barBack").textContent=BACK[TAB].label+" ("+n+")";$("barDel").style.display=OWNER?"inline-flex":"none";$("barDel").textContent="🗑 Delete ("+n+")";}
 function apply(d){
   BUSY=false;SEL.clear();
   if(d&&d.counts)D=d;
@@ -190,6 +191,11 @@ async function advance(ids){
   else if(!await confirmBox((ids.length>1?ids.length+" products: ":"")+a.ask,a.bulk))return;
   BUSY=true;apply(await api("/api/products/advance",body));
 }
+async function goBack(ids){
+  if(BUSY||!ids.length||!canBack())return;
+  if(!await confirmBox((ids.length>1?ids.length+" products: ":"")+BACK[TAB].ask,BACK[TAB].label))return;
+  BUSY=true;apply(await api("/api/products/back",{ids,from:TAB}));
+}
 async function removeProducts(ids){
   if(BUSY||!ids.length||!OWNER)return;
   const one=list().find(p=>p.id===ids[0]);
@@ -200,11 +206,13 @@ $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)
 document.querySelector(".vt").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;VIEW=b.dataset.view;try{localStorage.setItem("prView",VIEW);}catch{}render();});
 $("q").addEventListener("input",render);
 $("barGo").onclick=()=>advance([...SEL]);
+$("barBack").onclick=()=>goBack([...SEL]);
 $("barDel").onclick=()=>removeProducts([...SEL]);
 $("out").addEventListener("change",e=>{const c=e.target;if(c.id==="selAll"){const L=filtered();c.checked?L.forEach(p=>SEL.add(p.id)):L.forEach(p=>SEL.delete(p.id));return render();}if(c.dataset&&c.dataset.sel){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);bar();}});
 $("out").addEventListener("click",e=>{
   if(e.target.closest("input,label"))return;
   const x=e.target.closest("[data-del]");if(x){e.stopPropagation();return removeProducts([x.dataset.del]);}
+  const bk=e.target.closest("[data-back]");if(bk){e.stopPropagation();return goBack([bk.dataset.back]);}
   const a=e.target.closest("[data-adv]");if(a){e.stopPropagation();return advance([a.dataset.adv]);}
   const o=e.target.closest("[data-open]");if(o)detail(o.dataset.open);
 });
@@ -213,8 +221,9 @@ function detail(id){
   const r=(l,v)=>v?'<div><span>'+l+'</span><b>'+esc(v)+'</b></div>':"";
   open('<div class="hd"><b>'+esc(name(p))+'</b><button class="x" type="button">✕</button></div>'+(p.photo?img(p,"bigimg"):"")+'<div class="tg">'+kind(p)+stagePill(p)+'</div><div class="dl">'+
     r("Product ID",p.code)+r("Model",p.model)+r("Type",p.ptype)+r("Measurement",p.desc)+r("🧱 Material",p.material)+r("🎨 Color",p.color)+r("🔧 Handle",p.handle)+r("👟 Shoe capacity",p.capacity)+r("Category",p.category)+r("📍 Location",p.location)+r("Order",p.orderRef)+r("Priority",p.priority)+r("👤 Sales",p.salesName)+r("Delivery date",p.deliveryDate)+r("Started",p.added)+r("Sent to workshop",p.sent?p.sent.at+" · "+p.sent.by:"")+r("Finished",p.finished)+r("Sold",p.soldInfo?p.soldInfo.at+(p.soldInfo.info?" · "+p.soldInfo.info:""):"")+r("📝 Note",p.note)+'</div>'+
-    (CAN?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
+    (CAN?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(canBack()?'<button class="btn sec block" id="dBack">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
   if($("dAdv"))$("dAdv").onclick=()=>{close();advance([id]);};
+  if($("dBack"))$("dBack").onclick=()=>{close();goBack([id]);};
   if($("dDel"))$("dDel").onclick=()=>{close();removeProducts([id]);};
 }
 async function refresh(){const d=await api("/api/products");if(d&&d.ok){D=d;render();}else if(!D)$("out").innerHTML='<div class="card"><div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div></div>';}
