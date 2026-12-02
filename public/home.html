@@ -56,6 +56,11 @@ main{max-width:760px;margin:-46px auto 0;padding:0 14px 24px}
 .admin{background:linear-gradient(160deg,#14291f,#0e1c17);border-radius:24px;padding:14px;box-shadow:var(--shadow)}
 .admin .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .at{display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px;color:#fff;min-height:128px;transition:transform .12s}
+#newTile[hidden]{display:none!important}
+#nwOv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:18px}#nwOv.on{display:flex}
+#nwOv .bx{background:#fff;color:#14231e;border-radius:18px;padding:16px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
+#nwOv p{font-size:13.5px;line-height:1.5;margin:8px 0}#nwOv input{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:16px;margin-top:6px;box-sizing:border-box}
+#nwOv button{border:0;border-radius:12px;padding:12px;font-weight:700;font-size:14px;width:100%;margin-top:8px;font-family:inherit;cursor:pointer}#nwOv .go{background:#b3261e;color:#fff}#nwOv .go:disabled{opacity:.4}#nwOv .no{background:#edf0f4;color:#0f3d30}
 .at:active{transform:scale(.97);background:rgba(255,255,255,.11)}
 .at b{display:block;font-size:14.5px;line-height:1.25}.at span.d{display:block;font-size:11.5px;color:#aebdb7;margin-top:3px;line-height:1.35}
 .at.danger{background:rgba(224,58,58,.12);border-color:rgba(224,58,58,.4)}
@@ -147,7 +152,7 @@ button.tile{appearance:none}
 .fly{animation:d3fly 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.d3,.d3 *,.wheel,.swing,.bar,.fly{animation:none!important}}
 </style>
-<link rel="stylesheet" href="/app.css?v=118">
+<link rel="stylesheet" href="/app.css?v=119">
 <meta name="theme-color" content="#0f3d30">
 </head>
 <body>
@@ -291,6 +296,7 @@ button.tile{appearance:none}
       <a class="at" href="/orders.html?open=admins"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-admin"/></svg><div><b>Manage Admins</b><span class="d">Add admins · make main admins</span></div></a>
       <a class="at" href="/setup.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-gear"/></svg><div><b>Setup &amp; Checks</b><span class="d">Status · setup key · people who can use the app</span></div></a>
       <a class="at danger" href="/orders.html?open=zero"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start from ZERO</b><span class="d">Backup first · keeps orders &amp; customers</span></div></a>
+      <a class="at danger" id="newTile" href="#" hidden><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start all new</b><span class="d">One time only · everything except Customer ID &amp; order confirmation</span></div></a>
     </div></div>
   </div>
 </main>
@@ -301,6 +307,13 @@ button.tile{appearance:none}
 
 
 
+<div id="nwOv"><div class="bx"><b style="font-size:16px">🧹 Start all new — one time only</b>
+<p><b>Will be erased:</b> every Product ID (the numbering starts again from the beginning), all products in the workshop, stock and sold lists, saved Workshop models and the sent list, materials and their movements, driver records, and the QR printed marks and descriptions of those products. Orders only lose their "sent to the workshop" link, so they can be sent again.</p>
+<p><b>Not touched:</b> Customer ID and Customer Order Confirmation (the order cards), First Greeting, Customer Rating, Weekly Story, admins, Telegram groups.</p>
+<p>A backup is saved first (Backups &amp; restore). After this the button is removed and cannot be used again.</p>
+<p style="margin-bottom:0">Type <b>START</b> to confirm:</p><input id="nwTxt" autocomplete="off" autocapitalize="characters">
+<p id="nwMsg" style="white-space:pre-wrap"></p>
+<button class="go" id="nwGo" type="button" disabled>🧹 Erase and start all new</button><button class="no" id="nwX" type="button">Cancel</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 // v212: a scanned QR label opens the Mini App with ?startapp=o_… / p_… → go straight to the label information (QR Labels page)
@@ -324,6 +337,19 @@ try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&
     im.onload=()=>{const S=256,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),m=Math.min(im.width,im.height);
       x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(u);save({image:c.toDataURL("image/jpeg",.86)});};
     im.onerror=()=>{URL.revokeObjectURL(u);alert("This file could not be read as a photo.");};im.src=u;});
+})();
+// v231 Start all new: ONE button, ONE time (original main admin). The server says if it is still available.
+(function(){
+  const t=$("newTile"),ov=$("nwOv"),tx=$("nwTxt"),go=$("nwGo"),msg=$("nwMsg"),x=$("nwX");
+  window.__newCheck=()=>fetch("/api/start-new/state").then(r=>r.json()).then(d=>{if(d&&d.ok&&d.available)t.hidden=false;}).catch(()=>{});
+  t.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();tx.value="";tx.disabled=false;go.disabled=true;go.hidden=false;msg.textContent="";x.textContent="Cancel";ov.classList.add("on");},true);
+  x.onclick=()=>ov.classList.remove("on");
+  tx.oninput=()=>{go.disabled=tx.value.trim().toUpperCase()!=="START";};
+  go.onclick=async()=>{go.disabled=true;tx.disabled=true;msg.textContent="Saving the backup and starting new… please wait.";
+    try{const d=await (await fetch("/api/start-new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"START"})})).json();
+      if(d.ok||d.used){t.hidden=true;msg.textContent=d.message||d.error;go.hidden=true;x.textContent="Close";try{STOCK=[];}catch{}}
+      else{msg.textContent=d.error||"Could not do it.";go.disabled=false;tx.disabled=false;}}
+    catch(e){msg.textContent="Could not reach the server. Check Backups before trying again.";go.disabled=false;tx.disabled=false;}};
 })();
 // every link keeps the Telegram #hash so the Mini App identity survives the page change
 document.querySelectorAll("a[href^='/']").forEach(a=>a.addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href=a.getAttribute("href")+location.hash;}}));
@@ -388,9 +414,10 @@ async function pullDriver(){ // v194: Driver row → waiting / on the way
   try{const d=await (await fetch("/api/driver-badge")).json();
     if(d&&d.ok)$("drSub").textContent=(d.waiting||d.onTheWay)?"⏳ "+d.waiting+" to send · 🚚 "+d.onTheWay+" on the way":"Finished orders & sold out products going by Ambar Delivery";}catch(e){}
 }
-pullDriver();setInterval(pullDriver,15000);
-pullMat();setInterval(pullMat,12000);
-pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitychange",pullStock);
+// v231 speed: the full stock list is loaded only when the Stock view is open (it was loaded at every start and every 30 s); the small badges refresh less often and only while the screen is visible.
+pullDriver();setInterval(pullDriver,30000);
+pullMat();setInterval(pullMat,30000);
+setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
 (async()=>{
   // The tiles are always visible; each area checks access itself. The lock screen shows only when the server clearly says "not allowed".
   try{
@@ -398,7 +425,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
     const allowed=m.role==="owner"||m.role==="admin"||m.enforced===false;
     if(allowed){
       $("hello").textContent="Hello"+(m.name?", "+m.name:"")+" 👋";
-       if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
+       if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});window.__newCheck&&window.__newCheck();} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v212: QR Labels = main admin only (original + assigned main admins)
@@ -418,7 +445,7 @@ pullStock();setInterval(pullStock,30000);document.addEventListener("visibilitych
   }catch(e){$("hello").textContent="Could not check your access — the areas below will check it when opened.";}
 })();
 </script>
-<script src="/app.js?v=118"></script>
+<script src="/app.js?v=119"></script>
 <script>
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
