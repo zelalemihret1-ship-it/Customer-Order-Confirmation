@@ -1,3 +1,5 @@
+// v234: Products page has a FINISHING section (Workshop → Finishing → Stock). Moving a product on the page works like the Telegram buttons: Workshop → Finishing posts it in the Finishing group (with its ✅ Finished button) and the old workshop button closes; Finishing → Stock closes the finishing button.
+// v233: (1) the Telegram buttons (✅ Finished product / ✅ Finished) work at ANY time — after 100 or 1000 days: unfinished posts are never deleted and a post that was lost is rebuilt from its Telegram text · (2) an order can be sent to the workshop even if the customer has NOT confirmed it yet (only a Rejected order is blocked).
 // v226: the two-step flow is back — workshop "Finished product" → the pieces go to the FINISHING group (stage "In finishing"); finishing "Finished" → Stock. The finishing group must be chosen.
 // v188: Standard / Custom are a CATALOG (saved models). Ordering one (quantity + measurement) creates the products in Reports → Workflow and posts each to the WORKSHOP group with a "Finished product" button; pressing it posts the product to the FINISHING group with a "Finished" button; pressing that puts the product In Stock. Buttons need the AMBAR bot (admin in both groups).
 // v187: Workshop sends ONLY to the workshop group (the Sold Out group is no longer part of this page) · Standard / Custom products carry full info (material, color, handle, shoe capacity …) and start in Workflow = "Workshop products" · Sent tab lists the sent products · new Products page (Home → beside Stock view): Workshop · Stock · Sold, list / large, advance + restock.
@@ -315,14 +317,33 @@ function register(app, ctx) {
   // v189: ONE Telegram post per order (all the same pieces together). The workshop man presses "Finished product", chooses which pieces are finished (repeat until all are done);
   // the chosen pieces go to the finishing group as one post, where the same choice is made before they enter Stock.
   const pendingIdx = b => b.pieces.map((x, i) => (x.done ? -1 : i)).filter(i => i >= 0);
-  function newBatch({ stage, info, pieces, parent, by, key, fin }) {
-    const b = { id: uid(), stage, info, pieces, parent: parent || "", by: by || "", key: key || "", fin: fin || null, mode: "main", sel: [], ts: Date.now() };
+  function newBatch({ stage, info, pieces, parent, by, key, fin, id }) {
+    const b = { id: id || uid(), stage, info, pieces, parent: parent || "", by: by || "", key: key || "", fin: fin || null, mode: "main", sel: [], ts: Date.now() };
     db.batches[b.id] = b;
-    const ids = Object.keys(db.batches); if (ids.length > 500) ids.sort((x, y) => (db.batches[x].ts || 0) - (db.batches[y].ts || 0)).slice(0, ids.length - 500).forEach(k => delete db.batches[k]);
+    // v233: a post whose pieces are NOT all finished is NEVER removed (its Telegram buttons must work after 100 or 1000 days). Only fully finished posts are trimmed, oldest first.
+    const closed = Object.keys(db.batches).filter(k => db.batches[k].pieces.every(x => x.done));
+    if (closed.length > 3000) closed.sort((x, y) => (db.batches[x].ts || 0) - (db.batches[y].ts || 0)).slice(0, closed.length - 3000).forEach(k => delete db.batches[k]);
     return b;
   }
+  // v233: a button whose post is no longer saved (older version, restored backup …) is rebuilt from the Telegram post itself, so it still works.
+  function rebuildBatch(cb, op, id) {
+    const text = String(cb.message?.caption || cb.message?.text || ""), finishing = op === "d" || op === "x" && /FINISHING/.test(text);
+    const line = (text.split("\n").find(l => /^Waiting \(|^⏳/.test(l)) || "").replace(/^[^:]*:\s*/, "") || text.split("\n").filter(Boolean)[2] || "";
+    const tokens = line.split(/[,·]/).map(x => x.replace(/×\d+/, "").trim()).filter(Boolean);
+    const idOf = p => (p.code || "") + (p.model ? "-" + p.model : "");
+    const prods = allProducts().filter(p => p.status === "workflow" && tokens.includes(idOf(p)) && (finishing ? p.stage === "finishing" : p.stage !== "finishing"));
+    if (!prods.length) return null;
+    const p = prods[0], info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" };
+    const j = db.jobs[p.id] || {};
+    return newBatch({ id, stage: finishing ? "finishing" : "workshop", info, pieces: prods.map(x => ({ id: x.id, code: x.code })), by: j.by || "", key: j.key || "", fin: j.fin || null });
+  }
   function syncBatch(b) { // a piece that was deleted or already moved on (Products page) is closed
-    for (const x of b.pieces) { if (x.done) continue; const st = typeof R().wsStatus === "function" ? R().wsStatus(x.id) : null; if (!st || st.status !== "workflow") { x.done = true; x.gone = true; } }
+    let byId = null;
+    for (const x of b.pieces) {
+      if (x.done) continue; const st = typeof R().wsStatus === "function" ? R().wsStatus(x.id) : null;
+      if (!st || st.status !== "workflow") { x.done = true; x.gone = true; continue; }
+      if (b.stage !== "finishing") { byId = byId || new Map(allProducts().map(p => [p.id, p])); if ((byId.get(x.id) || {}).stage === "finishing") x.done = true; } // v234: moved to Finishing on the Products page → counts as sent to Finishing
+    }
   }
   function batchCaption(b) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
@@ -451,14 +472,14 @@ function register(app, ctx) {
     const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     if (m[1] === "n") { await answer(""); return true; }
     const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Workshop", 60);
-    const batch = m[2] && db.batches[m[2]];
+    const batch = m[2] && (db.batches[m[2]] || (/^[fdtakx]$/.test(m[1]) ? rebuildBatch(cb, m[1], m[2]) : null));
     if (batch) return batchPress(cb, batch, m[1], m[3] === undefined ? -1 : parseInt(m[3], 10), answer, who);
     if (m[1] !== "f" && m[1] !== "d") { await answer("This button is old. Use the newest post.", true); return true; }
     // ── v188 posts (one product per post) keep working ──
-    const id = m[2], job = db.jobs[id], st = typeof R().wsStatus === "function" ? R().wsStatus(id) : null;
+    const id = m[2], job = db.jobs[id] || {}, st = typeof R().wsStatus === "function" ? R().wsStatus(id) : null;
     const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
     const mark = text => { if (chat && mid) ctx.tgApi.call("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: [[{ text, callback_data: "ws:n:" }]] } }).catch(() => {}); };
-    if (!job || !st) { await answer("This product was not found any more.", true); return true; }
+    if (!st) { await answer("This product was not found any more.", true); return true; }
     if (st.status !== "workflow") { await answer("Already done — this product is in " + (st.status === "stock" ? "Stock" : "the " + st.status + " list") + ".", true); mark("✔ Already in Stock"); return true; }
     if (m[1] === "f") { // workshop post → finishing group
       const p = allProducts().find(x => x.id === id) || {};
@@ -471,7 +492,7 @@ function register(app, ctx) {
     }
     const r = R().wsFinish(id, who);
     if (!r.ok) { await answer(r.error || "Could not finish.", true); return true; }
-    job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist();
+    if (db.jobs[id]) { job.stage = "done"; job.doneBy = who; job.doneAt = stamp(); persist(); }
     await answer("✅ Finished — now in Stock"); mark("✔ Finished · now in Stock (" + who + ")");
     return true;
   }
@@ -712,15 +733,15 @@ function register(app, ctx) {
     const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
   });
-  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v216" }));
+  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v233" }));
 
   // v187 Products page (Home → beside Stock view): Workshop · Stock · Sold Out products with ALL their info.
   // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
   const productsView = () => {
     const all = allProducts(), keep = st => all.filter(p => p.status === st).map(p => ({ ...compactProduct(p), ptype: p.ptype, category: p.category, location: p.location, priority: p.priority, orderType: p.orderType, orderRef: p.orderRef, salesName: p.salesName, deliveryDate: p.deliveryDate, added: p.added, finished: p.finished, stage: p.stage, soldInfo: p.sold }));
     const rk = new Map(db.porder.map((id, i) => [id, i])), rank = a => a.map(p => rk.has(p.id) ? { ...p, rank: rk.get(p.id) } : p).sort((a, b) => (a.rank === undefined ? 1e9 : a.rank) - (b.rank === undefined ? 1e9 : b.rank));
-    const w = rank(keep("workflow")), st = rank(keep("stock")), so = rank(keep("sold"));
-    return { ok: true, now: nowEth(), counts: { workshop: w.length, stock: st.length, sold: so.length }, workshop: w, stock: st, sold: so };
+    const wf = rank(keep("workflow")), w = wf.filter(p => p.stage !== "finishing"), fi = wf.filter(p => p.stage === "finishing"), st = rank(keep("stock")), so = rank(keep("sold")); // v234: Workshop → Finishing → Stock → Sold
+    return { ok: true, now: nowEth(), counts: { workshop: w.length, finishing: fi.length, stock: st.length, sold: so.length }, workshop: w, finishing: fi, stock: st, sold: so };
   };
   app.get("/api/products", requireAccess, (req, res) => res.json({ ...productsView(), can: { advance: canDo(req.actor, "products", "advance"), sold: canDo(req.actor, "products", "sold") } }));
   app.post("/api/products/advance", requireAccess, express.json({ limit: "1mb" }), async (req, res) => {
@@ -741,13 +762,27 @@ function register(app, ctx) {
       who = clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")";
     }
     let done = 0, err = ""; const soldNames = [];
+    // v234: Workshop → Finishing (posted in the FINISHING Telegram group, linked like the Telegram button) · Finishing → Stock
+    const toFin = ids.filter(id => { const p = byId.get(id); return p && p.status === "workflow" && p.stage !== "finishing"; });
+    const movedFin = new Set();
+    if (toFin.length) {
+      const groups = new Map();
+      for (const id of toFin) { const p = byId.get(id), k = [p.model, p.ptype, p.desc, p.material, p.color, p.handle, p.capacity, p.custom].join("|"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+      for (const list of groups.values()) {
+        const p = list[0], info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" };
+        const r = await sendToFinishing(info, list.map(x => ({ id: x.id, code: x.code })), by, keyOf(req.actor), finGroupOf(req.actor));
+        if (r.ok) { done += list.length; list.forEach(x => movedFin.add(x.id)); } else if (!err) err = r.error;
+      }
+    }
     for (const id of ids) {
+      if (movedFin.has(id) || toFin.includes(id)) continue;
       const wasStock = byId.get(id)?.status === "stock", r = R().wsAdvance(id, by, wasStock ? who : undefined);
+      if (r.ok && !r.already && byId.get(id)?.status === "workflow" && db.jobs[id]) { db.jobs[id].stage = "done"; db.jobs[id].doneBy = by; db.jobs[id].doneAt = stamp(); }
       if (r.ok && !r.already) { done++; if (wasStock) { const p = byId.get(id); soldNames.push((p.code || "") + (p.model ? "-" + p.model : "")); } } else if (!r.ok && !err) err = r.error || "Could not advance.";
     }
     if (cust && soldNames.length) { const nowSold = new Set(allProducts().filter(p => p.status === "sold").map(p => p.id)); applyDelivery(selling.filter(id => nowSold.has(id)), req.body?.delivery, by); } // v194
     if (cust && soldNames.length && typeof ctx.onSold === "function") { Promise.resolve().then(() => ctx.onSold(cust.id, soldNames.join(", "), by)).catch(e => console.warn("Products: customer info not updated:", e.message)); }
-    const word = { workshop: "now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
+    const word = { workshop: "sent to Finishing (posted in the Finishing group)", finishing: "finished — now in Stock", stock: "marked Sold Out" + (cust ? " to " + clip(cust.name, 60) : ""), sold: "restocked (back In Stock)" }[String(req.body?.from || "")] || "advanced";
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? "Done for " + done + ", but: " + err : "", message: done ? `✅ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
   });
   // v189: 🗑 delete products from the Products page (main admin only)
