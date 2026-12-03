@@ -43,12 +43,15 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 /* ── the label itself (screen preview + print) : 70 × 40 mm ── */
 .lab{width:var(--lw,70mm);height:var(--lh,40mm);background:#fff;color:#000;display:flex;align-items:center;gap:calc(2.5mm*var(--k,1));padding:calc(2.5mm*var(--k,1));overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
 .lab.pt{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
-.lab .qr{width:var(--qs,33mm);height:var(--qs,33mm);flex:none}.lab .qr svg{width:100%;height:100%;display:block}
-.lab .tx{flex:1;min-width:0;line-height:1.25;overflow:hidden}
-.lab .nm{font-size:calc(11pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.15}
-.lab .id{font-size:calc(9.5pt*var(--k,1)*var(--t,1));margin-top:calc(1mm*var(--k,1)*var(--t,1));overflow-wrap:anywhere;word-break:break-word;display:flex;gap:calc(1mm*var(--k,1)*var(--t,1));align-items:baseline}.lab .id i{font-style:normal;font-size:calc(7pt*var(--k,1)*var(--t,1));color:#444;flex:none;min-width:calc(11mm*var(--k,1)*var(--t,1))}.lab .id b{font-weight:800;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.lab .pid{font-size:calc(15pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.3px;overflow-wrap:anywhere;word-break:break-all;line-height:1.1}
-.lab .ds{font-size:calc(8pt*var(--k,1)*var(--t,1));margin-top:calc(1.2mm*var(--k,1)*var(--t,1));color:#222;overflow-wrap:anywhere;word-break:break-word}
+.lab .qr{width:var(--qs,28mm);height:var(--qs,28mm);flex:none}.lab .qr svg{width:100%;height:100%;display:block}
+.lab .tx{flex:1;min-width:0;line-height:1.25;overflow:hidden;border-left:.3mm solid #000;padding-left:calc(2.6mm*var(--k,1))}
+.lab.pt .qr+.tx{border-left:0;padding-left:0;border-top:.3mm solid #000;padding-top:calc(1.2mm*var(--k,1))}
+.lab .brand{font-size:calc(6.4pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:.24em;text-transform:uppercase;padding-bottom:calc(.7mm*var(--k,1)*var(--t,1));margin-bottom:calc(1mm*var(--k,1)*var(--t,1));border-bottom:.35mm solid #000;white-space:nowrap}
+.lab .nm{font-size:calc(11.5pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.12;margin-bottom:calc(.8mm*var(--k,1)*var(--t,1))}
+.lab .id{font-size:calc(9pt*var(--k,1)*var(--t,1));padding:calc(.55mm*var(--k,1)*var(--t,1)) 0;border-bottom:.15mm solid #aaa;overflow-wrap:anywhere;word-break:break-word;display:flex;gap:calc(1.2mm*var(--k,1)*var(--t,1));align-items:baseline}.lab .id:last-child{border-bottom:0}.lab .id b.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.lab .id i{font-style:normal;font-size:calc(5.8pt*var(--k,1)*var(--t,1));text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#444;flex:none;min-width:calc(9.6mm*var(--k,1)*var(--t,1))}.lab .id b{font-weight:800;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.lab .pid{display:inline-block;max-width:100%;box-sizing:border-box;font-size:calc(15pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere;word-break:break-all;line-height:1.1;background:#000;color:#fff;padding:calc(1mm*var(--k,1)*var(--t,1)) calc(2mm*var(--k,1)*var(--t,1));border-radius:.8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lab .ds{font-size:calc(7.5pt*var(--k,1)*var(--t,1));margin-top:calc(1mm*var(--k,1)*var(--t,1));color:#222;overflow-wrap:anywhere;word-break:break-word}
 .lab .wait{font-size:calc(8pt*var(--k,1)*var(--t,1));overflow-wrap:anywhere;font-style:italic;color:#555}
 .bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
 .pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
@@ -160,12 +163,12 @@ function curSize(){const v=$("lay").value;
   if(v==="other"){const w=parseFloat($("szW").value),h=parseFloat($("szH").value);return{kind:"sticker",w,h,ok:w>=20&&w<=300&&h>=20&&h<=300};}
   if(v.startsWith("s:")){const [w,h]=v.slice(2).split("x").map(Number);return{kind:"sticker",w,h,ok:true};}
   return{kind:v==="sheet"?"sheet":"sticker",w:70,h:40,ok:true};}
-function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.5*k,qs=pt?Math.min(sz.w-2*pad,sz.h*.55):Math.min(sz.h-2*pad,sz.w*.47);return{k,pt,pad,qs};}
+function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.5*k,qs=pt?Math.min(sz.w-2*pad,sz.h*.5):Math.min(sz.h-2*pad,sz.w*.4);return{k,pt,pad,qs};}
 function labelHtml(l,sz,cfg){
   const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab';
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
-  const tx=linesOf(l,cfg).map(x=>x.big?'<div class="'+(l.kind==="order"?"nm":"pid")+'">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id">'+(x.label?'<i>'+eh(x.label)+'</i> ':'')+'<b>'+eh(x.value)+'</b></div>').join("");
-  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx">'+tx+'</div></div>';
+  const tx=linesOf(l,cfg).map(x=>x.big?'<div class="'+(l.kind==="order"?"nm":"pid")+'">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id">'+(x.label?'<i>'+eh(x.label)+'</i> ':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
+  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="brand">AMBAR FURNITURE</div>'+tx+'</div></div>';
 }
 
 // v239: long text is never cut — it wraps, and if it still does not fit the label (70×40 mm or any size) the text is made smaller until everything is inside.
@@ -193,7 +196,7 @@ function labelCanvas(l,sz){
   const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):0,bottom=H-pad;
   // v239: long text wraps onto more lines and, if the whole text is still too tall, everything is made smaller until it all fits (nothing is cut)
   x.textBaseline="top";
-  const L=linesOf(l),areaH=bottom-(g.pt?top:pad),FN=sz=>"Arial,Helvetica,sans-serif";
+  const L=[{brand:1,value:"AMBAR FURNITURE"},...linesOf(l)],areaH=bottom-(g.pt?top:pad),FN=sz=>"Arial,Helvetica,sans-serif";
   const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;let wd=word;
       if(x.measureText(wd).width>w){ // a word longer than the line: split it by letters
         if(cur){out.push(cur);cur="";}
@@ -204,22 +207,37 @@ function labelCanvas(l,sz){
   const layout=t=>{ // scale t → rows with their wrapped lines and total height
     const rows=[];let total=0;
     for(const r of L){
-      if(r.big){const px=Math.max(10,Math.round((l.kind==="order"?44:64)*k*t)),font=(l.kind==="order"?"800 ":"900 ")+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.15);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+Math.round(8*k*t);}
+      if(r.brand){const px=Math.max(8,Math.round(21*k*t)),font="800 "+px+"px Arial,Helvetica,sans-serif",lh=Math.round(px*1.2);rows.push({r,font,ls:[r.value],lh,px,off:0});total+=lh+Math.round(16*k*t);continue;}
+      if(r.big){const px=Math.max(10,Math.round((l.kind==="order"?44:64)*k*t)),font=(l.kind==="order"?"800 ":"900 ")+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.15);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+(l.kind==="order"?Math.round(8*k*t):Math.round(28*k*t));}
       else if(r.note){const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.2);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+Math.round(6*k*t);}
-      else{const px=Math.max(9,Math.round(34*k*t)),off=r.label?Math.round(112*k*t):0,font="800 "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw-off),lh=Math.round(px*1.18);rows.push({r,font,ls,lh,px,off});total+=ls.length*lh+Math.round(10*k*t);}
+      else{let px=Math.max(9,Math.round(34*k*t));const off=r.label?Math.round(104*k*t):0;if(!/\s/.test(r.value)&&r.value.length<=26){const p0=px;x.font="800 "+px+"px Arial,Helvetica,sans-serif";while(px>Math.round(p0*0.6)&&x.measureText(r.value).width>tw-off){px--;x.font="800 "+px+"px Arial,Helvetica,sans-serif";}}const font="800 "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw-off),lh=Math.round(px*1.18);rows.push({r,font,ls,lh,px,off});total+=ls.length*lh+Math.round(10*k*t);}
     }
     return {rows,total};
   };
   let t=1,lay=layout(t);
   while(lay.total>areaH&&t>0.28){t=Math.round((t-0.04)*100)/100;lay=layout(t);}
   let y=g.pt?top:Math.max(pad,Math.round((H-lay.total)/2));
-  for(const row of lay.rows){
-    const r=row.r;
-    if(r.label&&!r.big&&!r.note){x.font="700 "+Math.max(8,Math.round(22*k*t))+"px Arial,Helvetica,sans-serif";x.fillStyle="#444";x.fillText(r.label,tx,y+Math.round(row.px*0.18));}
+  const yStart=y;
+  // divider between the QR and the text
+  x.fillStyle="#000";if(g.pt)x.fillRect(pad,top-Math.round(8*k),W-2*pad,Math.max(2,Math.round(3*k)));else x.fillRect(tx-Math.round(gap*0.55),pad,Math.max(2,Math.round(3*k)),H-2*pad);
+  lay.rows.forEach((row,ri)=>{
+    const r=row.r,isLast=ri===lay.rows.length-1,hh=row.ls.length*row.lh;
+    if(r.brand){
+      x.font=row.font;x.fillStyle="#000";try{x.letterSpacing=Math.max(1,Math.round(row.px*0.22))+"px";}catch(e){}
+      x.fillText(r.value,tx,y);try{x.letterSpacing="0px";}catch(e){}
+      y+=hh+Math.round(5*k*t);x.fillRect(tx,y,tw,Math.max(2,Math.round(3.5*k)));y+=Math.round(11*k*t);return;
+    }
+    if(r.big&&l.kind!=="order"){ // Product ID: white text on a black block
+      const w=Math.min(tw,Math.max(...row.ls.map(z=>(x.font=row.font,x.measureText(z).width)))+Math.round(36*k*t)),padv=Math.round(10*k*t);
+      x.fillStyle="#000";x.fillRect(tx,y,w,hh+2*padv);x.fillStyle="#fff";x.font=row.font;row.ls.forEach((ln,i)=>x.fillText(ln,tx+Math.round(18*k*t),y+padv+i*row.lh));
+      y+=hh+2*padv+Math.round(8*k*t);return;
+    }
+    if(r.label&&!r.big&&!r.note){x.font="700 "+Math.max(8,Math.round(16*k*t))+"px Arial,Helvetica,sans-serif";x.fillStyle="#444";x.fillText(r.label.toUpperCase(),tx,y+Math.round(row.px*0.2));}
     x.font=row.font;x.fillStyle=r.note?"#555":"#000";
     row.ls.forEach((ln,i)=>x.fillText(ln,tx+row.off,y+i*row.lh));
-    y+=row.ls.length*row.lh+(r.big?Math.round(8*k*t):r.note?Math.round(6*k*t):Math.round(10*k*t));
-  }
+    y+=hh+(r.big?Math.round(8*k*t):r.note?Math.round(6*k*t):Math.round(5*k*t));
+    if(!r.big&&!r.note&&!isLast){x.fillStyle="#aaa";x.fillRect(tx,y,tw,Math.max(1,Math.round(1.5*k)));y+=Math.round(5*k*t);}
+  });
   return c;
 }
 
