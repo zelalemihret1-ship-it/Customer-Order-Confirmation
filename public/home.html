@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>try{var s=sessionStorage.getItem("ambSwipe");if(s){sessionStorage.removeItem("ambSwipe");var a=s.split(":");if(Date.now()-(+a[1]||0)<5000)document.documentElement.setAttribute("data-swipe-in",a[0]);}}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ambar Furniture — Home</title>
@@ -166,7 +167,7 @@ button.tile{appearance:none}
 .fly{animation:d3fly 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.d3,.d3 *,.wheel,.swing,.bar,.fly{animation:none!important}}
 </style>
-<link rel="stylesheet" href="/app.css?v=247">
+<link rel="stylesheet" href="/app.css?v=249">
 <meta name="theme-color" content="#0f3d30">
 </head>
 <body>
@@ -471,7 +472,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
   }catch(e){sayHello("Could not check your access — the areas below will check it when opened.");}
 })();
 </script>
-<script src="/app.js?v=247"></script>
+<script src="/app.js?v=249"></script>
 <script>
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 const IDS=["tcOrder","tcRate","tcPaid","tcDecision"],g=id=>document.getElementById(id);
