@@ -65,6 +65,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
 </style>
+<link rel="stylesheet" href="/app.css?v=247">
 </head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
@@ -364,5 +365,6 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 refresh().then(()=>{try{const a=new URLSearchParams(location.search).get("act");if(S&&a==="cut"&&S.can.cut)multiSheet("cut");else if(S&&a==="add"&&S.can.add)multiSheet("add");}catch{}});
 </script>
 <script src="/emoji.js?v=197" defer></script>
+<script src="/app.js?v=247"></script>
 </body>
 </html>
