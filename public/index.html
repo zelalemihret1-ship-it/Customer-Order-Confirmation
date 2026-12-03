@@ -1,6 +1,7 @@
 <!doctype html>
 <html>
 <head>
+<script>try{var s=sessionStorage.getItem("ambSwipe");if(s){sessionStorage.removeItem("ambSwipe");var a=s.split(":");if(Date.now()-(+a[1]||0)<5000)document.documentElement.setAttribute("data-swipe-in",a[0]);}}catch(e){}</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;if(u==="/api/me"&&(!o.method||o.method==="GET")){const ck=id+"|"+k,n=Date.now();if(!window.__me||window.__me.k!==ck||n-window.__me.t>3000)window.__me={k:ck,t:n,p:f.call(this,u,o)};return window.__me.p.then(function(r){return r.clone();});}}return f.call(this,u,o);};})();</script>
@@ -47,7 +48,7 @@ button{border:0;border-radius:11px;padding:13px 17px;font-weight:700;cursor:poin
 <style>body:not(.ambar-authorized)>header,body:not(.ambar-authorized)>main,body:not(.ambar-authorized)>#acOpen,body:not(.ambar-authorized)>#stOpen,body:not(.ambar-authorized)>#myOpen{visibility:hidden}#ambarAccessGate{display:none;position:fixed;inset:0;z-index:100000;background:#090909;color:#f6f0e5;align-items:center;justify-content:center;padding:24px;font-family:system-ui}#ambarAccessGate .panel{max-width:440px;border:1px solid #b89552;border-radius:18px;padding:26px;background:rgba(24,20,15,.96);text-align:center;box-shadow:0 20px 70px #0008}#ambarAccessGate h2{color:#d7b36e}</style>
 <style>
 </style>
-<link rel="stylesheet" href="/app.css?v=247">
+<link rel="stylesheet" href="/app.css?v=249">
 <meta name="theme-color" content="#0f3d30">
 <style id="modernUI">
 /* v152 — modern professional look for the order page (visual layer only; no ids/classes used by the scripts were changed) */
@@ -903,7 +904,7 @@ let lastDate="";setInterval(()=>{const d=form.elements.orderDate?form.elements.o
 })();
 </script>
 
-<script src="/app.js?v=247"></script>
+<script src="/app.js?v=249"></script>
 <script>
 // ⭐ After an order is sent: does the customer want another product? → saved as an interested / special customer with the chosen products.
 function showInterestBox(custId){
