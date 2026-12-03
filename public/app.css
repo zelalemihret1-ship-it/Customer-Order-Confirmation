@@ -12,7 +12,9 @@ body.amb-leave{opacity:.4;pointer-events:none}
 /* press feedback on everything tappable */
 a,button,select,summary,[role=button],label[for]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button,.btn,a.big,a.row,a.at,.tabs button{transition:transform .12s ease,opacity .12s ease,background-color .15s ease}
-button:not(:disabled):active{transform:scale(.97);opacity:.92}
+button:not(:disabled):not(.dItem):active{transform:scale(.97);opacity:.92}
+/* v246: the Quick buttons are placed with transform — pressing must never replace that transform (it threw them to the top-left on PC, so the click was lost) */
+.dItem:active{opacity:1}
 button:disabled{cursor:default}
 /* smooth, momentum scrolling in panels */
 .modalBg,.modal,#acOverlay,#shOverlay,#myOverlay,#stOverlay{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -64,18 +66,32 @@ html.amb-viewer .own{display:none!important}
 body.amb-dial-open #ambTabs{z-index:63}
 #ambDialBg{position:fixed;inset:0;z-index:62;background:rgba(8,22,17,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s}
 #ambDialBg.on{opacity:1;visibility:visible}
-.dItem{position:fixed;left:0;top:0;z-index:64;width:96px;margin:0;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;font-family:inherit;cursor:pointer;
-  opacity:0;pointer-events:none;transform:translate(calc(var(--cx) - 48px),calc(var(--cy) - 29px)) scale(.25);transition:transform .3s cubic-bezier(.2,1.25,.4,1),opacity .2s ease}
-.dItem.on{opacity:1;pointer-events:auto;transform:translate(calc(var(--cx) - 48px + var(--dx)),calc(var(--cy) - 29px + var(--dy))) scale(1)}
+/* v247: each Quick button is placed with real left/top (never transform), and only its INNER part is animated.
+   So no :active / :hover / :focus rule from the page, Telegram Desktop or the browser can move the button away from the mouse. */
+.dItem{position:fixed;left:0;top:0;z-index:64;width:96px;margin:0;padding:0;border:0;background:none;font-family:inherit;cursor:pointer;outline:none;
+  opacity:0;pointer-events:none;transform:none!important;translate:none!important;transition:opacity .2s ease}
+.dItem.on{opacity:1;pointer-events:auto}
+.dItem:hover,.dItem:active,.dItem:focus,.dItem:focus-visible{opacity:1;transform:none!important;translate:none!important;top:var(--iy)!important;left:var(--ix)!important}
+.dItem:not(.on):hover,.dItem:not(.on):active{opacity:0}
+.dItem .dIn{display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;
+  transform:translate(calc(var(--dx) * -1),calc(var(--dy) * -1)) scale(.25);transition:transform .3s cubic-bezier(.2,1.25,.4,1)}
+.dItem.on .dIn{transform:none}
 .dItem .c{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(0,0,0,.35)}
 .dItem .c svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .dItem.g .c{color:#0e8a51}.dItem.q .c{color:#14231e}.dItem.t .c{color:#1a82b8}
 .dItem .l{color:#fff;font-size:12.5px;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.6);line-height:1.2;text-align:center}
 .dItem:active .c{transform:scale(.94)}
 body.amb-kb #ambDial{pointer-events:none}
-@media(prefers-reduced-motion:reduce){.dItem,#ambDialBg,#ambDial,#ambDial svg{transition:none}}
+@media(prefers-reduced-motion:reduce){.dItem,.dItem .dIn,#ambDialBg,#ambDial,#ambDial svg{transition:none}}
 /* the old separate Google / QR / Connect buttons on Home are now inside the centre button */
 .quick,#qrTile{display:none!important}
 body.hasq #ambTabs{bottom:0!important;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
 body.amb-tabs.hasq,body.hasq{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))!important}
 body.hasq #ambToast{bottom:calc(86px + env(safe-area-inset-bottom,0px))!important}
+
+/* ── v246 skeleton shimmer: add class "skel" (and "dk" on dark backgrounds) to any loading placeholder ── */
+@keyframes ambShimmer{from{background-position:100% 0}to{background-position:0 0}}
+.skel{display:block;color:transparent!important;-webkit-user-select:none;user-select:none;pointer-events:none;border-radius:8px;
+  background:#e6eaee linear-gradient(100deg,transparent 30%,rgba(255,255,255,.8) 50%,transparent 70%) no-repeat;background-size:220% 100%;animation:ambShimmer 1.25s ease-in-out infinite}
+.skel.dk{background-color:rgba(255,255,255,.16);background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.3) 50%,transparent 70%)}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
