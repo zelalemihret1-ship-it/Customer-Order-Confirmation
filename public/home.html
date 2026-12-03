@@ -85,6 +85,20 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .btn .d3{background:rgba(255,255,255,.95);border-radius:10px;padding:3px}
 
 .hide{display:none!important}
+/* v246 one-button sections: Telegram Groups · Administration */
+.fold{margin:26px 0 14px}
+.foldBtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
+.foldBtn b{display:block;font-size:15px;line-height:1.25}
+.foldBtn span.d{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+.foldBtn .chev{margin-left:auto;font-size:26px;line-height:1;font-style:normal;transition:transform .2s ease}
+.foldBtn[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.foldBtn.dark{background:linear-gradient(160deg,#14291f,#0e1c17);border-color:rgba(255,255,255,.1);color:#fff}
+.foldBtn.dark span.d{color:#aebdb7}.foldBtn.dark .chev{color:#ffd877}
+.foldPanel{margin-top:10px;animation:foldIn .22s ease both}
+.foldPanel[hidden]{display:none}
+@keyframes foldIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.foldPanel .btn.go{margin-top:10px;min-height:52px}
+.row .d.skel{margin-top:5px}
 @keyframes matRing{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}50%{box-shadow:0 0 0 9px rgba(179,38,30,0)}}
 .matAlert{display:none;margin:0 0 14px;padding:13px 15px;border-radius:16px;font-size:14px;font-weight:800;line-height:1.45;text-decoration:none}
 .matAlert.own{display:block;background:#fde8e6;border:2px solid #b3261e;color:#b3261e;animation:matRing 1.6s infinite}
@@ -152,7 +166,7 @@ button.tile{appearance:none}
 .fly{animation:d3fly 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.d3,.d3 *,.wheel,.swing,.bar,.fly{animation:none!important}}
 </style>
-<link rel="stylesheet" href="/app.css?v=243">
+<link rel="stylesheet" href="/app.css?v=246">
 <meta name="theme-color" content="#0f3d30">
 </head>
 <body>
@@ -240,7 +254,7 @@ button.tile{appearance:none}
 <g class="fly"><polygon points="14,31 50,15 41,48 31,39" fill="#fff"/><polygon points="50,15 41,48 31,39" fill="#cfe6f7"/><polygon points="31,39 33,50 38,43" fill="#9cc6e6"/></g>
 <ellipse cx="25" cy="14" rx="13" ry="4" fill="#fff" opacity=".35" transform="rotate(-20 25 14)"/></symbol>
 <symbol id="d-qr" viewBox="0 0 64 64"><rect x="9" y="12" width="46" height="46" rx="9" fill="url(#gry-s)" transform="translate(0 3)"/><rect x="9" y="10" width="46" height="46" rx="9" fill="url(#wh-f)"/><g fill="#14231e"><rect x="16" y="17" width="12" height="12" rx="2"/><rect x="36" y="17" width="12" height="12" rx="2"/><rect x="16" y="37" width="12" height="12" rx="2"/><rect x="36" y="37" width="5" height="5"/><rect x="43" y="44" width="5" height="5"/><rect x="43" y="37" width="5" height="5"/></g><g fill="#fff"><rect x="19" y="20" width="6" height="6" rx="1"/><rect x="39" y="20" width="6" height="6" rx="1"/><rect x="19" y="40" width="6" height="6" rx="1"/></g><ellipse cx="30" cy="12" rx="16" ry="2.5" fill="url(#gloss)" opacity=".6"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
-<div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="stempty">Loading stock…</div></div></div></div>
+<div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="srow"><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div></div></div></div></div>
 <div class="stov" id="stOv"><div class="stsh" id="stSh" style="position:relative"></div></div>
 <div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
 <div id="gate"><div class="panel"><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your administrator access…</p></div></div>
@@ -249,7 +263,7 @@ button.tile{appearance:none}
   </div></header>
 
 <main>
-  <p class="hello" id="hello"></p>
+  <p class="hello skel dk" id="hello" style="width:46%;height:20px"></p>
   <a class="matAlert" id="matAlert" href="/material.html"></a>
 
 
@@ -282,17 +296,24 @@ button.tile{appearance:none}
   </div>
 
   <div class="hide" id="tgBlock">
-    <div class="sec"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-group"/></svg>Telegram Groups</div>
-    <a class="list" href="/groups.html" style="display:block;margin-bottom:14px;text-decoration:none;color:inherit">
-      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Order confirmation</b><span class="d" id="tcOrder">⚪ Checking…</span></div><div class="chev">›</div></div>
-      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-star"/></svg><div><b>Customer rating</b><span class="d" id="tcRate">⚪ Checking…</span></div><div class="chev">›</div></div>
-      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Paid in full topic</b><span class="d" id="tcPaid">⚪ Checking…</span></div><div class="chev">›</div></div>
-      <div class="row"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Confirmed / Rejected topic</b><span class="d" id="tcDecision">⚪ Checking…</span></div><div class="chev">›</div></div>
-    </a>
+    <div class="fold">
+      <button type="button" class="foldBtn" id="tgToggle" aria-expanded="false" aria-controls="tgPanel"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-group"/></svg><div><b>Telegram Groups</b><span class="d">Tap to see the groups and connect them</span></div><i class="chev">›</i></button>
+      <div class="foldPanel" id="tgPanel" hidden>
+        <div class="list">
+          <a class="row" href="/groups.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Order confirmation</b><span class="d skel" id="tcOrder" style="width:58%;height:12px"></span></div><div class="chev">›</div></a>
+          <a class="row" href="/groups.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-star"/></svg><div><b>Customer rating</b><span class="d skel" id="tcRate" style="width:58%;height:12px"></span></div><div class="chev">›</div></a>
+          <a class="row" href="/groups.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Paid in full topic</b><span class="d skel" id="tcPaid" style="width:58%;height:12px"></span></div><div class="chev">›</div></a>
+          <a class="row" href="/groups.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-order"/></svg><div><b>Confirmed / Rejected topic</b><span class="d skel" id="tcDecision" style="width:58%;height:12px"></span></div><div class="chev">›</div></a>
+        </div>
+        <a class="btn tg go" href="/groups.html"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-plane"/></svg>Connect the groups</a>
+      </div>
+    </div>
   </div>
 
   <div class="own hide">
-    <div class="sec">Administration<span class="badge">Main admin · allowed admins</span></div>
+    <div class="fold">
+      <button type="button" class="foldBtn dark" id="adToggle" aria-expanded="false" aria-controls="adPanel"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-admin"/></svg><div><b>Administration</b><span class="d">Tap to see everything · Main admin only</span></div><i class="chev">›</i></button>
+      <div class="foldPanel" id="adPanel" hidden>
     <div class="admin"><div class="grid">
       <a class="at" href="/orders.html?open=cfg"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-bolt"/></svg><div><b>Connect Google Sheet</b><span class="d">One click · all data</span></div></a>
       <a class="at" href="/orders.html?open=admins"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-admin"/></svg><div><b>Manage Admins</b><span class="d">Add admins · make main admins</span></div></a>
@@ -300,6 +321,8 @@ button.tile{appearance:none}
       <a class="at danger" href="/orders.html?open=zero"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start from ZERO</b><span class="d">Backup first · keeps orders &amp; customers</span></div></a>
       <a class="at danger" id="newTile" href="#" hidden><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start all new</b><span class="d">One time only · everything except Customer ID &amp; order confirmation</span></div></a>
     </div></div>
+      </div>
+    </div>
   </div>
 </main>
 <div class="quick solo" id="quick">
@@ -318,6 +341,7 @@ button.tile{appearance:none}
 <button class="go" id="nwGo" type="button" disabled>🧹 Erase and start all new</button><button class="no" id="nwX" type="button">Cancel</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
+function sayHello(t){const e=$("hello");e.classList.remove("skel","dk");e.style.width=e.style.height="";e.textContent=t;}
 // v212: a scanned QR label opens the Mini App with ?startapp=o_… / p_… → go straight to the label information (QR Labels page)
 try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.start_param)||"";if(/^[op]_[A-Za-z0-9_-]+$/.test(sp)){location.replace("/qrlabels.html?c="+encodeURIComponent(sp)+location.hash);}}catch{}
 // v197 logo photo: shown for everyone, changed by main admins (tap the logo)
@@ -426,7 +450,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
     const m=await (await fetch("/api/me")).json();
     const allowed=m.role==="owner"||m.role==="admin"||m.enforced===false;
     if(allowed){
-      $("hello").textContent="Hello"+(m.name?", "+m.name:"")+" 👋";
+      sayHello("Hello"+(m.name?", "+m.name:"")+" 👋");
        if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});window.__newCheck&&window.__newCheck();} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
@@ -443,17 +467,25 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
         $("btnTg").style.display=showTg?"flex":"none";
         $("quick").classList.toggle("solo",!showTg);
       }catch(e){}
-    }else{$("gate").style.display="flex";$("gateMsg").textContent=m.error||"Access denied. This Telegram account has not been assigned by the main admin.";}
-  }catch(e){$("hello").textContent="Could not check your access — the areas below will check it when opened.";}
+    }else{sayHello("");$("gate").style.display="flex";$("gateMsg").textContent=m.error||"Access denied. This Telegram account has not been assigned by the main admin.";}
+  }catch(e){sayHello("Could not check your access — the areas below will check it when opened.");}
 })();
 </script>
-<script src="/app.js?v=243"></script>
+<script src="/app.js?v=246"></script>
 <script>
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
-function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
-async function chk(){const a=document.getElementById("tcOrder"),b=document.getElementById("tcRate");if(!a)return;a.textContent=b.textContent="⚪ Checking…";
- try{const r=await fetch("/api/notify-groups/status");const d=await r.json();if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);put("tcPaid",d.paid||{state:"none",text:"Not assigned"});put("tcDecision",d.decision||{state:"none",text:"Not assigned"});}else{a.textContent=b.textContent="🔒 "+((d&&d.error)||"Could not check");}}catch(e){a.textContent=b.textContent="🔴 Could not check";}}
-document.addEventListener("DOMContentLoaded",()=>{const bt=document.getElementById("tcBtn");if(bt)bt.onclick=chk;chk();});})();
+const IDS=["tcOrder","tcRate","tcPaid","tcDecision"],g=id=>document.getElementById(id);
+function wait(e){e.textContent="";e.style.cssText="width:58%;height:12px";e.classList.add("skel");}
+function done(e,t,c){e.classList.remove("skel");e.style.cssText="";e.textContent=t;e.style.color=c||"#777";e.style.fontWeight="700";}
+function put(id,c){const e=g(id);if(!e)return;done(e,(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:""),col[c.state]);}
+async function chk(){IDS.forEach(id=>{const e=g(id);if(e)wait(e);});
+ try{const r=await fetch("/api/notify-groups/status");const d=await r.json();
+  if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);put("tcPaid",d.paid||{state:"none",text:"Not assigned"});put("tcDecision",d.decision||{state:"none",text:"Not assigned"});}
+  else IDS.forEach(id=>done(g(id),"🔒 "+((d&&d.error)||"Could not check")));}
+ catch(e){IDS.forEach(id=>done(g(id),"🔴 Could not check","#c62828"));}}
+// one button → opens / closes its section (Telegram Groups checks its status each time it opens)
+function fold(btn,panel,onOpen){if(!btn||!panel)return;btn.addEventListener("click",()=>{const open=panel.hidden;panel.hidden=!open;btn.setAttribute("aria-expanded",open?"true":"false");if(open&&onOpen)onOpen();});}
+document.addEventListener("DOMContentLoaded",()=>{fold(g("tgToggle"),g("tgPanel"),chk);fold(g("adToggle"),g("adPanel"));});})();
 </script>
 <script src="/emoji.js?v=197" defer></script>
 </body>
