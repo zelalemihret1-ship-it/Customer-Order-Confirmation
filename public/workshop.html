@@ -63,7 +63,6 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .gearBtn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;flex:none}
 .sw{position:relative;display:block;flex:none}.bigc .sw{width:100%}.sot{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;background:rgba(198,40,40,.92);color:#fff;font-weight:900;font-size:9px;letter-spacing:.4px;padding:2px 0;pointer-events:none;line-height:1.2}.bigc .sot{font-size:20px;padding:7px 0;letter-spacing:1px}
 </style>
-<link rel="stylesheet" href="/app.css?v=248">
 </head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
@@ -230,15 +229,28 @@ function reviewSheet(){
     DRAFT.map((e,i)=>{const c=catOf(e.id),std=c.kind!=="custom",det=[c.ptype,std&&e.material&&"🧱 "+e.material,std&&e.color&&"🎨 "+e.color,std&&e.handle&&"🔧 "+e.handle].filter(Boolean).join(" · ");
       const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]);
       return '<div class="card" style="box-shadow:none;padding:10px 12px;margin:8px 0"><div class="pv" style="margin:0 0 4px">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(det)+'</div></div></div>'+
-       e.items.map((r,j)=>'<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span>📏</span><input type="text" class="rvS" data-i="'+i+'" data-j="'+j+'" value="'+esc(r.size)+'" placeholder="120*35*120" style="flex:1;min-width:0"'+(sz.includes(r.size)?" readonly":"")+'><input type="number" class="rvQ" data-i="'+i+'" data-j="'+j+'" value="'+(r.qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity"></div>').join("")+
+       e.items.map((r,j)=>'<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span>📏</span><input type="text" class="rvS" data-i="'+i+'" data-j="'+j+'" value="'+esc(r.size)+'" placeholder="120*35*120" style="flex:1;min-width:0"'+(sz.includes(r.size)?" readonly":"")+'><input type="number" class="rvQ" data-i="'+i+'" data-j="'+j+'" value="'+(r.qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity"></div><div class="rvId" data-i="'+i+'" data-j="'+j+'" style="margin:3px 0 0 26px;font-size:12.5px;line-height:1.5;word-break:break-word;color:#0f3d30"></div>').join("")+
        (e.note?'<div class="hint keep" style="margin:6px 0 0">📝 '+esc(e.note)+'</div>':'')+
        '<div class="btns" style="margin-top:8px"><button type="button" class="btn sm sec" data-de="'+i+'">✏️ Edit details</button><button type="button" class="btn sm red" data-dx="'+i+'">🗑 Remove</button></div></div>';}).join("")+
     '<div class="btns"><button class="btn" id="rvGo" type="button">✅ Send all to workshop</button><button class="btn sec" id="rvMore" type="button">➕ Add more products</button></div>');
   document.querySelectorAll(".rvS").forEach(x=>x.oninput=()=>{DRAFT[x.dataset.i].items[x.dataset.j].size=x.value;saveDraft();});
-  document.querySelectorAll(".rvQ").forEach(x=>x.oninput=()=>{DRAFT[x.dataset.i].items[x.dataset.j].qty=Math.max(0,Math.min(parseInt(x.value,10)||0,20));saveDraft();$("rvSub").innerHTML=sub()+'<br>Check the measurements and quantities. Nothing is sent until you press <b>Send all</b>.';});
+  document.querySelectorAll(".rvQ").forEach(x=>x.oninput=()=>{DRAFT[x.dataset.i].items[x.dataset.j].qty=Math.max(0,Math.min(parseInt(x.value,10)||0,20));saveDraft();$("rvSub").innerHTML=sub()+'<br>Check the measurements and quantities. Nothing is sent until you press <b>Send all</b>.';idsSoon();});
   document.querySelectorAll("[data-de]").forEach(b=>b.onclick=()=>{const e=DRAFT[b.dataset.de];if(e)orderSheet(e.id,+b.dataset.de);});
   document.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>{DRAFT.splice(+b.dataset.dx,1);saveDraft();DRAFT.length?reviewSheet():close();});
   $("rvMore").onclick=close;
+  // v243: the EXACT Product IDs each measurement will get when sent (same numbering the server uses, in the order shown)
+  let idsT=0,idsN=0;
+  const idsSoon=()=>{clearTimeout(idsT);idsT=setTimeout(idsLoad,250);};
+  const idsLoad=async()=>{
+    const seq=[],ref=[],my=++idsN;
+    DRAFT.forEach((e,i)=>{const c=catOf(e.id);if(!c)return;e.items.forEach((r,j)=>{const n=Math.max(0,Math.min(parseInt(r.qty,10)||0,20));if(n){seq.push({p:c.ptype||"",n});ref.push([i,j]);}});});
+    document.querySelectorAll(".rvId").forEach(x=>{x.textContent="";});
+    if(!seq.length)return;
+    const d=await api("/api/workshop/peek-many?m="+encodeURIComponent(JSON.stringify(seq)));
+    if(my!==idsN||!d||!d.ok)return;
+    ref.forEach((rf,k)=>{const el=document.querySelector('.rvId[data-i="'+rf[0]+'"][data-j="'+rf[1]+'"]');const cs=(d.codes||[])[k]||[];if(el&&cs.length)el.innerHTML="🆔 Product ID"+(cs.length===1?"":"s")+": <b>"+esc(cs.join(", "))+"</b>";});
+  };
+  idsLoad();
   $("rvGo").onclick=async()=>{
     if(BUSY)return;
     if(!S.group){fm("First choose the workshop group.","bad");return;}
@@ -417,7 +429,7 @@ function itemForm(custom,item){
     const rowsV=[...sizeRows.querySelectorAll(".srow")].map(r=>({s:r.querySelector(".fS").value.trim(),c:isShoe()?r.querySelector(".fC").value.trim():""})).filter(x=>x.s),sizeCaps={};rowsV.forEach(x=>{if(x.c)sizeCaps[x.s]=x.c;});
     const body={model,ptype:typeVal(),sizes:rowsV.map(x=>x.s),sizeCaps,material:custom?choiceVal("fMaterial"):(it.material||""),color:custom?choiceVal("fColor"):(it.color||""),handle:custom?choiceVal("fHandle"):(it.handle||""),capacity:(rowsV.find(x=>x.c)||{}).c||"",note:custom?$("fNote").value:(it.note||"")};
     const d=isNew?await api("/api/workshop/catalog/add",{...body,custom:!!custom,photos:NEWP}):await api("/api/workshop/catalog/update",{...body,id:it.id,keepPhotos:KEEP,newPhotos:NEWP});
-    if(d&&d.ok){close();take(d);}else{$("fGo").disabled=false;$("fGo").textContent=isNew?"💾 Save":"💾 Save changes";fm((d&&d.error)||"Could not save.","bad");}
+    if(d&&d.ok){close();take(d);if(isNew)setTimeout(()=>{const l=[...document.querySelectorAll("#pList [data-id]")].pop();if(l){l.scrollIntoView({behavior:"smooth",block:"center"});l.style.transition="background .3s";l.style.background="#fff6d6";setTimeout(()=>{l.style.background="";},2000);}},200);}else{$("fGo").disabled=false;$("fGo").textContent=isNew?"💾 Save":"💾 Save changes";fm((d&&d.error)||"Could not save.","bad");}
   };
 }
 function fm(t,k){const m=$("fMsg");if(m){m.className="msg "+k;m.textContent=t;}}
@@ -507,6 +519,5 @@ refresh();
 })();
 </script>
 <script src="/emoji.js?v=197" defer></script>
-<script src="/app.js?v=248"></script>
 </body>
 </html>
