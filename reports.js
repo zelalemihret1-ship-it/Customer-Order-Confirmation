@@ -77,7 +77,7 @@ function register(app, ctx) {
     if (!Array.isArray(db.materialCutRequests)) db.materialCutRequests = [];
     if (!Array.isArray(db.materialAddRequests)) db.materialAddRequests = []; // v175
     if (!db.idCounters || typeof db.idCounters !== "object") db.idCounters = {};
-    for (const p of db.products) { const kp = ALL_PREFIXES.find(x => numOf(x, p.code)); if (kp && db.idCounters[kp + "@"] === undefined) { const k = counterOf(kp); if (k) db.idCounters[kp + "@"] = k; } }
+    for (const p of db.products) bumpCounter(p.code);
     layoutMaterials();
     if (c && typeof c === "object") cfg = { ...cfg, scriptUrl: c.scriptUrl || cfg.scriptUrl, scriptKey: c.scriptKey || cfg.scriptKey, sheetName: c.sheetName || "", sheetUrl: c.sheetUrl || "", backup: { ...cfg.backup, ...(c.backup || {}) } };
     if (process.env.REPORTS_SCRIPT_URL) { cfg.scriptUrl = String(process.env.REPORTS_SCRIPT_URL).trim(); if (process.env.REPORTS_SCRIPT_KEY) cfg.scriptKey = String(process.env.REPORTS_SCRIPT_KEY).trim(); }
@@ -163,31 +163,33 @@ function register(app, ctx) {
   // v160: Shoe Shelf products keep the old Z1, Z2 … sequence. EVERY OTHER product type uses 1A, 1B … 1Z, 2A … 2Z, 3A … (number first, then the letter).
   const isShoeType = pt => /shoe\s*shelf/i.test(String(pt || ""));
   const otherCode = i => (Math.floor(i / 26) + 1) + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i % 26];
-  // v242: Product IDs are SSH1A … SSH100A, SSH1B … (see letterOf below). Older IDs that were made with the old CH prefix (CH4, CH1A …) stay as they are.
-  // v174: SEQUENTIAL Product IDs by type — footwear (Shoe Shelf) → SSH1, SSH2, SSH3 …; Console products → CON1, CON2, CON3 … Numbers only go up (a deleted ID is never handed out again).
+  // v242: Product IDs are CH1A … CH100A, CH1B … (see letterOf below). Older IDs (CH4 …) stay as they are.
+  // v174: SEQUENTIAL Product IDs by type — footwear (Shoe Shelf) → CH1, CH2, CH3 …; Console products → CON1, CON2, CON3 … Numbers only go up (a deleted ID is never handed out again).
   // Every other product type keeps 1A, 1B … 1Z, 2A …
   const isConType = pt => /\b(console|consult)/i.test(String(pt || ""));
-  // v189: EVERY product type has its own ID prefix (SSH1, CON1, TV1, WD1 …). Unknown / "Others" types use OT1, OT2 … so every product gets an ID.
-  const ID_PREFIXES = [["SSH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i], ["BS", /book\s*(shelf|case)/i], ["DR", /dressing|vanity/i], ["ST", /side\s*table|end\s*table/i], ["NS", /night\s*stand|bedside/i], ["DK", /\bdesk\b/i], ["CR", /\bchair\b/i]];
+  // v189: EVERY product type has its own ID prefix (CH1, CON1, TV1, WD1 …). Unknown / "Others" types use OT1, OT2 … so every product gets an ID.
+  const ID_PREFIXES = [["CH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i]];
   const ALL_PREFIXES = [...ID_PREFIXES.map(x => x[0]), "OT"];
   const prefixOf = pt => { const t = String(pt || ""); const hit = ID_PREFIXES.find(([, re]) => re.test(t)); return hit ? hit[0] : "OT"; };
-  // v243: LETTER Product IDs, one sequence per product type: SSH1A … SSH100A, SSH1B … SSH100B … SSH1Z … SSH100Z (letters A–Z). When Z is finished it starts again from the beginning (SSH1A …); an ID still in use is skipped.
-  const ID_PER = 100, ID_CYCLE = ID_PER * 26;
-  const codeOf = (prefix, n) => { const c = ((n - 1) % ID_CYCLE + ID_CYCLE) % ID_CYCLE; return prefix + (c % ID_PER + 1) + String.fromCharCode(65 + Math.floor(c / ID_PER)); };
-  const numOf = (prefix, code) => {   // position (1 … 2600) of a letter ID inside its type's cycle; 0 when the code is not in this format
-    const m = new RegExp("^" + prefix + "(\\d{1,3})([A-Z])$", "i").exec(String(code || "").trim()); if (!m) return 0;
+  // v242: LETTER Product IDs, one sequence per product type: CH1A, CH2A … CH100A, CH1B … CH100B, CH1C … (after Z: CH1AA …). Numbers 1–100 per letter.
+  const ID_PER = 100;
+  const letterOf = j => { let s = "", n = j + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const codeOf = (prefix, n) => prefix + (((n - 1) % ID_PER) + 1) + letterOf(Math.floor((n - 1) / ID_PER));
+  const numOf = (prefix, code) => {   // position (1, 2, 3 …) of a letter ID inside its type's sequence; 0 when the code is not in the new format
+    const m = new RegExp("^" + prefix + "(\\d{1,3})([A-Z]+)$", "i").exec(String(code || "").trim()); if (!m) return 0;
     const num = +m[1]; if (num < 1 || num > ID_PER) return 0;
-    return (m[2].toUpperCase().charCodeAt(0) - 65) * ID_PER + num;
+    let j = 0; for (const ch of m[2].toUpperCase()) j = j * 26 + (ch.charCodeAt(0) - 64);
+    return (j - 1) * ID_PER + num;
   };
-  const counterOf = prefix => { const st = (db.idCounters || {})[prefix + "@"]; if (st !== undefined) return ((Number(st) || 0) % ID_CYCLE + ID_CYCLE) % ID_CYCLE; let max = 0; for (const p of db.products) max = Math.max(max, numOf(prefix, p.code)); return max; };
+  const counterOf = prefix => { let max = Math.max(0, Number((db.idCounters || {})[prefix + "@"]) || 0); for (const p of db.products) max = Math.max(max, numOf(prefix, p.code)); for (const c of reservedSet()) max = Math.max(max, numOf(prefix, c)); return max; };
   const peekSeqCodes = (n, ptype) => {
     const prefix = prefixOf(ptype), out = [];
-    if (prefix) { const rs = reservedSet(), used = new Set(db.products.map(p => String(p.code || "").toLowerCase())); let i = counterOf(prefix), tries = 0; while (out.length < n && tries < ID_CYCLE) { i++; tries++; const c = codeOf(prefix, i); if (!used.has(c.toLowerCase()) && !rs.has(c)) out.push(c); } return out; }
+    if (prefix) { const rs = reservedSet(), used = new Set(db.products.map(p => String(p.code || "").toLowerCase())); let i = counterOf(prefix); while (out.length < n && i < 1000000) { i++; const c = codeOf(prefix, i); if (!used.has(c.toLowerCase()) && !rs.has(c)) out.push(c); } return out; }
     const rs = reservedSet(), used = new Set(db.products.map(p => String(p.code || "").toLowerCase()));
     for (let i = 0; out.length < n && i < 100000; i++) { const c = otherCode(i); if (!used.has(c.toLowerCase()) && !rs.has(c)) out.push(c); }
     return out;
   };
-  const bumpCounter = code => { for (const prefix of ALL_PREFIXES) { const k = numOf(prefix, code); if (k) { db.idCounters = db.idCounters || {}; const cur = Number(db.idCounters[prefix + "@"]) || 0, ahead = ((k - cur) % ID_CYCLE + ID_CYCLE) % ID_CYCLE; if (ahead > 0 && ahead <= ID_CYCLE / 2) db.idCounters[prefix + "@"] = k; } } };
+  const bumpCounter = code => { for (const prefix of ALL_PREFIXES) { const k = numOf(prefix, code); if (k) { db.idCounters = db.idCounters || {}; if (k > (db.idCounters[prefix + "@"] || 0)) db.idCounters[prefix + "@"] = k; } } };
   const nextSeqCode = ptype => peekSeqCodes(1, ptype)[0];
   const addLog = (req, m, type, qty, balance, note) => {
     db.log.unshift({ id: uid(), matId: m.id, material: m.name, mtype: m.type || "", group: m.group || "MATERIAL", unit: m.unit, type, qty, balance, note: clip(note, 200), ...stamp(req) });
