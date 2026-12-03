@@ -3682,7 +3682,7 @@ const callerId = n => String(n).padStart(4, "0");
 const phoneKey = p => { let d = String(p || "").replace(/\D/g, "").replace(/^0+/, ""); if (d.startsWith("251") && d.length >= 11) d = d.slice(3); return d; };
 const CALLER_STATUS = ["New Lead", "Interested", "Customer", "Not Interested"];
 const CALL_ORDER_STATUS = ["Pending", "Confirmed", "Rejected", "Follow-up"];
-const INTEREST_PRODUCTS = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Mirror", "Bookshelf", "Dressing Table", "Side Table", "Nightstand", "Desk", "Chair"]; // same list as the order page; "Other" products are typed
+const INTEREST_PRODUCTS = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Mirror"]; // same list as the order page; "Other" products are typed
 const cleanInterests = v => { const arr = Array.isArray(v) ? v : String(v || "").split(","); const out = []; for (const x of arr) { const t = cH.clean(x).trim().slice(0, 60); if (t && !out.some(o => o.toLowerCase() === t.toLowerCase())) out.push(t); } return out.slice(0, 20); };
 const CALLER_SOURCES = ["Telegram", "Facebook", "Instagram", "TikTok", "Phone Call", "Walk-in", "Referral", "Other"];
 const callerNow = () => { const g = new Date().toLocaleString("sv-SE", { timeZone: cH.TZ }); return { date: cH.ethDate(g.slice(0, 10)), time: g.slice(11, 16) }; };
