@@ -44,12 +44,12 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .lab{width:var(--lw,70mm);height:var(--lh,40mm);background:#fff;color:#000;display:flex;align-items:center;gap:calc(2.5mm*var(--k,1));padding:calc(2.5mm*var(--k,1));overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
 .lab.pt{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
 .lab .qr{width:var(--qs,33mm);height:var(--qs,33mm);flex:none}.lab .qr svg{width:100%;height:100%;display:block}
-.lab .tx{flex:1;min-width:0;line-height:1.25}
-.lab .nm{font-size:calc(11pt*var(--k,1));font-weight:800;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
-.lab .id{font-size:calc(9.5pt*var(--k,1));margin-top:calc(1mm*var(--k,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lab .id i{font-style:normal;font-size:calc(7pt*var(--k,1));color:#444;display:inline-block;min-width:calc(11mm*var(--k,1))}.lab .id b{font-weight:800}
-.lab .pid{font-size:calc(15pt*var(--k,1));font-weight:900;letter-spacing:.3px;word-break:break-all;line-height:1.1}
-.lab .ds{font-size:calc(8pt*var(--k,1));margin-top:calc(1.2mm*var(--k,1));color:#222;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word}
-.lab .wait{font-size:calc(8pt*var(--k,1));font-style:italic;color:#555}
+.lab .tx{flex:1;min-width:0;line-height:1.25;overflow:hidden}
+.lab .nm{font-size:calc(11pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.15}
+.lab .id{font-size:calc(9.5pt*var(--k,1)*var(--t,1));margin-top:calc(1mm*var(--k,1)*var(--t,1));overflow-wrap:anywhere;word-break:break-word;display:flex;gap:calc(1mm*var(--k,1)*var(--t,1));align-items:baseline}.lab .id i{font-style:normal;font-size:calc(7pt*var(--k,1)*var(--t,1));color:#444;flex:none;min-width:calc(11mm*var(--k,1)*var(--t,1))}.lab .id b{font-weight:800;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.lab .pid{font-size:calc(15pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.3px;overflow-wrap:anywhere;word-break:break-all;line-height:1.1}
+.lab .ds{font-size:calc(8pt*var(--k,1)*var(--t,1));margin-top:calc(1.2mm*var(--k,1)*var(--t,1));color:#222;overflow-wrap:anywhere;word-break:break-word}
+.lab .wait{font-size:calc(8pt*var(--k,1)*var(--t,1));overflow-wrap:anywhere;font-style:italic;color:#555}
 .bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
 .pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
 #printArea{display:none}
@@ -167,6 +167,21 @@ function labelHtml(l,sz,cfg){
   const tx=linesOf(l,cfg).map(x=>x.big?'<div class="'+(l.kind==="order"?"nm":"pid")+'">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id">'+(x.label?'<i>'+eh(x.label)+'</i> ':'')+'<b>'+eh(x.value)+'</b></div>').join("");
   return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx">'+tx+'</div></div>';
 }
+
+// v239: long text is never cut — it wraps, and if it still does not fit the label (70×40 mm or any size) the text is made smaller until everything is inside.
+function fitLabels(root){
+  (root||document).querySelectorAll(".lab").forEach(lab=>{
+    const tx=lab.querySelector(".tx"),qr=lab.querySelector(".qr");if(!tx)return;
+    const cs=getComputedStyle(lab),padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0),padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),gap=parseFloat(cs.columnGap||cs.gap)||0,pt=lab.classList.contains("pt");
+    const availH=lab.clientHeight-padY-(pt&&qr?qr.offsetHeight+(parseFloat(cs.rowGap||cs.gap)||0):0);
+    tx.style.overflow="visible";
+    let t=1;lab.style.setProperty("--t","1");
+    const over=()=>tx.scrollHeight>availH+1.5||tx.scrollWidth>tx.clientWidth+0.5||[...tx.querySelectorAll("*")].some(e=>e.scrollWidth>e.clientWidth+0.5&&getComputedStyle(e).display!=="inline");
+    let guard=0;
+    while(over()&&t>0.3&&guard++<40){t=Math.round((t-0.04)*100)/100;lab.style.setProperty("--t",String(t));}
+    tx.style.overflow="hidden";
+  });
+}
 // the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
 function labelCanvas(l,sz){
   sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
@@ -176,20 +191,34 @@ function labelCanvas(l,sz){
   const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor(qs/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
   for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
   const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):0,bottom=H-pad;
-  const F=px=>Math.round(px*k),fit=(t,px,wt,w)=>{w=w||tw;let s=F(px);x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";while(s>12&&x.measureText(t).width>w){s-=2;x.font=wt+" "+s+"px Arial,Helvetica,sans-serif";}return t;};
+  // v239: long text wraps onto more lines and, if the whole text is still too tall, everything is made smaller until it all fits (nothing is cut)
   x.textBaseline="top";
-  const L=linesOf(l),hOf=r=>r.big?F(l.kind==="order"?70:100):r.note?F(40):F(52),total=L.reduce((a,r)=>a+hOf(r),0);
-  let y=g.pt?top:Math.max(pad,Math.round((H-total)/2));
-  for(const r of L){
-    if(y+F(34)>bottom)break;
-    x.fillStyle="#000";
-    if(r.big)x.fillText(fit(r.value,l.kind==="order"?44:64,l.kind==="order"?"800":"900"),tx,y);
-    else if(r.note){x.font="italic "+F(20)+"px Arial";x.fillStyle="#555";x.fillText(r.value,tx,y);}
-    else{
-      let off=0;if(r.label){x.font="700 "+F(22)+"px Arial";x.fillStyle="#444";x.fillText(r.label,tx,y+F(6));x.fillStyle="#000";off=F(112);}
-      x.fillText(fit(r.value,34,"800",tw-off),tx+off,y);
+  const L=linesOf(l),areaH=bottom-(g.pt?top:pad),FN=sz=>"Arial,Helvetica,sans-serif";
+  const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;let wd=word;
+      if(x.measureText(wd).width>w){ // a word longer than the line: split it by letters
+        if(cur){out.push(cur);cur="";}
+        for(const ch of wd){if(x.measureText(cur+ch).width>w&&cur){out.push(cur);cur=ch;}else cur+=ch;}
+        continue;}
+      const tryS=cur?cur+" "+wd:wd;if(x.measureText(tryS).width>w&&cur){out.push(cur);cur=wd;}else cur=tryS;}
+    if(cur)out.push(cur);return out.length?out:[""];};
+  const layout=t=>{ // scale t → rows with their wrapped lines and total height
+    const rows=[];let total=0;
+    for(const r of L){
+      if(r.big){const px=Math.max(10,Math.round((l.kind==="order"?44:64)*k*t)),font=(l.kind==="order"?"800 ":"900 ")+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.15);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+Math.round(8*k*t);}
+      else if(r.note){const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.2);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+Math.round(6*k*t);}
+      else{const px=Math.max(9,Math.round(34*k*t)),off=r.label?Math.round(112*k*t):0,font="800 "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw-off),lh=Math.round(px*1.18);rows.push({r,font,ls,lh,px,off});total+=ls.length*lh+Math.round(10*k*t);}
     }
-    y+=hOf(r);
+    return {rows,total};
+  };
+  let t=1,lay=layout(t);
+  while(lay.total>areaH&&t>0.28){t=Math.round((t-0.04)*100)/100;lay=layout(t);}
+  let y=g.pt?top:Math.max(pad,Math.round((H-lay.total)/2));
+  for(const row of lay.rows){
+    const r=row.r;
+    if(r.label&&!r.big&&!r.note){x.font="700 "+Math.max(8,Math.round(22*k*t))+"px Arial,Helvetica,sans-serif";x.fillStyle="#444";x.fillText(r.label,tx,y+Math.round(row.px*0.18));}
+    x.font=row.font;x.fillStyle=r.note?"#555":"#000";
+    row.ls.forEach((ln,i)=>x.fillText(ln,tx+row.off,y+i*row.lh));
+    y+=row.ls.length*row.lh+(r.big?Math.round(8*k*t):r.note?Math.round(6*k*t):Math.round(10*k*t));
   }
   return c;
 }
@@ -254,6 +283,7 @@ const needSize=sz=>{if(sz.ok)return true;say("Type the label size: width and hei
 $("btnPrint").onclick=()=>{
   const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const lay=sz.kind,pa=$("printArea");
   pa.className=lay;pa.innerHTML=L.map(l=>labelHtml(l,sz)).join("");
+  {const keep=pa.style.cssText;pa.style.cssText="display:block;position:absolute;left:-99999px;top:0;visibility:hidden";fitLabels(pa);pa.style.cssText=keep;}
   let st=document.getElementById("pgStyle");if(!st){st=document.createElement("style");st.id="pgStyle";document.head.appendChild(st);}
   st.textContent=lay==="sticker"?"@page{size:"+sz.w+"mm "+sz.h+"mm;margin:0}":"@page{size:A4;margin:8mm}";
   try{window.print();if(GRP!=="pr")setPrinted(L,true);}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app, then press ✔ Mark printed.","warn");}
@@ -322,7 +352,7 @@ function drawSettings(){
       }
     });
     h+='<button class="btn sec sm" type="button" data-a="add" style="margin-top:10px">'+b.add+'</button>';
-    if(b.kind==="print"){const kind=b.id==="order"?"order":"product";h+='<div class="hint keep" style="margin-top:10px">Preview:</div><div class="pv">'+labelHtml(sample(kind),null,EDIT.print)+'</div>';}
+    if(b.kind==="print"){const kind=b.id==="order"?"order":"product";h+='<div class="hint keep" style="margin-top:10px">Preview:</div><div class="pv">'+labelHtml(sample(kind),null,EDIT.print)+'</div>';setTimeout(()=>fitLabels(document.querySelector('.pv')),0);}
     h+='</div>';
   }
   h+='<div class="sbar"><span class="n" id="sSt">'+(DIRTY?"● Not saved yet":"✔ Saved")+'</span><button class="btn sec sm" type="button" id="sReset">'+(RESET_ARM?"Tap again to confirm":"↩ Default")+'</button><button class="btn sm" type="button" id="sSave"'+(DIRTY?"":" disabled")+'>💾 Save settings</button></div>';
