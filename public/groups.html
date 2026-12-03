@@ -10,6 +10,9 @@ try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
 <style>
+@keyframes gShim{from{background-position:100% 0}to{background-position:0 0}}
+.hint.wait{display:block;width:55%;height:12px;border-radius:8px;color:transparent!important;background:#e6eaee linear-gradient(100deg,transparent 30%,rgba(255,255,255,.8) 50%,transparent 70%) no-repeat;background-size:220% 100%;animation:gShim 1.25s ease-in-out infinite}
+
 :root{--brand:#0f6b4d;--line:#e3e8e5;--muted:#6b7a73;--bg:#f4f6f5}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#16231d;padding:16px 14px 90px;max-width:620px;margin-inline:auto}
 a.back{display:inline-block;text-decoration:none;color:#153a2e;font-weight:700;font-size:13px;border:1.5px solid #cfd8d3;border-radius:999px;padding:7px 13px;margin-bottom:12px;background:#fff}
@@ -31,7 +34,6 @@ input[type=text]{width:100%;font-size:16px;padding:11px;border:1.5px solid var(-
 .empty{color:var(--muted);padding:10px;font-size:13.5px}
 .lock{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;font-weight:700;color:#b3261e}
 </style>
-<link rel="stylesheet" href="/app.css?v=248">
 </head>
 <body>
 <a class="back" href="/home.html">← Home</a>
@@ -41,21 +43,21 @@ input[type=text]{width:100%;font-size:16px;padding:11px;border:1.5px solid var(-
 <div id="main">
   <div class="card">
     <h2>🧾 Customer order confirmation group</h2>
-    <div class="grp"><div><b id="nOrder">—</b><div class="hint" id="sOrder">⚪ Checking…</div></div><div class="btns"><button class="btn sm" id="pOrder">Choose group</button><button class="btn sm sec" id="tOrder">Send test</button></div></div>
+    <div class="grp"><div><b id="nOrder">—</b><div class="hint wait" id="sOrder"></div></div><div class="btns"><button class="btn sm" id="pOrder">Choose group</button><button class="btn sm sec" id="tOrder">Send test</button></div></div>
   </div>
   <div class="card">
     <h2>⭐ Customer rating group</h2>
-    <div class="grp"><div><b id="nRate">—</b><div class="hint" id="sRate">⚪ Checking…</div></div><div class="btns"><button class="btn sm" id="pRate">Choose group</button><button class="btn sm sec" id="tRate">Send test</button></div></div>
+    <div class="grp"><div><b id="nRate">—</b><div class="hint wait" id="sRate"></div></div><div class="btns"><button class="btn sm" id="pRate">Choose group</button><button class="btn sm sec" id="tRate">Send test</button></div></div>
   </div>
   <div class="card">
     <h2>💰 Paid in full — its own topic</h2>
     <div class="hint" style="font-weight:600">A notice is posted here when an admin presses 💰 Paid in full. Posted from <b>your own Telegram account</b>, never by the bot. Needs its own unique topic.</div>
-    <div class="grp" style="margin-top:8px"><div><b id="nPaid">—</b><div class="hint" id="sPaid">⚪ Checking…</div></div><div class="btns"><button class="btn sm" id="pPaid">Choose topic</button><button class="btn sm sec" id="tPaid">Send test</button></div></div>
+    <div class="grp" style="margin-top:8px"><div><b id="nPaid">—</b><div class="hint wait" id="sPaid"></div></div><div class="btns"><button class="btn sm" id="pPaid">Choose topic</button><button class="btn sm sec" id="tPaid">Send test</button></div></div>
   </div>
   <div class="card">
     <h2>✅ Confirmed / ❌ Rejected — its own topic</h2>
     <div class="hint" style="font-weight:600">A notice is posted here when the customer confirms or rejects an order (with their comment). Posted from <b>your own Telegram account</b>, never by the bot. Needs its own unique topic.</div>
-    <div class="grp" style="margin-top:8px"><div><b id="nDecision">—</b><div class="hint" id="sDecision">⚪ Checking…</div></div><div class="btns"><button class="btn sm" id="pDecision">Choose topic</button><button class="btn sm sec" id="tDecision">Send test</button></div></div>
+    <div class="grp" style="margin-top:8px"><div><b id="nDecision">—</b><div class="hint wait" id="sDecision"></div></div><div class="btns"><button class="btn sm" id="pDecision">Choose topic</button><button class="btn sm sec" id="tDecision">Send test</button></div></div>
   </div>
 </div>
 <div id="ov"><div id="sheet"></div></div>
@@ -72,8 +74,8 @@ const NAMES={order:["🧾 Customer order confirmation group","order confirmation
 const DEF={paid:"💰 Paid in full",decision:"✅ Confirmed / ❌ Rejected"};
 const label=g=>g?((g.title||(/^-/.test(g.chat)?"Group "+g.chat:"@"+String(g.chat).replace(/^@/,"")))+(g.topic?" › "+(g.topicTitle||"topic "+g.topic):"")):"";
 function draw(){KS.forEach(k=>{$("n"+CAP[k]).textContent=ST[k]?label(ST[k]):"Not assigned yet";});}
-function spot(id,c){const e=$(id);e.textContent=(ic[c.state]||"⚪")+" "+c.text;e.style.color=col[c.state]||"#777";}
-async function check(){KS.forEach(k=>{$("s"+CAP[k]).textContent="⚪ Checking…";});const d=await api("/api/notify-groups/status");if(d.ok){KS.forEach(k=>spot("s"+CAP[k],d[k]||{state:"none",text:"Not assigned"}));}else{KS.forEach(k=>{$("s"+CAP[k]).textContent="🔴 Could not check";});}}
+function spot(id,c){const e=$(id);e.classList.remove("wait");e.textContent=(ic[c.state]||"⚪")+" "+c.text;e.style.color=col[c.state]||"#777";}
+async function check(){KS.forEach(k=>{const e=$("s"+CAP[k]);e.textContent="";e.style.color="";e.classList.add("wait");});const d=await api("/api/notify-groups/status");if(d.ok){KS.forEach(k=>spot("s"+CAP[k],d[k]||{state:"none",text:"Not assigned"}));}else{KS.forEach(k=>{const e=$("s"+CAP[k]);e.classList.remove("wait");e.textContent="🔴 Could not check";});}}
 async function load(){const d=await api("/api/notify-groups");if(!d.ok){$("main").innerHTML='<div class="lock">🔒 '+esc(d.error||"You cannot open this page.")+'</div>';return;}pickST(d);if(d.canEdit===false){KS.forEach(k=>{$("p"+CAP[k]).style.display="none";$("t"+CAP[k]).style.display="none";});$("scopeNote").innerHTML="These groups were chosen by the <b>main admin</b> and are used for <b>all admins</b>. Only the main admin can change them.";}draw();check();}
 function open_(h){$("sheet").innerHTML=h;$("ov").classList.add("on");$("sheet").querySelector(".x").onclick=close_;}
 function close_(){$("ov").classList.remove("on");}
@@ -111,6 +113,5 @@ KS.forEach(k=>{$("t"+CAP[k]).onclick=()=>test(k,$("t"+CAP[k]));});
 load();
 </script>
 <script src="/emoji.js?v=197" defer></script>
-<script src="/app.js?v=248"></script>
 </body>
 </html>
