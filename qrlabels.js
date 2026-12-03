@@ -1,8 +1,8 @@
 // ── QR LABELS v212 — Home → 🏷 QR Labels (module + page: /qrlabels.html) — MAIN ADMIN ONLY ──────────────────────────────────────────────────
 // WHAT IT MAKES
-//   • CUSTOMER ORDER label  : customer name · Customer ID · Order ID · Product ID with model   e.g.  0098 · 0098-03 · SSH12-E3
+//   • CUSTOMER ORDER label  : customer name · Customer ID · Order ID · Product ID with model   e.g.  0098 · 0098-03 · CH12-E3
 //                             Scanning the QR opens the FULL customer information + order + product information.
-//   • READYMADE product label: Product ID with model only                                         e.g.  SSH12-E3
+//   • READYMADE product label: Product ID with model only                                         e.g.  CH12-E3
 //                             Scanning the QR opens the product description.
 // QR PAYLOAD (short, safe for a Telegram "startapp" link):   o_<orderId>_<productCode>   or   o_<orderId>   or   p_<productCode>
 //   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
@@ -19,7 +19,7 @@ function register(app, ctx) {
   const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
   const callers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
   const products = () => (ctx.reports && typeof ctx.reports.wsProductsAll === "function" ? ctx.reports.wsProductsAll() : []) || [];
-  const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  SSH12-E3
+  const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  CH12-E3
   const customerOf = id => callers().find(c => String(c.id) === String(id)) || null;
   const photoOf = p => (p && p.photo ? "/api/reports-photo/" + p.photo + ".jpg" : "");
 
@@ -44,7 +44,7 @@ function register(app, ctx) {
   // v231: QR SETTINGS — the main admin decides what the PRINTED label shows and what the SCANNED page shows: arrange (▲ ▼), hide / show, add new lines and sections.
   //   print.order / print.product = label lines · view = sections of the scanned page. Saved on the server (qr-settings.json, and Supabase when connected).
   const SET_FILE = path.join(ctx.baseDir || __dirname, "qr-settings.json");
-  const PRINT_ORDER = [["name", "Customer name"], ["productName", "Product name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["otherPhone", "Customer other phone"], ["username", "Customer Telegram"], ["location", "Customer location"], ["customerStatus", "Customer status"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["orderStatus", "Order status"], ["date", "Order date"], ["desc", "Description line"]];
+  const PRINT_ORDER = [["name", "Customer name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["otherPhone", "Customer other phone"], ["username", "Customer Telegram"], ["location", "Customer location"], ["customerStatus", "Customer status"], ["productName", "Product name"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["orderStatus", "Order status"], ["date", "Order date"], ["desc", "Description line"]];
   const PRINT_PRODUCT = [["productId", "Product ID with model"], ["desc", "Product type & description"]];
   const VIEW_SECTIONS = [["photo", "Product photo"], ["product", "Product details"], ["customer", "Customer information"], ["order", "Order details"], ["description", "Product description"]];
   const FIELDS = { // v231: the fields INSIDE a scanned-page section (each can be shown / hidden / moved; you can add your own)
@@ -52,7 +52,7 @@ function register(app, ctx) {
     customer: [["name", "Name"], ["id", "Customer ID"], ["phone", "Phone"], ["additionalPhone", "Other phone"], ["username", "Telegram"], ["location", "Location"], ["status", "Status"], ["salesName", "Sales"], ["totalSpend", "Total spend"], ["orderIds", "All orders"], ["lastConversation", "Last conversation"]],
     order: [["orderId", "Order ID"], ["status", "Status"], ["product", "Product"], ["productModel", "Model"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["style", "Style"], ["design", "Design"], ["handle", "Handle"], ["door", "Door"], ["partition", "Partition"], ["drawer", "Drawer"], ["additionalFeatures", "Features"], ["payment", "Payment"], ["advance", "Advance"], ["orderDate", "Order date"], ["completionDate", "Completion"], ["deliveryType", "Delivery"], ["deliveryService", "Delivery service"], ["deliveryFee", "Delivery fee"], ["deliveryDate", "Delivery date"]]
   };
-  const ON_BY_DEFAULT = { order: ["name", "productName", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "description"] };
+  const ON_BY_DEFAULT = { order: ["name", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "description"] };
   const cleanList = (list, builtins, defOn, opt) => {
     const known = new Set(builtins.map(b => b[0])), out = [], seen = new Set(); let custom = 0;
     for (const x of Array.isArray(list) ? list : []) {
@@ -67,13 +67,11 @@ function register(app, ctx) {
     const view = cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true });
     const src = new Map((Array.isArray(j && j.view) ? j.view : []).map(x => [x && x.k, x]));
     for (const sec of view) if (FIELDS[sec.k]) sec.fields = cleanList(src.get(sec.k) && src.get(sec.k).fields, FIELDS[sec.k], FIELDS[sec.k].map(x => x[0]), { labelMax: 40, textMax: 300 });
-    return { v244: true, print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) }, view };
+    return { print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) }, view };
   };
   let settings = cleanSettings(null);
-  // v244: the product name is shown under the customer name — turned on once for settings saved before this version
-  const migrate244 = (raw, st) => { if (raw && raw.v244) return st; const a = st.print.order, i = a.findIndex(x => x.k === "productName"); if (i >= 0) { const [pn] = a.splice(i, 1); pn.on = true; a.splice(Math.max(0, a.findIndex(x => x.k === "name") + 1), 0, pn); } return st; };
-  try { const raw = JSON.parse(fs.readFileSync(SET_FILE, "utf8")); settings = migrate244(raw, cleanSettings(raw)); } catch {}
-  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_settings").maybeSingle(); if (data?.value && typeof data.value === "object" && !fs.existsSync(SET_FILE)) settings = migrate244(data.value, cleanSettings(data.value)); } catch {} })();
+  try { settings = cleanSettings(JSON.parse(fs.readFileSync(SET_FILE, "utf8"))); } catch {}
+  if (ctx.supabase) (async () => { try { const { data } = await ctx.supabase.from("app_settings").select("value").eq("key", "qr_settings").maybeSingle(); if (data?.value && typeof data.value === "object" && !fs.existsSync(SET_FILE)) settings = cleanSettings(data.value); } catch {} })();
   const saveSettings = async () => {
     try { fs.mkdirSync(path.dirname(SET_FILE), { recursive: true }); fs.writeFileSync(SET_FILE, JSON.stringify(settings)); } catch {}
     if (ctx.supabase) { try { await ctx.supabase.from("app_settings").upsert({ key: "qr_settings", value: settings, updated_at: new Date().toISOString() }); } catch {} }
