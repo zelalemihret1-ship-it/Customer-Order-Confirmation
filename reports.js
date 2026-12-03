@@ -163,13 +163,15 @@ function register(app, ctx) {
   // v160: Shoe Shelf products keep the old Z1, Z2 … sequence. EVERY OTHER product type uses 1A, 1B … 1Z, 2A … 2Z, 3A … (number first, then the letter).
   const isShoeType = pt => /shoe\s*shelf/i.test(String(pt || ""));
   const otherCode = i => (Math.floor(i / 26) + 1) + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i % 26];
-  // v242: Product IDs are CH1A … CH100A, CH1B … (see letterOf below). Older IDs (CH4 …) stay as they are.
+  // v242: Product IDs are SH1A … SH100A, SH1B … (see letterOf below). Older IDs (CH4 …) stay as they are.
   // v174: SEQUENTIAL Product IDs by type — footwear (Shoe Shelf) → CH1, CH2, CH3 …; Console products → CON1, CON2, CON3 … Numbers only go up (a deleted ID is never handed out again).
   // Every other product type keeps 1A, 1B … 1Z, 2A …
   const isConType = pt => /\b(console|consult)/i.test(String(pt || ""));
   // v189: EVERY product type has its own ID prefix (CH1, CON1, TV1, WD1 …). Unknown / "Others" types use OT1, OT2 … so every product gets an ID.
-  const ID_PREFIXES = [["CH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i]];
-  const ALL_PREFIXES = [...ID_PREFIXES.map(x => x[0]), "OT"];
+  const ID_PREFIXES = [["SH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i]];
+  // v250: the Shoe Shelf prefix is now SH (it was CH). Products that already have a CH… ID keep it; new Shoe Shelf IDs are SH… and continue the numbering after the last CH ID.
+  const LEGACY_PREFIX = { SH: "CH" };
+  const ALL_PREFIXES = [...ID_PREFIXES.map(x => x[0]), ...Object.values(LEGACY_PREFIX), "OT"];
   const prefixOf = pt => { const t = String(pt || ""); const hit = ID_PREFIXES.find(([, re]) => re.test(t)); return hit ? hit[0] : "OT"; };
   // v242: LETTER Product IDs, one sequence per product type: CH1A, CH2A … CH100A, CH1B … CH100B, CH1C … (after Z: CH1AA …). Numbers 1–100 per letter.
   const ID_PER = 100;
@@ -181,7 +183,7 @@ function register(app, ctx) {
     let j = 0; for (const ch of m[2].toUpperCase()) j = j * 26 + (ch.charCodeAt(0) - 64);
     return (j - 1) * ID_PER + num;
   };
-  const counterOf = prefix => { let max = Math.max(0, Number((db.idCounters || {})[prefix + "@"]) || 0); for (const p of db.products) max = Math.max(max, numOf(prefix, p.code)); for (const c of reservedSet()) max = Math.max(max, numOf(prefix, c)); return max; };
+  const counterOf = prefix => { let max = 0; for (const pf of [prefix, LEGACY_PREFIX[prefix]].filter(Boolean)) { max = Math.max(max, Number((db.idCounters || {})[pf + "@"]) || 0); for (const p of db.products) max = Math.max(max, numOf(pf, p.code)); for (const c of reservedSet()) max = Math.max(max, numOf(pf, c)); } return max; };
   const peekSeqCodes = (n, ptype) => {
     const prefix = prefixOf(ptype), out = [];
     if (prefix) { const rs = reservedSet(), used = new Set(db.products.map(p => String(p.code || "").toLowerCase())); let i = counterOf(prefix); while (out.length < n && i < 1000000) { i++; const c = codeOf(prefix, i); if (!used.has(c.toLowerCase()) && !rs.has(c)) out.push(c); } return out; }
