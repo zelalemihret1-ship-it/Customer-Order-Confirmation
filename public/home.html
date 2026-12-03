@@ -85,6 +85,14 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .btn .d3{background:rgba(255,255,255,.95);border-radius:10px;padding:3px}
 
 .hide{display:none!important}
+/* v245: Open Google Sheet = small floating emoji button, drag it anywhere */
+.quick.empty{display:none}
+#btnSh{position:fixed;z-index:75;right:14px;bottom:150px;width:46px;height:46px;min-height:0!important;padding:0;border:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;cursor:grab;
+  background:linear-gradient(150deg,#2fc77d,#0e8a51);box-shadow:0 8px 18px -6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.45);
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .12s,opacity .2s}
+#btnSh.drag{cursor:grabbing;transform:scale(1.14);transition:none;opacity:.92}
+#btnSh span{pointer-events:none}
 @keyframes matRing{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}50%{box-shadow:0 0 0 9px rgba(179,38,30,0)}}
 .matAlert{display:none;margin:0 0 14px;padding:13px 15px;border-radius:16px;font-size:14px;font-weight:800;line-height:1.45;text-decoration:none}
 .matAlert.own{display:block;background:#fde8e6;border:2px solid #b3261e;color:#b3261e;animation:matRing 1.6s infinite}
@@ -302,10 +310,10 @@ button.tile{appearance:none}
     </div></div>
   </div>
 </main>
-<div class="quick solo" id="quick">
+<div class="quick solo empty" id="quick">
     <a class="btn tg" id="btnTg" href="/orders.html?open=connect" style="display:none"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-plane"/></svg>Connect Telegram</a>
-    <button type="button" class="btn sh hide" data-perm="sheet" id="btnSh"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-sheet"/></svg><span>Open Google Sheet</span></button>
   </div>
+<button type="button" class="btn sh hide" data-perm="sheet" id="btnSh" title="Open Google Sheet" aria-label="Open Google Sheet"><span>📊</span></button>
 
 
 
@@ -357,9 +365,41 @@ try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&
 document.querySelectorAll("a[href^='/']").forEach(a=>a.addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href=a.getAttribute("href")+location.hash;}}));
 document.body.classList.add("hasq");
 (function(){const q=$("quick"),set=()=>document.documentElement.style.setProperty("--q-h",q.offsetHeight+"px");set();addEventListener("resize",set);addEventListener("load",set);new MutationObserver(set).observe(q,{attributes:true,subtree:true,attributeFilter:["style","class"]});})();
+// v245: slide the 📊 button anywhere; a plain tap still opens the sheet
+(function(){
+  const b=$("btnSh"),KEY="ambar.sheetBtnPos";let moved=false,sx=0,sy=0,ox=0,oy=0,id=null;
+  const W=()=>b.offsetWidth||46,H=()=>b.offsetHeight||46;
+  const clamp=(x,y)=>[Math.max(6,Math.min(innerWidth-W()-6,x)),Math.max(6,Math.min(innerHeight-H()-6,y))];
+  const put=(x,y)=>{const c=clamp(x,y);b.style.left=c[0]+"px";b.style.top=c[1]+"px";b.style.right="auto";b.style.bottom="auto";return c;};
+  try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&isFinite(s.x)&&isFinite(s.y))put(s.x*innerWidth,s.y*innerHeight);}catch(e){}
+  b.addEventListener("pointerdown",e=>{
+    if(e.button>0)return;id=e.pointerId;moved=false;sx=e.clientX;sy=e.clientY;
+    const r=b.getBoundingClientRect();ox=r.left;oy=r.top;try{b.setPointerCapture(id);}catch(_){}
+  });
+  b.addEventListener("pointermove",e=>{
+    if(e.pointerId!==id)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!moved&&Math.hypot(dx,dy)<6)return;
+    moved=true;b.classList.add("drag");put(ox+dx,oy+dy);e.preventDefault();
+  });
+  const end=e=>{
+    if(e.pointerId!==id)return;id=null;b.classList.remove("drag");
+    try{b.releasePointerCapture(e.pointerId);}catch(_){}
+    if(moved){
+      const r=b.getBoundingClientRect(); // snap to the nearest side edge
+      const x=(r.left+W()/2<innerWidth/2)?8:innerWidth-W()-8,c=put(x,r.top);
+      try{localStorage.setItem(KEY,JSON.stringify({x:c[0]/innerWidth,y:c[1]/innerHeight}));}catch(_){}
+      setTimeout(()=>{moved=false;},60);
+    }
+  };
+  b.addEventListener("pointerup",end);b.addEventListener("pointercancel",end);
+  // a drag must never count as a tap (capture phase runs before the open handler)
+  b.addEventListener("click",e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();}},true);
+  addEventListener("resize",()=>{if(b.style.left){const r=b.getBoundingClientRect();put(r.left,r.top);}});
+})();
 $("btnSh").addEventListener("click",async()=>{
   const b=$("btnSh"),lab=b.querySelector("span"),old=lab.textContent;
-  if(b.disabled)return;b.disabled=true;lab.textContent="Opening…";
+  if(b.disabled)return;b.disabled=true;lab.textContent="⏳";
   const open=u=>{try{if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.openLink){Telegram.WebApp.openLink(u);return;}}catch(e){}window.open(u,"_blank","noopener");};
   try{
     const st=await (await fetch("/api/sheets/status?quick=1")).json();
@@ -441,7 +481,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
         const connected=!!(a&&a.ok&&a.connected);
         const showTg=!!(a&&a.ok&&!connected);
         $("btnTg").style.display=showTg?"flex":"none";
-        $("quick").classList.toggle("solo",!showTg);
+        $("quick").classList.toggle("solo",!showTg);$("quick").classList.toggle("empty",!showTg);
       }catch(e){}
     }else{$("gate").style.display="flex";$("gateMsg").textContent=m.error||"Access denied. This Telegram account has not been assigned by the main admin.";}
   }catch(e){$("hello").textContent="Could not check your access — the areas below will check it when opened.";}
