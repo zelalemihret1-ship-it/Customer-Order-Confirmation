@@ -828,6 +828,7 @@ app.get("/groups.html", sendPage("groups.html", "<!doctype html><meta charset=ut
 app.get("/callers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/reports.html", sendPage("reports.html", "<!doctype html><meta charset=utf-8><p>public/reports.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/workshop.html", sendPage("workshop.html", "<!doctype html><meta charset=utf-8><p>public/workshop.html is missing. Keep the public folder in the deploy.</p>"));
+app.get("/delivery.html", sendPage("delivery.html", "<!doctype html><meta charset=utf-8><p>public/delivery.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/driver.html", sendPage("driver.html", "<!doctype html><meta charset=utf-8><p>public/driver.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/qrlabels.html", sendPage("qrlabels.html", "<!doctype html><meta charset=utf-8><p>public/qrlabels.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/products.html", sendPage("products.html", "<!doctype html><meta charset=utf-8><p>public/products.html is missing. Keep the public folder in the deploy.</p>"));
@@ -3870,7 +3871,7 @@ const workshopModule = require("./workshop").register(app, { requireAccess, hasP
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
 const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
-const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi });
+const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: o => saveOrderRecord(o), log: (a, d, by) => sheets.log(a, d, by) });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
 const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, publicBaseUrl: PUBLIC_BASE_URL, getAppAdmins: () => appAdmins });
 // ── v191 START FROM ZERO + BACKUP ───────────────────────────────────────────────────────────────────────────────
