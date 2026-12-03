@@ -87,14 +87,16 @@
     var SV={
       sheet:'<svg viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M4.5 9.5h15M4.5 14.5h15M10 9.5v11"/></svg>',
       qr:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5v-.01M20.5 14v.01"/></svg>',
-      tg:'<svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l6 2.3 2.3 6.2 3.2-4.2 4.6 3.4z"/><path d="m9 12.8 11-8.6"/></svg>'
+      tg:'<svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l6 2.3 2.3 6.2 3.2-4.2 4.6 3.4z"/><path d="m9 12.8 11-8.6"/></svg>',
+      del:'<svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3 3.2V16h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>'
     };
     var ITEMS={
       sheet:{label:"Google Sheet",cls:"g",run:openSheet},
       qr:{label:"QR Labels",cls:"q",run:function(){nav("/qrlabels.html");}},
-      tg:{label:"Connect Telegram",cls:"t",run:function(){nav("/orders.html?open=connect");}}
+      tg:{label:"Connect Telegram",cls:"t",run:function(){nav("/orders.html?open=connect");}},
+      del:{label:"Delivery",cls:"d",run:function(){nav("/delivery.html");}}
     };
-    var can={sheet:false,qr:false,tg:false},isOpen=false,bg=null,els=[];
+    var can={sheet:false,qr:false,tg:false,del:false},isOpen=false,bg=null,els=[];
     function nav(u){go(u.indexOf("#")>-1?u:u+location.hash);}
     function openSheet(){
       var open=function(u){try{if(W&&W.openLink){W.openLink(u);return;}}catch(e){}window.open(u,"_blank","noopener");};
@@ -104,14 +106,14 @@
         else window.AppToast("The Google Sheet is not connected yet. Please ask the main admin.");
       }).catch(function(){window.AppToast("Could not reach the server. Try again.");});
     }
-    function keys(){return ["sheet","qr","tg"].filter(function(k){return can[k];});}
+    function keys(){return ["sheet","tg","del","qr"].filter(function(k){return can[k];});}
     function paint(){slot.hidden=!keys().length;if(slot.hidden&&isOpen)close();var setH=document.documentElement.style;setH.setProperty("--amb-tabs-h",bar.offsetHeight+"px");}
     function build(cx,cy){
       kill();
       bg=document.createElement("div");bg.id="ambDialBg";bg.addEventListener("click",close);document.body.appendChild(bg);
-      var ks=keys(),pos={1:[[0,-96]],2:[[-92,-92],[92,-92]],3:[[-98,-72],[0,-124],[98,-72]]}[ks.length]||[];
-      // with 3 buttons the middle one is Connect Telegram (it only shows until the admin's account is connected)
-      var order=ks.length===3?["sheet","tg","qr"]:ks;
+      var ks=keys(),pos={1:[[0,-96]],2:[[-92,-92],[92,-92]],3:[[-98,-72],[0,-124],[98,-72]],4:[[-128,-72],[-44,-134],[44,-134],[128,-72]]}[ks.length]||[];
+      // v249: Google Sheet · (Connect Telegram, only until the admin's account is connected) · Delivery · QR Labels — fanned out from the Quick button
+      var order=ks;
       els=order.map(function(k,i){
         var b=document.createElement("button");b.type="button";b.className="dItem "+ITEMS[k].cls;
         b.style.setProperty("--dx",pos[i][0]+"px");b.style.setProperty("--dy",pos[i][1]+"px");
@@ -151,6 +153,7 @@
       var full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       can.sheet=ok&&(full||have.indexOf("sheet")>-1);
       can.qr=ok&&full;
+      can.del=ok&&(full||have.indexOf("driver")>-1);
       paint();
       try{sessionStorage.setItem("ambDial",JSON.stringify(can));}catch(e){}
       if(!ok)return;
@@ -320,7 +323,7 @@
   function warm(){
     if(!isHome||!window.fetch)return;
     try{var last=+sessionStorage.getItem("ambWarm")||0;if(Date.now()-last<600000)return;sessionStorage.setItem("ambWarm",String(Date.now()));}catch(e){}
-    var L=["/orders.html","/callers.html","/workshop.html","/products.html","/reports.html","/material.html","/driver.html"],i=0;
+    var L=["/orders.html","/callers.html","/workshop.html","/products.html","/reports.html","/material.html","/driver.html","/delivery.html"],i=0;
     (function next(){if(i>=L.length)return;fetch(L[i++],{credentials:"same-origin"}).then(function(r){return r.text();}).catch(function(){}).then(function(){setTimeout(next,150);});})();
   }
   function init(){t(swEnter);tabs();splash();t(swBind);if("requestIdleCallback" in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1500);}
