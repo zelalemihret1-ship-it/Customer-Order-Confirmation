@@ -9,7 +9,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=248">
+<link rel="stylesheet" href="/app.css?v=243">
 <style>
 :root{--ink:#0f2e25;--green:#1b4d3e;--gold:#b89552;--cream:#f4efe3;--bg:#f2efe8;--card:#fff;--line:#e6e0d2;--tx:#1f2a26;--mute:#6d675d;--ok:#1f8f55;--okbg:#e3f4e8;--warn:#8a5a00;--warnbg:#fff1d6;--bad:#b3261e;--badbg:#fde7e5;--blue:#14598f;--bluebg:#e4f0fb}
 *{box-sizing:border-box}
@@ -632,7 +632,7 @@ $("fOk").onclick=async()=>{
 };
 const P=id=>S.products.find(p=>p.id===id),M=id=>S.materials.find(m=>m.id===id);
 // the same columns as the Google Sheet: Prod Id · S.No · Model · Description · Order Type · Priority · Sales Name · Location · Delivery Date · Changes · Correction
-const PTYPES=["Shoe Shelf","Console Table","Chest Drawer","Center Table","TV Stand","Dining Table","Mirror","Bookshelf","Dressing Table","Side Table","Nightstand","Desk","Chair"];
+const PTYPES=["Shoe Shelf","Console Table","Chest Drawer","Center Table","TV Stand","Dining Table","Mirror"];
 const prodFields=(p,isNew)=>{const pt=p&&p.ptype?p.ptype:"",known=PTYPES.includes(pt);return [
   {k:"ptype",label:"Product type",sel:["— Choose the product type —",...PTYPES,"Other"],val:pt?(known?pt:"Other"):"— Choose the product type —"},
   {k:"ptypeOther",label:"If Other: type the product type",opt:1,val:pt&&!known?pt:"",ph:"e.g. Bookshelf"},
@@ -1065,7 +1065,7 @@ $("pdfTg").onclick=async()=>{
   b.disabled=false;
 };
 </script>
-<script src="/app.js?v=248"></script>
+<script src="/app.js?v=243"></script>
 <script>
 /* v138 — keep the main button visible, put the other actions behind a ⋯ menu (same buttons, same handlers) */
 (function(){
