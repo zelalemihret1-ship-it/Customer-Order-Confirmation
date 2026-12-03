@@ -85,19 +85,19 @@ function register(app, ctx) {
   const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
-  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Bookshelf", "Dressing Table", "Side Table", "Nightstand", "Desk", "Chair", "Other"];
+  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
   const PRESET = {
     material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
     color: ["White", "Black", "Walnut", "Oak", "Grey", "Beige", "Brown", "Wenge", "Gold", "Natural wood"],
     handle: ["No handle (push to open)", "Gold bar handle", "Black bar handle", "Silver bar handle", "Knob handle", "Edge / groove pull"],
     capacity: ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]
   };
-  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160", "Bookshelf": "80*30*180", "Dressing Table": "100*45*140", "Side Table": "50*50*55", "Nightstand": "45*40*50", "Desk": "120*60*75", "Chair": "45*50*90" };
+  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
   const presetsView = () => {
     const learned = f => { const seen = new Set(PRESET[f].map(x => x.toLowerCase())), out = []; const add = v => { v = clip(v, 60); if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } }; db.catalog.forEach(c => add(c[f])); allProducts().forEach(p => add(p[f])); return out.slice(0, 40); };
     return { material: [...PRESET.material, ...learned("material")], color: [...PRESET.color, ...learned("color")], handle: [...PRESET.handle, ...learned("handle")], capacity: [...PRESET.capacity, ...learned("capacity")], sizeHint: SIZE_HINT };
   };
-  const peekIds = (n, ptype) => { try { return typeof R().peekSeqCodes === "function" ? R().peekSeqCodes(Math.max(1, Math.min(n, 20)), ptype) : []; } catch { return []; } };
+  const peekIds = (n, ptype) => { try { return typeof R().peekSeqCodes === "function" ? R().peekSeqCodes(Math.max(1, Math.min(n, 2000)), ptype) : []; } catch { return []; } };
   const sizeOfOrder = o => [o.length, o.width, o.height].map(x => clip(x, 20)).filter(Boolean).join("*");
   const customers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
   const customerById = id => customers().find(c => String(c.id) === String(id)) || null;
@@ -237,7 +237,7 @@ function register(app, ctx) {
   // ── sending ─────────────────────────────────────────────────────────────────────────────────
   const noGroup = "First choose the workshop group (Workshop page → Workshop group).";
   const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
-  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (SSH1, TV1, CON1 …) + its model, in Products → Workshop.
+  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
   // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
   const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
@@ -348,7 +348,7 @@ function register(app, ctx) {
   }
   function batchCaption(b) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
-    const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. SSH4-E3
+    const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. CH4-E3
     const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
       "<b>" + esc(clip(b.pieces.map(pid).join(", ") || "Product", 80)) + "</b>" + (total > 1 ? " · ×" + total : ""),
@@ -539,7 +539,18 @@ function register(app, ctx) {
   const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
-  router.get("/peek", (req, res) => res.json({ ok: true, codes: peekIds(parseInt(req.query.n, 10) || 1, clip(req.query.ptype, 40)) })); // the Product IDs the next pieces will get
+  // v243: the EXACT Product IDs the prepared list will get when sent: body-less GET, ?m=[{"p":"Wardrobe","n":3},…] in the order they will be created
+  router.get("/peek-many", (req, res) => {
+    let seq = []; try { seq = JSON.parse(String(req.query.m || "[]")); } catch {}
+    seq = (Array.isArray(seq) ? seq : []).slice(0, 400).map(x => ({ p: clip(x && x.p, 40), n: Math.max(0, Math.min(parseInt(x && x.n, 10) || 0, 20)) }));
+    const pre = p => { try { return typeof R().prefixOfType === "function" ? R().prefixOfType(p) : p; } catch { return p; } };
+    const need = new Map(); // ID prefix → { ptype, total }: every product type shares ONE running number with its prefix
+    for (const x of seq) { if (!x.n) continue; const k = pre(x.p); if (!need.has(k)) need.set(k, { p: x.p, total: 0 }); need.get(k).total += x.n; }
+    const pool = new Map(); for (const [k, v] of need) pool.set(k, peekIds(Math.min(v.total, 2000), v.p));
+    const used = new Map(), codes = seq.map(x => { const k = pre(x.p), at = used.get(k) || 0; used.set(k, at + x.n); return (pool.get(k) || []).slice(at, at + x.n); });
+    res.json({ ok: true, codes });
+  });
+  router.get("/peek", (req, res) => res.json({ ok: true, codes: peekIds(Math.min(parseInt(req.query.n, 10) || 1, 20), clip(req.query.ptype, 40)) })); // the Product IDs the next pieces will get
 
   // the customer-details button: one customer's orders + the stock, and whether the group is chosen
   router.get("/customer/:id", (req, res) => {
@@ -654,8 +665,8 @@ function register(app, ctx) {
     if (!clip(b.ptype, 40)) return res.json({ ok: false, error: "Choose the product type." });
     if (typeof R().wsSavePhoto !== "function") return res.json({ ok: false, error: "Reports is not ready." });
     let photos = []; try { photos = await savePhotos(Array.isArray(b.photos) ? b.photos : [b.photo]); } catch (e) { return res.json({ ok: false, error: e.message }); }
-    db.catalog.unshift({ id: uid(), kind, model, ...catFields(b), photo: photos[0] || "", photos, at: stamp(), by: clip(req.actor?.name || "Admin", 60), key: keyOf(req.actor) });
-    if (db.catalog.length > 500) db.catalog.length = 500;
+    db.catalog.push({ id: uid(), kind, model, ...catFields(b), photo: photos[0] || "", photos, at: stamp(), by: clip(req.actor?.name || "Admin", 60), key: keyOf(req.actor) }); // v243: a new Standard / Custom product sits LAST in its list
+    if (db.catalog.length > 500) db.catalog.splice(0, db.catalog.length - 500); // (if ever over the limit, the oldest go — never the new one)
     persist(); res.json({ ...view(req.actor), ok: true, message: `✅ ${kind === "custom" ? "Custom model" : "Standard product"} “${model}” saved. Select it to order.` });
   });
   router.post("/catalog/update", async (req, res) => {
