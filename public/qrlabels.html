@@ -41,20 +41,23 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .card h2{margin:0 0 8px;font-size:15.5px}
 .shot{width:100%;height:auto;border-radius:14px;background:#eef0f3;margin-bottom:10px}
 /* ── the label itself (screen preview + print) : 70 × 40 mm ── */
-.lab{width:var(--lw,70mm);height:var(--lh,40mm);background:#fff;color:#000;display:flex;align-items:center;gap:calc(2.5mm*var(--k,1));padding:calc(2.5mm*var(--k,1));overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-inside:avoid;page-break-inside:avoid}
-.lab.pt{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
-.lab .qr{width:var(--qs,28mm);height:var(--qs,28mm);flex:none}.lab .qr svg{width:100%;height:100%;display:block}
-.lab .tx{flex:1;min-width:0;line-height:1.25;overflow:hidden;border-left:.3mm solid #000;padding-left:calc(2.6mm*var(--k,1))}
-.lab.pt .qr+.tx{border-left:0;padding-left:0;border-top:.3mm solid #000;padding-top:calc(1.2mm*var(--k,1))}
-.lab .brand{font-size:calc(6.4pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:.24em;text-transform:uppercase;padding-bottom:calc(.7mm*var(--k,1)*var(--t,1));margin-bottom:calc(1mm*var(--k,1)*var(--t,1));border-bottom:.35mm solid #000;white-space:nowrap}
-.lab .nm{font-size:calc(11.5pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.12;margin-bottom:calc(.8mm*var(--k,1)*var(--t,1))}
-.lab .id{font-size:calc(9pt*var(--k,1)*var(--t,1));padding:calc(.55mm*var(--k,1)*var(--t,1)) 0;border-bottom:.15mm solid #aaa;overflow-wrap:anywhere;word-break:break-word;display:flex;gap:calc(1.2mm*var(--k,1)*var(--t,1));align-items:baseline}.lab .id:last-child{border-bottom:0}.lab .id b.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
-.lab .id i{font-style:normal;font-size:calc(5.8pt*var(--k,1)*var(--t,1));text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#444;flex:none;min-width:calc(9.6mm*var(--k,1)*var(--t,1))}.lab .id b{font-weight:800;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.lab .pid{display:inline-block;max-width:100%;box-sizing:border-box;font-size:calc(15pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere;word-break:break-all;line-height:1.1;background:#000;color:#fff;padding:calc(1mm*var(--k,1)*var(--t,1)) calc(2mm*var(--k,1)*var(--t,1));border-radius:.8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.lab .ds{font-size:calc(7.5pt*var(--k,1)*var(--t,1));margin-top:calc(1mm*var(--k,1)*var(--t,1));color:#222;overflow-wrap:anywhere;word-break:break-word}
-.lab .wait{font-size:calc(8pt*var(--k,1)*var(--t,1));overflow-wrap:anywhere;font-style:italic;color:#555}
+.lab{width:var(--lw,70mm);height:var(--lh,40mm);box-sizing:border-box;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif;border:calc(.45mm*var(--k,1)) solid #000;border-radius:calc(1.6mm*var(--k,1));break-inside:avoid;page-break-inside:avoid}
+.lab .top{flex:none;background:#000;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:calc(1.1mm*var(--k,1)) calc(2.4mm*var(--k,1));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lab .top b{font-size:calc(7pt*var(--k,1));letter-spacing:.26em;font-weight:800;white-space:nowrap}.lab .top span{font-size:calc(6pt*var(--k,1));letter-spacing:.12em;opacity:.9;white-space:nowrap}
+.lab .body{flex:1;min-height:0;display:flex;align-items:center;gap:calc(2.6mm*var(--k,1));padding:calc(1.6mm*var(--k,1)) calc(2.4mm*var(--k,1))}
+.lab.pt .body{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
+.lab .qr{width:var(--qs,25.5mm);height:var(--qs,25.5mm);flex:none;box-sizing:border-box;padding:calc(.8mm*var(--k,1));border:calc(.3mm*var(--k,1)) solid #000;border-radius:calc(1mm*var(--k,1))}.lab .qr svg{width:100%;height:100%;display:block}
+.lab .tx{flex:1;min-width:0;line-height:1.2;display:flex;flex-wrap:wrap;align-content:center;gap:calc(1.1mm*var(--k,1)*var(--t,1)) calc(3mm*var(--k,1)*var(--t,1));overflow:hidden}
+.lab .nm{flex:0 0 100%;font-size:calc(11pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.1}
+.lab .id{flex:0 1 auto;min-width:0;max-width:100%}.lab .id.long{flex:0 0 100%}
+.lab .id i{display:block;font-style:normal;font-size:calc(5.2pt*var(--k,1)*var(--t,1));letter-spacing:.14em;color:#555;font-weight:700;text-transform:uppercase}
+.lab .id b{display:block;font-size:calc(9.5pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:.02em;overflow-wrap:anywhere;word-break:break-word;line-height:1.15}.lab .id b.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.lab .plab{flex:0 0 100%;font-size:calc(5.2pt*var(--k,1)*var(--t,1));letter-spacing:.14em;color:#555;font-weight:700;text-transform:uppercase;margin-bottom:calc(-.2mm*var(--k,1))}
+.lab .pid{display:inline-block;max-width:100%;box-sizing:border-box;border:calc(.5mm*var(--k,1)*var(--t,1)) solid #000;border-radius:calc(1mm*var(--k,1));padding:calc(.8mm*var(--k,1)*var(--t,1)) calc(2.2mm*var(--k,1)*var(--t,1));font-size:calc(17pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.08em;line-height:1.1;overflow-wrap:anywhere;word-break:break-all}
+.lab .foot{flex:none;border-top:calc(.25mm*var(--k,1)) solid #000;font-size:calc(5.4pt*var(--k,1));letter-spacing:.14em;text-align:center;padding:calc(.7mm*var(--k,1)) 0;color:#333;font-weight:700;white-space:nowrap}
+.lab .wait{flex:0 0 100%;font-size:calc(8pt*var(--k,1)*var(--t,1));overflow-wrap:anywhere;font-style:italic;color:#555}
 .bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
-.pv{overflow:auto;padding:2px 0}.pv .lab{border:1px dashed #b9c1c9;border-radius:3px}
+.pv{overflow:auto;padding:2px 0}
 #printArea{display:none}
 .btn.danger{background:linear-gradient(135deg,#b3261e,#d4453b)}
 [hidden]{display:none!important}
@@ -163,20 +166,19 @@ function curSize(){const v=$("lay").value;
   if(v==="other"){const w=parseFloat($("szW").value),h=parseFloat($("szH").value);return{kind:"sticker",w,h,ok:w>=20&&w<=300&&h>=20&&h<=300};}
   if(v.startsWith("s:")){const [w,h]=v.slice(2).split("x").map(Number);return{kind:"sticker",w,h,ok:true};}
   return{kind:v==="sheet"?"sheet":"sticker",w:70,h:40,ok:true};}
-function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.5*k,qs=pt?Math.min(sz.w-2*pad,sz.h*.5):Math.min(sz.h-2*pad,sz.w*.4);return{k,pt,pad,qs};}
+function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.4*k,qs=pt?Math.min(sz.w-2*pad-1,sz.h*.4):Math.min(sz.h*.64,sz.w*.4);return{k,pt,pad,qs};}
 function labelHtml(l,sz,cfg){
-  const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab';
+  const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab',ord=l.kind==="order";
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
-  const tx=linesOf(l,cfg).map(x=>x.big?'<div class="'+(l.kind==="order"?"nm":"pid")+'">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id">'+(x.label?'<i>'+eh(x.label)+'</i> ':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
-  return '<div class="'+cls+'"'+st+'>'+qr+'<div class="tx"><div class="brand">AMBAR FURNITURE</div>'+tx+'</div></div>';
+  const tx=linesOf(l,cfg).map(x=>x.big?(ord?'<div class="nm">'+eh(x.value)+'</div>':'<div class="plab">Product ID</div><div class="pid">'+eh(x.value)+'</div>'):x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id'+(/\s/.test(x.value)||x.value.length>12?' long':'')+'">'+(x.label?'<i>'+eh(x.label)+'</i>':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
+  return '<div class="'+cls+'"'+st+'><div class="top"><b>AMBAR FURNITURE</b><span>'+(ord?"ORDER":"READYMADE")+'</span></div><div class="body">'+qr+'<div class="tx">'+tx+'</div></div><div class="foot">SCAN FOR '+(ord?"ORDER":"PRODUCT")+' DETAILS</div></div>';
 }
-
 // v239: long text is never cut — it wraps, and if it still does not fit the label (70×40 mm or any size) the text is made smaller until everything is inside.
 function fitLabels(root){
   (root||document).querySelectorAll(".lab").forEach(lab=>{
-    const tx=lab.querySelector(".tx"),qr=lab.querySelector(".qr");if(!tx)return;
-    const cs=getComputedStyle(lab),padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0),padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),gap=parseFloat(cs.columnGap||cs.gap)||0,pt=lab.classList.contains("pt");
-    const availH=lab.clientHeight-padY-(pt&&qr?qr.offsetHeight+(parseFloat(cs.rowGap||cs.gap)||0):0);
+    const tx=lab.querySelector(".tx"),qr=lab.querySelector(".qr"),body=lab.querySelector(".body");if(!tx||!body)return;
+    const cs=getComputedStyle(body),pt=lab.classList.contains("pt"),padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    const availH=body.clientHeight-padY-(pt&&qr?qr.offsetHeight+(parseFloat(cs.rowGap||cs.gap)||0):0);
     tx.style.overflow="visible";
     let t=1;lab.style.setProperty("--t","1");
     const over=()=>tx.scrollHeight>availH+1.5||tx.scrollWidth>tx.clientWidth+0.5||[...tx.querySelectorAll("*")].some(e=>e.scrollWidth>e.clientWidth+0.5&&getComputedStyle(e).display!=="inline");
@@ -187,57 +189,67 @@ function fitLabels(root){
 }
 // the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
 function labelCanvas(l,sz){
-  sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
-  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
-  const pad=Math.round(25*k),qs=Math.round(g.qs*P),gap=Math.round(25*k);
-  const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?pad:Math.round((H-qs)/2);
-  const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor(qs/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
-  for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
-  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,top=g.pt?qy+qs+Math.round(15*k):0,bottom=H-pad;
-  // v239: long text wraps onto more lines and, if the whole text is still too tall, everything is made smaller until it all fits (nothing is cut)
-  x.textBaseline="top";
-  const L=[{brand:1,value:"AMBAR FURNITURE"},...linesOf(l)],areaH=bottom-(g.pt?top:pad),FN=sz=>"Arial,Helvetica,sans-serif";
-  const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;let wd=word;
-      if(x.measureText(wd).width>w){ // a word longer than the line: split it by letters
-        if(cur){out.push(cur);cur="";}
-        for(const ch of wd){if(x.measureText(cur+ch).width>w&&cur){out.push(cur);cur=ch;}else cur+=ch;}
-        continue;}
-      const tryS=cur?cur+" "+wd:wd;if(x.measureText(tryS).width>w&&cur){out.push(cur);cur=wd;}else cur=tryS;}
+  sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,ord=l.kind==="order",c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),FF="Arial,Helvetica,sans-serif";
+  const ls_=v=>{try{x.letterSpacing=v+"px";}catch(e){}},rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
+  const bw=Math.max(3,Math.round(4.5*k)),rad=Math.round(16*k),topH=Math.round(52*k),footH=Math.round(36*k);
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);
+  x.save();rr(0,0,W,H,rad);x.clip();
+  x.fillStyle="#000";x.fillRect(0,0,W,topH);
+  x.fillStyle="#fff";x.textBaseline="middle";x.font="800 "+Math.round(24*k)+"px "+FF;ls_(Math.round(6*k));x.textAlign="left";x.fillText("AMBAR FURNITURE",Math.round(24*k),Math.round(topH/2)+1);
+  x.font="600 "+Math.round(20*k)+"px "+FF;ls_(Math.round(2.4*k));x.textAlign="right";x.fillText(ord?"ORDER":"READYMADE",W-Math.round(24*k),Math.round(topH/2)+1);
+  x.fillStyle="#000";x.fillRect(0,H-footH,W,Math.max(2,Math.round(2.5*k)));
+  x.fillStyle="#333";x.font="700 "+Math.round(18*k)+"px "+FF;ls_(Math.round(2.6*k));x.textAlign="center";x.fillText("SCAN FOR "+(ord?"ORDER":"PRODUCT")+" DETAILS",Math.round(W/2),H-Math.round(footH/2)+1);
+  x.restore();ls_(0);x.textAlign="left";x.textBaseline="top";
+  x.strokeStyle="#000";x.lineWidth=bw;rr(bw/2,bw/2,W-bw,H-bw,rad);x.stroke();
+  const by0=topH,by1=H-footH,bodyH=by1-by0,pad=Math.round(24*k),gap=Math.round(26*k),qs=Math.round(g.qs*P);
+  const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?by0+Math.round(16*k):by0+Math.round((bodyH-qs)/2);
+  // QR in its own frame
+  x.strokeStyle="#000";x.lineWidth=Math.max(2,Math.round(3*k));rr(qx,qy,qs,qs,Math.round(10*k));x.stroke();
+  const ins=Math.round(11*k),m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor((qs-2*ins)/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
+  x.fillStyle="#000";for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
+  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,mg=Math.round(14*k),ty0=g.pt?qy+qs+mg:by0+mg,availH=g.pt?by1-ty0-mg:bodyH-2*mg;
+  // text: wrapped, then everything made smaller until it fits (nothing is cut)
+  const L=linesOf(l);
+  const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;
+      if(x.measureText(word).width>w){if(cur){out.push(cur);cur="";}for(const ch of word){if(x.measureText(cur+ch).width>w&&cur){out.push(cur);cur=ch;}else cur+=ch;}continue;}
+      const tr=cur?cur+" "+word:word;if(x.measureText(tr).width>w&&cur){out.push(cur);cur=word;}else cur=tr;}
     if(cur)out.push(cur);return out.length?out:[""];};
-  const layout=t=>{ // scale t → rows with their wrapped lines and total height
-    const rows=[];let total=0;
+  const layout=t=>{
+    const ops=[];let y=0,lx=0,lh=0;const gx=Math.round(30*k*t),gy=Math.round(11*k*t);
+    const nl=()=>{if(lh>0){y+=lh+gy;lx=0;lh=0;}};
     for(const r of L){
-      if(r.brand){const px=Math.max(8,Math.round(21*k*t)),font="800 "+px+"px Arial,Helvetica,sans-serif",lh=Math.round(px*1.2);rows.push({r,font,ls:[r.value],lh,px,off:0});total+=lh+Math.round(16*k*t);continue;}
-      if(r.big){const px=Math.max(10,Math.round((l.kind==="order"?44:64)*k*t)),font=(l.kind==="order"?"800 ":"900 ")+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.15);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+(l.kind==="order"?Math.round(8*k*t):Math.round(28*k*t));}
-      else if(r.note){const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw),lh=Math.round(px*1.2);rows.push({r,font,ls,lh,px,off:0});total+=ls.length*lh+Math.round(6*k*t);}
-      else{let px=Math.max(9,Math.round(34*k*t));const off=r.label?Math.round(104*k*t):0;if(!/\s/.test(r.value)&&r.value.length<=26){const p0=px;x.font="800 "+px+"px Arial,Helvetica,sans-serif";while(px>Math.round(p0*0.6)&&x.measureText(r.value).width>tw-off){px--;x.font="800 "+px+"px Arial,Helvetica,sans-serif";}}const font="800 "+px+"px Arial,Helvetica,sans-serif",ls=wrap(r.value,font,tw-off),lh=Math.round(px*1.18);rows.push({r,font,ls,lh,px,off});total+=ls.length*lh+Math.round(10*k*t);}
+      if(r.big&&ord){nl();const px=Math.max(10,Math.round(40*k*t)),font="800 "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.12);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#000"}));y+=ls.length*h+gy;}
+      else if(r.big){nl();const lp=Math.max(8,Math.round(17*k*t));ops.push({s:"PRODUCT ID",x:0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});y+=Math.round(lp*1.5);
+        let px=Math.max(12,Math.round(58*k*t));const padh=Math.round(22*k*t),padv=Math.round(8*k*t),bwid=Math.max(2,Math.round(5*k*t));let font="900 "+px+"px "+FF;x.font=font;ls_(Math.round(px*.08));
+        while(px>Math.round(14*k)&&x.measureText(r.value).width+2*padh+2*bwid>tw){px--;font="900 "+px+"px "+FF;x.font=font;}
+        const w=Math.min(tw,Math.ceil(x.measureText(r.value).width)+2*padh+2*bwid),h=Math.round(px*1.1)+2*padv+2*bwid;ls_(0);
+        ops.push({box:1,x:0,y:y,w,h,bw:bwid,r:Math.round(10*k*t)});ops.push({s:r.value,x:bwid+padh,y:y+bwid+padv,font,color:"#000",sp:Math.round(px*.08)});y+=h+gy;}
+      else if(r.note){nl();const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.2);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#555"}));y+=ls.length*h+gy;}
+      else{
+        const lp=Math.max(8,Math.round(17*k*t));let vp=Math.max(9,Math.round(33*k*t));const single=!/\s/.test(r.value)&&r.value.length<=26;
+        if(single){const v0=vp;x.font="800 "+vp+"px "+FF;while(vp>Math.round(v0*.6)&&x.measureText(r.value).width>tw){vp--;x.font="800 "+vp+"px "+FF;}}
+        const vf="800 "+vp+"px "+FF,ls=wrap(r.value,vf,tw),vh=Math.round(vp*1.15);
+        x.font="700 "+lp+"px "+FF;ls_(Math.round(lp*.14));const lw=r.label?x.measureText(r.label.toUpperCase()).width:0;ls_(0);x.font=vf;
+        const vw=Math.max(...ls.map(z=>x.measureText(z).width)),iw=Math.min(tw,Math.max(lw,vw)),ih=(r.label?Math.round(lp*1.45):0)+ls.length*vh;
+        if(lh>0&&!(ls.length===1&&lx+gx+iw<=tw))nl();
+        const px0=lx>0?lx:0;
+        if(r.label)ops.push({s:r.label.toUpperCase(),x:px0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});
+        ls.forEach((ln,i)=>ops.push({s:ln,x:px0,y:y+(r.label?Math.round(lp*1.45):0)+i*vh,font:vf,color:"#000"}));
+        lx=px0+iw+gx;lh=Math.max(lh,ih);
+        if(ls.length>1||iw>tw*.55||!r.label)nl();
+      }
     }
-    return {rows,total};
+    if(lh>0){y+=lh;}else y=Math.max(0,y-gy);
+    return {ops,total:y};
   };
   let t=1,lay=layout(t);
-  while(lay.total>areaH&&t>0.28){t=Math.round((t-0.04)*100)/100;lay=layout(t);}
-  let y=g.pt?top:Math.max(pad,Math.round((H-lay.total)/2));
-  const yStart=y;
-  // divider between the QR and the text
-  x.fillStyle="#000";if(g.pt)x.fillRect(pad,top-Math.round(8*k),W-2*pad,Math.max(2,Math.round(3*k)));else x.fillRect(tx-Math.round(gap*0.55),pad,Math.max(2,Math.round(3*k)),H-2*pad);
-  lay.rows.forEach((row,ri)=>{
-    const r=row.r,isLast=ri===lay.rows.length-1,hh=row.ls.length*row.lh;
-    if(r.brand){
-      x.font=row.font;x.fillStyle="#000";try{x.letterSpacing=Math.max(1,Math.round(row.px*0.22))+"px";}catch(e){}
-      x.fillText(r.value,tx,y);try{x.letterSpacing="0px";}catch(e){}
-      y+=hh+Math.round(5*k*t);x.fillRect(tx,y,tw,Math.max(2,Math.round(3.5*k)));y+=Math.round(11*k*t);return;
-    }
-    if(r.big&&l.kind!=="order"){ // Product ID: white text on a black block
-      const w=Math.min(tw,Math.max(...row.ls.map(z=>(x.font=row.font,x.measureText(z).width)))+Math.round(36*k*t)),padv=Math.round(10*k*t);
-      x.fillStyle="#000";x.fillRect(tx,y,w,hh+2*padv);x.fillStyle="#fff";x.font=row.font;row.ls.forEach((ln,i)=>x.fillText(ln,tx+Math.round(18*k*t),y+padv+i*row.lh));
-      y+=hh+2*padv+Math.round(8*k*t);return;
-    }
-    if(r.label&&!r.big&&!r.note){x.font="700 "+Math.max(8,Math.round(16*k*t))+"px Arial,Helvetica,sans-serif";x.fillStyle="#444";x.fillText(r.label.toUpperCase(),tx,y+Math.round(row.px*0.2));}
-    x.font=row.font;x.fillStyle=r.note?"#555":"#000";
-    row.ls.forEach((ln,i)=>x.fillText(ln,tx+row.off,y+i*row.lh));
-    y+=hh+(r.big?Math.round(8*k*t):r.note?Math.round(6*k*t):Math.round(5*k*t));
-    if(!r.big&&!r.note&&!isLast){x.fillStyle="#aaa";x.fillRect(tx,y,tw,Math.max(1,Math.round(1.5*k)));y+=Math.round(5*k*t);}
-  });
+  while(lay.total>availH&&t>0.28){t=Math.round((t-0.04)*100)/100;lay=layout(t);}
+  const oy0=g.pt?ty0:ty0+Math.max(0,Math.round((availH-lay.total)/2));
+  x.textBaseline="top";
+  for(const o of lay.ops){
+    if(o.box){x.strokeStyle="#000";x.lineWidth=o.bw;rr(tx+o.x+o.bw/2,oy0+o.y+o.bw/2,o.w-o.bw,o.h-o.bw,o.r);x.stroke();continue;}
+    x.font=o.font;x.fillStyle=o.color;ls_(o.sp||0);x.fillText(o.s,tx+o.x,oy0+o.y);ls_(0);
+  }
   return c;
 }
 
