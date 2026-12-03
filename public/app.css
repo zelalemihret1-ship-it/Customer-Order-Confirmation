@@ -78,7 +78,7 @@ body.amb-dial-open #ambTabs{z-index:63}
 .dItem.on .dIn{transform:none}
 .dItem .c{width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 22px rgba(0,0,0,.35)}
 .dItem .c svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.dItem.g .c{color:#0e8a51}.dItem.q .c{color:#14231e}.dItem.t .c{color:#1a82b8}
+.dItem.g .c{color:#0e8a51}.dItem.q .c{color:#14231e}.dItem.t .c{color:#1a82b8}.dItem.d .c{color:#d9730d}
 .dItem .l{color:#fff;font-size:12.5px;font-weight:800;text-shadow:0 1px 6px rgba(0,0,0,.6);line-height:1.2;text-align:center}
 .dItem:active .c{transform:scale(.94)}
 body.amb-kb #ambDial{pointer-events:none}
@@ -88,6 +88,14 @@ body.amb-kb #ambDial{pointer-events:none}
 body.hasq #ambTabs{bottom:0!important;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
 body.amb-tabs.hasq,body.hasq{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))!important}
 body.hasq #ambToast{bottom:calc(86px + env(safe-area-inset-bottom,0px))!important}
+
+/* ── v248 swipe between pages (Home · Orders · Customers · Stories) ── */
+/* a page opened by a swipe stays hidden for a moment until app.js slides it in (the animation is a safety net so it can never stay hidden) */
+html[data-swipe-in] body>*:not(#ambTabs):not(script):not(style){opacity:0;animation:ambSwipeSafe 0s linear 1.5s forwards}
+@keyframes ambSwipeSafe{to{opacity:1}}
+#ambSwHint{position:fixed;top:46%;z-index:59;pointer-events:none;opacity:0;padding:9px 14px;border-radius:999px;background:rgba(15,61,48,.92);color:#ffd877;font-size:12.5px;font-weight:800;letter-spacing:.3px;
+  box-shadow:0 6px 16px rgba(0,0,0,.25);white-space:nowrap;transition:opacity .12s linear}
+#ambSwHint.r{right:10px}#ambSwHint.l{left:10px}
 
 /* ── v246 skeleton shimmer: add class "skel" (and "dk" on dark backgrounds) to any loading placeholder ── */
 @keyframes ambShimmer{from{background-position:100% 0}to{background-position:0 0}}
