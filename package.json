@@ -1,6 +1,6 @@
 {
   "name": "ambar-furniture-telegram-mini-app",
-  "version": "2.0.3",
+  "version": "2.0.2",
   "private": true,
   "scripts": {
     "start": "node server.js"
