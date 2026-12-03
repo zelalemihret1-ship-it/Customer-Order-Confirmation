@@ -237,7 +237,7 @@ function register(app, ctx) {
   // ── sending ─────────────────────────────────────────────────────────────────────────────────
   const noGroup = "First choose the workshop group (Workshop page → Workshop group).";
   const noSoldGroup = "First choose the Sold Out group (Workshop page → Sold Out group).";
-  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (CH1, TV1, CON1 …) + its model, in Products → Workshop.
+  // v193: a customer order sent to the workshop becomes a REAL product: its own Product ID by type (SH1, TV1, CON1 …) + its model, in Products → Workshop.
   // It then follows the same steps as every other product: workshop "Finished product" → finishing group "Finished" → Stock.
   const orderModel = o => clip(o.productModel || o.materialModelType || o.model || o.modelCode || o.design || o.style || o.orderId || o.id, 40);
   async function sendOrder(o, actor, { note = "", again = false } = {}) {
@@ -348,7 +348,7 @@ function register(app, ctx) {
   }
   function batchCaption(b) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
-    const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. CH4-E3
+    const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. SH4-E3
     const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
       "<b>" + esc(clip(b.pieces.map(pid).join(", ") || "Product", 80)) + "</b>" + (total > 1 ? " · ×" + total : ""),
