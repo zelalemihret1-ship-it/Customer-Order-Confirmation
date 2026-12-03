@@ -194,7 +194,7 @@ body.amb-kb #ambTabs{transform:translateY(130%)}
 body.open-mode #ambTabs{display:none}
 header .sub{display:none!important}
 </style>
-<link rel="stylesheet" href="/app.css?v=247">
+<link rel="stylesheet" href="/app.css?v=248">
 <meta name="theme-color" content="#0f3d30">
 </head>
 <body>
@@ -531,7 +531,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
   bar.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;e.preventDefault();var h=a.getAttribute("href");if(a.classList.contains("on"))return;location.href=h+location.hash;});
 })();
 </script>
-<script src="/app.js?v=247"></script>
+<script src="/app.js?v=248"></script>
 <script>
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
