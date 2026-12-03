@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-notabs>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -10,9 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=248">
-<script>try{if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add("emb");}catch(e){}</script>
-<style>html.emb header{display:none}html.emb main{padding-top:12px}</style>
+<link rel="stylesheet" href="/app.css?v=243">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,22 +41,20 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .card h2{margin:0 0 8px;font-size:15.5px}
 .shot{width:100%;height:auto;border-radius:14px;background:#eef0f3;margin-bottom:10px}
 /* ── the label itself (screen preview + print) : 70 × 40 mm ── */
-.lab{width:var(--lw,70mm);height:var(--lh,40mm);box-sizing:border-box;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden;font-family:"DM Sans","Helvetica Neue",Arial,Helvetica,sans-serif;border:calc(.25mm*var(--k,1)) solid #000;border-radius:calc(2.2mm*var(--k,1));padding-top:calc(1.5mm*var(--k,1));break-inside:avoid;page-break-inside:avoid}
-.lab .top{flex:none;display:flex;justify-content:space-between;align-items:center;margin:0 calc(2.6mm*var(--k,1));padding:0 0 calc(1.2mm*var(--k,1));border-bottom:calc(.3mm*var(--k,1)) solid #000}
-.lab .top b{font-size:calc(8pt*var(--k,1));letter-spacing:.42em;font-weight:800;white-space:nowrap}.lab .top span{font-size:calc(5pt*var(--k,1));letter-spacing:.16em;font-weight:700;text-transform:uppercase;white-space:nowrap;border:calc(.25mm*var(--k,1)) solid #000;border-radius:99px;padding:calc(.35mm*var(--k,1)) calc(1.9mm*var(--k,1))}
-.lab .body{flex:1;min-height:0;display:flex;align-items:center;gap:calc(3.2mm*var(--k,1));padding:calc(1.2mm*var(--k,1)) calc(2.6mm*var(--k,1)) calc(1.8mm*var(--k,1))}
+.lab{width:var(--lw,70mm);height:var(--lh,40mm);box-sizing:border-box;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif;border:calc(.45mm*var(--k,1)) solid #000;border-radius:calc(1.6mm*var(--k,1));break-inside:avoid;page-break-inside:avoid}
+.lab .top{flex:none;background:#000;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:calc(1.1mm*var(--k,1)) calc(2.4mm*var(--k,1));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lab .top b{font-size:calc(7pt*var(--k,1));letter-spacing:.26em;font-weight:800;white-space:nowrap}.lab .top span{font-size:calc(6pt*var(--k,1));letter-spacing:.12em;opacity:.9;white-space:nowrap}
+.lab .body{flex:1;min-height:0;display:flex;align-items:center;gap:calc(2.6mm*var(--k,1));padding:calc(1.6mm*var(--k,1)) calc(2.4mm*var(--k,1))}
 .lab.pt .body{flex-direction:column;align-items:stretch}.lab.pt .qr{align-self:center}
-.lab .qr{width:var(--qs,25.5mm);height:var(--qs,25.5mm);flex:none;box-sizing:border-box}.lab .qr svg{width:100%;height:100%;display:block}
-.lab .tx{flex:1;min-width:0;line-height:1.2;display:flex;flex-wrap:wrap;align-content:center;gap:calc(1.1mm*var(--k,1)*var(--t,1)) calc(3.4mm*var(--k,1)*var(--t,1));overflow:hidden}
-.lab .nm{flex:0 0 100%;font-size:calc(11.5pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere;word-break:break-word;line-height:1.08}
-.lab .pn{flex:0 0 100%;font-size:calc(7.6pt*var(--k,1)*var(--t,1));font-weight:500;color:#555;overflow-wrap:anywhere;word-break:break-word;line-height:1.1;margin-top:calc(-.5mm*var(--k,1)*var(--t,1))}
+.lab .qr{width:var(--qs,25.5mm);height:var(--qs,25.5mm);flex:none;box-sizing:border-box;padding:calc(.8mm*var(--k,1));border:calc(.3mm*var(--k,1)) solid #000;border-radius:calc(1mm*var(--k,1))}.lab .qr svg{width:100%;height:100%;display:block}
+.lab .tx{flex:1;min-width:0;line-height:1.2;display:flex;flex-wrap:wrap;align-content:center;gap:calc(1.1mm*var(--k,1)*var(--t,1)) calc(3mm*var(--k,1)*var(--t,1));overflow:hidden}
+.lab .nm{flex:0 0 100%;font-size:calc(11pt*var(--k,1)*var(--t,1));font-weight:800;overflow-wrap:anywhere;word-break:break-word;line-height:1.1}
 .lab .id{flex:0 1 auto;min-width:0;max-width:100%}.lab .id.long{flex:0 0 100%}
-.lab .id i{display:block;font-style:normal;font-size:calc(4.8pt*var(--k,1)*var(--t,1));letter-spacing:.16em;color:#888;font-weight:700;text-transform:uppercase;margin-bottom:calc(.2mm*var(--k,1))}
-.lab .id b{display:block;font-size:calc(9pt*var(--k,1)*var(--t,1));font-weight:700;letter-spacing:-.005em;overflow-wrap:anywhere;word-break:break-word;line-height:1.12}.lab .id b.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
-.lab .id.pl{flex:0 0 100%;border-top:calc(.2mm*var(--k,1)) solid #bbb;padding-top:calc(1mm*var(--k,1)*var(--t,1))}.lab .id.pl b{font-size:calc(13.5pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:-.01em}
-.lab .plab{flex:0 0 100%;font-size:calc(4.8pt*var(--k,1)*var(--t,1));letter-spacing:.16em;color:#888;font-weight:700;text-transform:uppercase;margin-bottom:calc(-.4mm*var(--k,1))}
-.lab .pid{display:block;flex:0 0 100%;max-width:100%;font-size:calc(21pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:-.02em;line-height:1.05;overflow-wrap:anywhere;word-break:break-all}
-.lab .foot{display:none}
+.lab .id i{display:block;font-style:normal;font-size:calc(5.2pt*var(--k,1)*var(--t,1));letter-spacing:.14em;color:#555;font-weight:700;text-transform:uppercase}
+.lab .id b{display:block;font-size:calc(9.5pt*var(--k,1)*var(--t,1));font-weight:800;letter-spacing:.02em;overflow-wrap:anywhere;word-break:break-word;line-height:1.15}.lab .id b.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.lab .plab{flex:0 0 100%;font-size:calc(5.2pt*var(--k,1)*var(--t,1));letter-spacing:.14em;color:#555;font-weight:700;text-transform:uppercase;margin-bottom:calc(-.2mm*var(--k,1))}
+.lab .pid{display:inline-block;max-width:100%;box-sizing:border-box;border:calc(.5mm*var(--k,1)*var(--t,1)) solid #000;border-radius:calc(1mm*var(--k,1));padding:calc(.8mm*var(--k,1)*var(--t,1)) calc(2.2mm*var(--k,1)*var(--t,1));font-size:calc(17pt*var(--k,1)*var(--t,1));font-weight:900;letter-spacing:.08em;line-height:1.1;overflow-wrap:anywhere;word-break:break-all}
+.lab .foot{flex:none;border-top:calc(.25mm*var(--k,1)) solid #000;font-size:calc(5.4pt*var(--k,1));letter-spacing:.14em;text-align:center;padding:calc(.7mm*var(--k,1)) 0;color:#333;font-weight:700;white-space:nowrap}
 .lab .wait{flex:0 0 100%;font-size:calc(8pt*var(--k,1)*var(--t,1));overflow-wrap:anywhere;font-style:italic;color:#555}
 .bar input.num{width:62px;padding:9px 8px;font-size:13px;border:1.5px solid #e1e5eb;border-radius:10px;background:#fbfcfd;font-family:inherit}
 .pv{overflow:auto;padding:2px 0}
@@ -122,7 +118,7 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 <div id="printArea"></div>
 
 <script src="/qrcode.js?v=212"></script>
-<script src="/app.js?v=248"></script>
+<script src="/app.js?v=243"></script>
 <script>
 const $=id=>document.getElementById(id);
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -133,7 +129,7 @@ const qrSvg=(link,quiet)=>{try{return QRMini.svg(link,{quiet:quiet==null?1:quiet
 // ── one label: its LINES (which ones, and in which order) come from ⚙ QR settings ──
 // label size (mm): the two original layouts stay 70×40; more sizes, or "Other" typed by you
 let SET={print:{order:[],product:[]}};
-const DEFPRINT={order:[["name",1],["productName",1],["customerId",1],["orderId",1],["productId",1]],product:[["productId",1]]};
+const DEFPRINT={order:[["name",1],["customerId",1],["orderId",1],["productId",1]],product:[["productId",1]]};
 const cfgOf=(kind,cfg)=>{const c=cfg||SET.print;const a=c&&c[kind==="order"?"order":"product"];return a&&a.length?a:DEFPRINT[kind==="order"?"order":"product"].map(x=>({k:x[0],on:!!x[1]}));};
 function linesOf(l,cfg){
   const out=[];
@@ -147,7 +143,7 @@ function linesOf(l,cfg){
       else if(f.k==="orderId"){lab="Order";v=l.orderId;}
       else if(f.k==="productId"){if(l.productId){lab="Product";v=l.productId;}else{lab="Model";v=l.model||"—";note="Product ID: after workshop";}}
       else if(f.k==="phone"){lab="Phone";v=l.phone;}
-      else if(f.k==="productName"){if(l.productName)out.push({sub:1,value:String(l.productName)});continue;}
+      else if(f.k==="productName"){lab="Item";v=l.productName;}
       else if(f.k==="otherPhone"){lab="Phone 2";v=l.otherPhone;}
       else if(f.k==="username"){lab="Telegram";v=l.username;}
       else if(f.k==="location"){lab="Location";v=l.location;}
@@ -162,10 +158,8 @@ function linesOf(l,cfg){
       if(f.k==="productId"){out.push({big:1,value:l.productId});continue;}
       if(f.k==="desc"){lab="Info";v=l.desc;}
     }
-    if(v!==""&&v!=null){out.push({label:lab,value:String(v),pl:(l.kind==="order"&&f.k==="productId")?1:0});if(note)out.push({note:1,value:note});}
+    if(v!==""&&v!=null){out.push({label:lab,value:String(v)});if(note)out.push({note:1,value:note});}
   }
-  // the product name always sits right under the customer name
-  const si=out.findIndex(z=>z.sub);if(si>0){const [z]=out.splice(si,1);const ni=out.findIndex(q=>q.big);out.splice(ni>=0?ni+1:0,0,z);}
   return out;
 }
 function curSize(){const v=$("lay").value;
@@ -176,8 +170,8 @@ function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz
 function labelHtml(l,sz,cfg){
   const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab',ord=l.kind==="order";
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
-  const tx=linesOf(l,cfg).map(x=>x.big?(ord?'<div class="nm">'+eh(x.value)+'</div>':'<div class="plab">Product ID</div><div class="pid">'+eh(x.value)+'</div>'):x.sub?'<div class="pn">'+eh(x.value)+'</div>':x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id'+(x.pl||/\s/.test(x.value)||x.value.length>12?' long':'')+(x.pl?' pl':'')+'">'+(x.label?'<i>'+eh(x.label)+'</i>':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
-  return '<div class="'+cls+'"'+st+'><div class="top"><b>AMBAR</b><span>'+(ord?"ORDER":"READYMADE")+'</span></div><div class="body">'+qr+'<div class="tx">'+tx+'</div></div></div>';
+  const tx=linesOf(l,cfg).map(x=>x.big?(ord?'<div class="nm">'+eh(x.value)+'</div>':'<div class="plab">Product ID</div><div class="pid">'+eh(x.value)+'</div>'):x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id'+(/\s/.test(x.value)||x.value.length>12?' long':'')+'">'+(x.label?'<i>'+eh(x.label)+'</i>':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
+  return '<div class="'+cls+'"'+st+'><div class="top"><b>AMBAR FURNITURE</b><span>'+(ord?"ORDER":"READYMADE")+'</span></div><div class="body">'+qr+'<div class="tx">'+tx+'</div></div><div class="foot">SCAN FOR '+(ord?"ORDER":"PRODUCT")+' DETAILS</div></div>';
 }
 // v239: long text is never cut — it wraps, and if it still does not fit the label (70×40 mm or any size) the text is made smaller until everything is inside.
 function fitLabels(root){
@@ -197,20 +191,23 @@ function fitLabels(root){
 function labelCanvas(l,sz){
   sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,ord=l.kind==="order",c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),FF="Arial,Helvetica,sans-serif";
   const ls_=v=>{try{x.letterSpacing=v+"px";}catch(e){}},rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
-  const bw=Math.max(2,Math.round(2.5*k)),rad=Math.round(22*k),topH=Math.round(58*k),footH=0;
+  const bw=Math.max(3,Math.round(4.5*k)),rad=Math.round(16*k),topH=Math.round(52*k),footH=Math.round(36*k);
   x.fillStyle="#fff";x.fillRect(0,0,W,H);
-  x.textBaseline="middle";x.fillStyle="#000";x.font="800 "+Math.round(27*k)+"px "+FF;ls_(Math.round(11*k));x.textAlign="left";x.fillText("AMBAR",Math.round(26*k),Math.round(topH/2)+Math.round(8*k));
-  // tag pill (ORDER / READYMADE)
-  {const tg=ord?"ORDER":"READYMADE",fs=Math.round(17*k);x.font="700 "+fs+"px "+FF;ls_(Math.round(2.8*k));const tw0=x.measureText(tg).width,ph=Math.round(15*k),pw=Math.round(tw0+2*ph-Math.round(2.8*k)),phh=Math.round(fs*1.9),px0=W-Math.round(26*k)-pw,py0=Math.round(topH/2)+Math.round(8*k)-Math.round(phh/2);
-    x.lineWidth=Math.max(2,Math.round(2.4*k));x.strokeStyle="#000";rr(px0,py0,pw,phh,phh/2);x.stroke();x.textAlign="center";x.fillText(tg,px0+pw/2+Math.round(1.4*k),py0+phh/2+1);}
-  ls_(0);x.fillStyle="#000";x.fillRect(Math.round(26*k),topH+Math.round(8*k),W-2*Math.round(26*k),Math.max(2,Math.round(3*k)));
-  x.textAlign="left";x.textBaseline="top";
+  x.save();rr(0,0,W,H,rad);x.clip();
+  x.fillStyle="#000";x.fillRect(0,0,W,topH);
+  x.fillStyle="#fff";x.textBaseline="middle";x.font="800 "+Math.round(24*k)+"px "+FF;ls_(Math.round(6*k));x.textAlign="left";x.fillText("AMBAR FURNITURE",Math.round(24*k),Math.round(topH/2)+1);
+  x.font="600 "+Math.round(20*k)+"px "+FF;ls_(Math.round(2.4*k));x.textAlign="right";x.fillText(ord?"ORDER":"READYMADE",W-Math.round(24*k),Math.round(topH/2)+1);
+  x.fillStyle="#000";x.fillRect(0,H-footH,W,Math.max(2,Math.round(2.5*k)));
+  x.fillStyle="#333";x.font="700 "+Math.round(18*k)+"px "+FF;ls_(Math.round(2.6*k));x.textAlign="center";x.fillText("SCAN FOR "+(ord?"ORDER":"PRODUCT")+" DETAILS",Math.round(W/2),H-Math.round(footH/2)+1);
+  x.restore();ls_(0);x.textAlign="left";x.textBaseline="top";
   x.strokeStyle="#000";x.lineWidth=bw;rr(bw/2,bw/2,W-bw,H-bw,rad);x.stroke();
-  const by0=topH+Math.round(10*k),by1=H-Math.round(8*k),bodyH=by1-by0,pad=Math.round(26*k),gap=Math.round(30*k),qs=Math.round(g.qs*P);
-  const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?by0+Math.round(10*k):by0+Math.round((bodyH-qs)/2);
-  const m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor(qs/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
+  const by0=topH,by1=H-footH,bodyH=by1-by0,pad=Math.round(24*k),gap=Math.round(26*k),qs=Math.round(g.qs*P);
+  const qx=g.pt?Math.round((W-qs)/2):pad,qy=g.pt?by0+Math.round(16*k):by0+Math.round((bodyH-qs)/2);
+  // QR in its own frame
+  x.strokeStyle="#000";x.lineWidth=Math.max(2,Math.round(3*k));rr(qx,qy,qs,qs,Math.round(10*k));x.stroke();
+  const ins=Math.round(11*k),m=QRMini.matrix(l.link),n=m.length,q=1,mod=Math.max(1,Math.floor((qs-2*ins)/(n+q*2))),side=mod*(n+q*2),ox=qx+Math.floor((qs-side)/2),oy=qy+Math.floor((qs-side)/2);
   x.fillStyle="#000";for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
-  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,mg=Math.round(10*k),ty0=g.pt?qy+qs+mg:by0+mg,availH=g.pt?by1-ty0-mg:bodyH-2*mg;
+  const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,mg=Math.round(14*k),ty0=g.pt?qy+qs+mg:by0+mg,availH=g.pt?by1-ty0-mg:bodyH-2*mg;
   // text: wrapped, then everything made smaller until it fits (nothing is cut)
   const L=linesOf(l);
   const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;
@@ -221,27 +218,22 @@ function labelCanvas(l,sz){
     const ops=[];let y=0,lx=0,lh=0;const gx=Math.round(30*k*t),gy=Math.round(11*k*t);
     const nl=()=>{if(lh>0){y+=lh+gy;lx=0;lh=0;}};
     for(const r of L){
-      if(r.big&&ord){nl();const px=Math.max(10,Math.round(42*k*t)),font="800 "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.1);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#000"}));y+=ls.length*h+gy;}
-      else if(r.big){nl();const lp=Math.max(8,Math.round(16*k*t));ops.push({s:"PRODUCT ID",x:0,y:y,font:"700 "+lp+"px "+FF,color:"#888",sp:Math.round(lp*.16)});y+=Math.round(lp*1.5);
-        let px=Math.max(12,Math.round(74*k*t)),font="800 "+px+"px "+FF;x.font=font;ls_(0);
-        while(px>Math.round(14*k)&&x.measureText(r.value).width>tw){px--;font="800 "+px+"px "+FF;x.font=font;}
-        ops.push({s:r.value,x:0,y:y,font:font,color:"#000"});y+=Math.round(px*1.08)+gy;}
-      else if(r.sub){nl();const px=Math.max(9,Math.round(28*k*t)),font="500 "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.15);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h-Math.round(4*k*t),font,color:"#555"}));y+=ls.length*h-Math.round(4*k*t)+gy;}
-      else if(r.pl){nl();y+=Math.round(2*k*t);ops.push({line:1,x:0,y:y,w:tw,lw:Math.max(1,Math.round(2*k))});y+=Math.round(9*k*t);
-        const lp=Math.max(8,Math.round(16*k*t));ops.push({s:(r.label||"Product").toUpperCase(),x:0,y:y,font:"700 "+lp+"px "+FF,color:"#888",sp:Math.round(lp*.16)});y+=Math.round(lp*1.5);
-        let px=Math.max(10,Math.round(50*k*t)),font="800 "+px+"px "+FF;x.font=font;ls_(0);
-        while(px>Math.round(14*k)&&x.measureText(r.value).width>tw){px--;font="800 "+px+"px "+FF;x.font=font;}
-        ops.push({s:r.value,x:0,y:y,font:font,color:"#000"});y+=Math.round(px*1.1)+gy;}
+      if(r.big&&ord){nl();const px=Math.max(10,Math.round(40*k*t)),font="800 "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.12);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#000"}));y+=ls.length*h+gy;}
+      else if(r.big){nl();const lp=Math.max(8,Math.round(17*k*t));ops.push({s:"PRODUCT ID",x:0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});y+=Math.round(lp*1.5);
+        let px=Math.max(12,Math.round(58*k*t));const padh=Math.round(22*k*t),padv=Math.round(8*k*t),bwid=Math.max(2,Math.round(5*k*t));let font="900 "+px+"px "+FF;x.font=font;ls_(Math.round(px*.08));
+        while(px>Math.round(14*k)&&x.measureText(r.value).width+2*padh+2*bwid>tw){px--;font="900 "+px+"px "+FF;x.font=font;}
+        const w=Math.min(tw,Math.ceil(x.measureText(r.value).width)+2*padh+2*bwid),h=Math.round(px*1.1)+2*padv+2*bwid;ls_(0);
+        ops.push({box:1,x:0,y:y,w,h,bw:bwid,r:Math.round(10*k*t)});ops.push({s:r.value,x:bwid+padh,y:y+bwid+padv,font,color:"#000",sp:Math.round(px*.08)});y+=h+gy;}
       else if(r.note){nl();const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.2);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#555"}));y+=ls.length*h+gy;}
       else{
         const lp=Math.max(8,Math.round(17*k*t));let vp=Math.max(9,Math.round(33*k*t));const single=!/\s/.test(r.value)&&r.value.length<=26;
-        if(single){const v0=vp;x.font="700 "+vp+"px "+FF;while(vp>Math.round(v0*.6)&&x.measureText(r.value).width>tw){vp--;x.font="700 "+vp+"px "+FF;}}
-        const vf="700 "+vp+"px "+FF,ls=wrap(r.value,vf,tw),vh=Math.round(vp*1.15);
-        x.font="700 "+lp+"px "+FF;ls_(Math.round(lp*.16));const lw=r.label?x.measureText(r.label.toUpperCase()).width:0;ls_(0);x.font=vf;
+        if(single){const v0=vp;x.font="800 "+vp+"px "+FF;while(vp>Math.round(v0*.6)&&x.measureText(r.value).width>tw){vp--;x.font="800 "+vp+"px "+FF;}}
+        const vf="800 "+vp+"px "+FF,ls=wrap(r.value,vf,tw),vh=Math.round(vp*1.15);
+        x.font="700 "+lp+"px "+FF;ls_(Math.round(lp*.14));const lw=r.label?x.measureText(r.label.toUpperCase()).width:0;ls_(0);x.font=vf;
         const vw=Math.max(...ls.map(z=>x.measureText(z).width)),iw=Math.min(tw,Math.max(lw,vw)),ih=(r.label?Math.round(lp*1.45):0)+ls.length*vh;
         if(lh>0&&!(ls.length===1&&lx+gx+iw<=tw))nl();
         const px0=lx>0?lx:0;
-        if(r.label)ops.push({s:r.label.toUpperCase(),x:px0,y:y,font:"700 "+lp+"px "+FF,color:"#888",sp:Math.round(lp*.16)});
+        if(r.label)ops.push({s:r.label.toUpperCase(),x:px0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});
         ls.forEach((ln,i)=>ops.push({s:ln,x:px0,y:y+(r.label?Math.round(lp*1.45):0)+i*vh,font:vf,color:"#000"}));
         lx=px0+iw+gx;lh=Math.max(lh,ih);
         if(ls.length>1||iw>tw*.55||!r.label)nl();
@@ -255,7 +247,7 @@ function labelCanvas(l,sz){
   const oy0=g.pt?ty0:ty0+Math.max(0,Math.round((availH-lay.total)/2));
   x.textBaseline="top";
   for(const o of lay.ops){
-    if(o.line){x.fillStyle="#bbb";x.fillRect(tx+o.x,oy0+o.y,o.w,o.lw);continue;}
+    if(o.box){x.strokeStyle="#000";x.lineWidth=o.bw;rr(tx+o.x+o.bw/2,oy0+o.y+o.bw/2,o.w-o.bw,o.h-o.bw,o.r);x.stroke();continue;}
     x.font=o.font;x.fillStyle=o.color;ls_(o.sp||0);x.fillText(o.s,tx+o.x,oy0+o.y);ls_(0);
   }
   return c;
@@ -366,7 +358,7 @@ const BLOCKS=[
   {id:"product",kind:"print",title:"🖨 Readymade product label",sub:"Lines printed on the label of a readymade product.",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add new line"},
   {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR (details). Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
 ];
-const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"SSH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"SSH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
+const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"CH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"CH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
 const OPEN=new Set(); // scanned-page sections that are opened to edit their fields
 const nameOf=(b,f)=>{const m=Object.fromEntries(b.cat(CAT).map(x=>[x[0],x[1]]));return f.custom?(f.label||(b.kind==="view"?"(no title)":"(text only)")):(m[f.k]||f.k);};
 const fieldsOf=f=>CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
