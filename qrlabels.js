@@ -1,8 +1,8 @@
 // ── QR LABELS v212 — Home → 🏷 QR Labels (module + page: /qrlabels.html) — MAIN ADMIN ONLY ──────────────────────────────────────────────────
 // WHAT IT MAKES
-//   • CUSTOMER ORDER label  : customer name · Customer ID · Order ID · Product ID with model   e.g.  0098 · 0098-03 · CH12-E3
+//   • CUSTOMER ORDER label  : customer name · Customer ID · Order ID · Product ID with model   e.g.  0098 · 0098-03 · SSH12-E3
 //                             Scanning the QR opens the FULL customer information + order + product information.
-//   • READYMADE product label: Product ID with model only                                         e.g.  CH12-E3
+//   • READYMADE product label: Product ID with model only                                         e.g.  SSH12-E3
 //                             Scanning the QR opens the product description.
 // QR PAYLOAD (short, safe for a Telegram "startapp" link):   o_<orderId>_<productCode>   or   o_<orderId>   or   p_<productCode>
 //   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
@@ -19,7 +19,7 @@ function register(app, ctx) {
   const orders = () => (typeof ctx.getOrders === "function" ? ctx.getOrders() : []) || [];
   const callers = () => (typeof ctx.getCustomerRecords === "function" ? ctx.getCustomerRecords() : []) || [];
   const products = () => (ctx.reports && typeof ctx.reports.wsProductsAll === "function" ? ctx.reports.wsProductsAll() : []) || [];
-  const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  CH12-E3
+  const productId = p => (p.code || "") + (p.model ? "-" + p.model : ""); // Product ID with its model:  SSH12-E3
   const customerOf = id => callers().find(c => String(c.id) === String(id)) || null;
   const photoOf = p => (p && p.photo ? "/api/reports-photo/" + p.photo + ".jpg" : "");
 
