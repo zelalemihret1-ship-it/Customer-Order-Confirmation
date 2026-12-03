@@ -364,7 +364,7 @@ const BLOCKS=[
   {id:"product",kind:"print",title:"🖨 Readymade product label",sub:"Lines printed on the label of a readymade product.",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add new line"},
   {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR (details). Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
 ];
-const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"CH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"CH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
+const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"SSH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"SSH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
 const OPEN=new Set(); // scanned-page sections that are opened to edit their fields
 const nameOf=(b,f)=>{const m=Object.fromEntries(b.cat(CAT).map(x=>[x[0],x[1]]));return f.custom?(f.label||(b.kind==="view"?"(no title)":"(text only)")):(m[f.k]||f.k);};
 const fieldsOf=f=>CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
