@@ -85,14 +85,14 @@ function register(app, ctx) {
   const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
-  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
+  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Bookshelf", "Dressing Table", "Side Table", "Nightstand", "Desk", "Chair", "Other"];
   const PRESET = {
     material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
     color: ["White", "Black", "Walnut", "Oak", "Grey", "Beige", "Brown", "Wenge", "Gold", "Natural wood"],
     handle: ["No handle (push to open)", "Gold bar handle", "Black bar handle", "Silver bar handle", "Knob handle", "Edge / groove pull"],
     capacity: ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]
   };
-  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
+  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160", "Bookshelf": "80*30*180", "Dressing Table": "100*45*140", "Side Table": "50*50*55", "Nightstand": "45*40*50", "Desk": "120*60*75", "Chair": "45*50*90" };
   const presetsView = () => {
     const learned = f => { const seen = new Set(PRESET[f].map(x => x.toLowerCase())), out = []; const add = v => { v = clip(v, 60); if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } }; db.catalog.forEach(c => add(c[f])); allProducts().forEach(p => add(p[f])); return out.slice(0, 40); };
     return { material: [...PRESET.material, ...learned("material")], color: [...PRESET.color, ...learned("color")], handle: [...PRESET.handle, ...learned("handle")], capacity: [...PRESET.capacity, ...learned("capacity")], sizeHint: SIZE_HINT };
