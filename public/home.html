@@ -85,31 +85,6 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .btn .d3{background:rgba(255,255,255,.95);border-radius:10px;padding:3px}
 
 .hide{display:none!important}
-/* v247: QR + Google Sheet = one floating dock you can slide anywhere */
-.quick.empty{display:none}
-#fabDock{position:fixed;z-index:75;right:14px;bottom:calc(var(--amb-tabs-h,76px) + var(--q-h,0px) + 18px);display:flex;flex-direction:column;gap:10px;padding:7px;border-radius:30px;
-  background:rgba(255,255,255,.78);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border:1px solid rgba(15,61,48,.1);
-  box-shadow:0 14px 30px -10px rgba(15,61,48,.5),0 2px 6px rgba(15,61,48,.1);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab;transition:transform .15s,opacity .2s,box-shadow .2s}
-#fabDock:not(:has(.fab:not(.hide))){display:none}
-#fabDock.drag{cursor:grabbing;transform:scale(1.08);transition:none;opacity:.94;box-shadow:0 22px 40px -12px rgba(15,61,48,.6)}
-#fabDock .fab{width:46px;height:46px;min-height:0!important;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;cursor:inherit;
-  color:#fff;-webkit-tap-highlight-color:transparent;touch-action:none}
-#fabDock .fab.sh{background:linear-gradient(150deg,#2fc77d,#0e8a51);box-shadow:0 6px 14px -6px rgba(14,138,81,.9),inset 0 1px 0 rgba(255,255,255,.45)}
-#fabDock .fab.qr{background:linear-gradient(150deg,#17604b,#0f3d30);box-shadow:0 6px 14px -6px rgba(15,61,48,.9),inset 0 1px 0 rgba(255,255,255,.3)}
-#fabDock .fab.qr svg{width:28px;height:28px;pointer-events:none;animation:none;filter:none}
-#fabDock .fab span{pointer-events:none}
-#fabDock .fab:active{transform:scale(.94)}
-/* QR popup */
-#qrPop{position:fixed;inset:0;z-index:110;background:rgba(10,24,19,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
-#qrPop.on{display:flex;animation:ambFade .18s ease-out both}
-#qrPop .qpBox{width:100%;max-width:560px;height:min(92vh,860px);background:#f2f4f8;border-radius:26px 26px 0 0;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 -20px 50px rgba(0,0,0,.35);animation:ambUp .25s ease-out both}
-#qrPop .qpBar{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(150deg,#0f3d30,#17604b);color:#fff}
-#qrPop .qpBar:before{content:"";position:absolute;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:rgba(255,255,255,.4)}
-#qrPop .qpBar b{flex:1;font-size:16px;margin-top:4px}
-#qrPop .qpBar a{color:#fff;font-size:12px;font-weight:700;text-decoration:none;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 11px;margin-top:4px}
-#qrPop .qpBar button{width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-top:4px}
-#qrPop iframe{flex:1;width:100%;border:0;background:#f2f4f8}
-.qpBar{position:relative}
 @keyframes matRing{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,.45)}50%{box-shadow:0 0 0 9px rgba(179,38,30,0)}}
 .matAlert{display:none;margin:0 0 14px;padding:13px 15px;border-radius:16px;font-size:14px;font-weight:800;line-height:1.45;text-decoration:none}
 .matAlert.own{display:block;background:#fde8e6;border:2px solid #b3261e;color:#b3261e;animation:matRing 1.6s infinite}
@@ -176,25 +151,8 @@ button.tile{appearance:none}
 .bar{transform-box:fill-box;transform-origin:bottom;animation:d3bar 2.4s ease-in-out infinite}.bar.b2{animation-delay:-.8s}.bar.b3{animation-delay:-1.6s}
 .fly{animation:d3fly 2.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.d3,.d3 *,.wheel,.swing,.bar,.fly{animation:none!important}}
-/* v247c: floating navigation bar — built into Home so it shows even if app.css / app.js are missing on the server */
-#ambTabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;pointer-events:none;
-  padding:0 14px calc(10px + env(safe-area-inset-bottom,0px));transition:transform .25s ease,opacity .2s ease}
-#ambTabs:before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(100% + 16px);pointer-events:none;background:linear-gradient(to top,rgba(242,244,248,.96) 50%,rgba(242,244,248,0))}
-#ambTabs .in{position:relative;pointer-events:auto;display:flex;gap:2px;width:100%;max-width:440px;padding:6px;border-radius:28px;
-  background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);
-  border:1px solid rgba(15,61,48,.09);box-shadow:0 14px 34px -10px rgba(15,61,48,.45),0 2px 8px rgba(15,61,48,.08)}
-#ambTabs a{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;border-radius:22px;color:#7b8790;text-decoration:none;
-  font-size:10.5px;font-weight:700;letter-spacing:.2px;position:relative;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
-#ambTabs a svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
-#ambTabs a.on{color:#fff;background:linear-gradient(150deg,#0f3d30,#17604b);box-shadow:0 8px 16px -8px rgba(15,61,48,.8),inset 0 1px 0 rgba(255,255,255,.18)}
-#ambTabs a.on svg{stroke:#ffe08a;stroke-width:2.1;transform:translateY(-1px) scale(1.06)}
-#ambTabs a:not(.on):active{background:rgba(15,61,48,.08)}
-body.amb-tabs{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
-body.amb-kb #ambTabs{transform:translateY(130%)}
-body.open-mode #ambTabs{display:none}
-header .sub{display:none!important}
 </style>
-<link rel="stylesheet" href="/app.css?v=248">
+<link rel="stylesheet" href="/app.css?v=243">
 <meta name="theme-color" content="#0f3d30">
 </head>
 <body>
@@ -287,7 +245,7 @@ header .sub{display:none!important}
 <div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
 <div id="gate"><div class="panel"><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your administrator access…</p></div></div>
 
-<header><div class="top"><div class="logo" id="logo" role="button" aria-label="Logo"><span id="logoA">A</span><img id="logoImg" alt="" hidden><i class="logoEdit" id="logoEdit" hidden>📷</i></div><input type="file" id="logoFile" accept="image/*" hidden><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div>
+<header><div class="top"><div class="logo" id="logo" role="button" aria-label="Logo"><span id="logoA">A</span><img id="logoImg" alt="" hidden><i class="logoEdit" id="logoEdit" hidden>📷</i></div><input type="file" id="logoFile" accept="image/*" hidden><div class="ttl"><h1>Ambar Furniture</h1><div class="sub">Admin Home</div></div><a class="qrc hide" id="qrTile" href="/qrlabels.html" title="QR Labels" aria-label="QR Labels"><svg viewBox="0 0 64 64"><use href="#d-qr"/></svg></a>
   </div></header>
 
 <main>
@@ -344,14 +302,10 @@ header .sub{display:none!important}
     </div></div>
   </div>
 </main>
-<div class="quick solo empty" id="quick">
+<div class="quick solo" id="quick">
     <a class="btn tg" id="btnTg" href="/orders.html?open=connect" style="display:none"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-plane"/></svg>Connect Telegram</a>
+    <button type="button" class="btn sh hide" data-perm="sheet" id="btnSh"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-sheet"/></svg><span>Open Google Sheet</span></button>
   </div>
-<div id="fabDock" aria-label="Quick tools (drag to move)">
-  <button type="button" class="fab qr hide" id="qrTile" title="QR Labels" aria-label="QR Labels"><svg viewBox="0 0 64 64"><use href="#d-qr"/></svg></button>
-  <button type="button" class="fab sh hide" data-perm="sheet" id="btnSh" title="Open Google Sheet" aria-label="Open Google Sheet"><span>📊</span></button>
-</div>
-<div id="qrPop" aria-hidden="true"><div class="qpBox" id="qpBox"><div class="qpBar" id="qpBar"><b>QR Labels</b><a href="/qrlabels.html" id="qpFull">Full page ↗</a><button type="button" id="qpX" aria-label="Close">✕</button></div><iframe id="qpFrame" title="QR Labels" allow="clipboard-write"></iframe></div></div>
 
 
 
@@ -403,31 +357,9 @@ try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&
 document.querySelectorAll("a[href^='/']").forEach(a=>a.addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href=a.getAttribute("href")+location.hash;}}));
 document.body.classList.add("hasq");
 (function(){const q=$("quick"),set=()=>document.documentElement.style.setProperty("--q-h",q.offsetHeight+"px");set();addEventListener("resize",set);addEventListener("load",set);new MutationObserver(set).observe(q,{attributes:true,subtree:true,attributeFilter:["style","class"]});})();
-// v247: QR + 📊 live in ONE dock — press and drag either button to slide the dock anywhere; a short tap still opens it
-(function(){
-  const d=$("fabDock"),KEY="ambar.dockPos";let moved=false,sx=0,sy=0,ox=0,oy=0,id=null;
-  const nav=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--amb-tabs-h"))||76;
-  const clamp=(x,y)=>[Math.max(6,Math.min(innerWidth-d.offsetWidth-6,x)),Math.max(6,Math.min(innerHeight-d.offsetHeight-nav()-8,y))];
-  const put=(x,y)=>{const c=clamp(x,y);d.style.left=c[0]+"px";d.style.top=c[1]+"px";d.style.right="auto";d.style.bottom="auto";return c;};
-  try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&isFinite(s.x)&&isFinite(s.y))requestAnimationFrame(()=>put(s.x*innerWidth,s.y*innerHeight));}catch(e){}
-  d.addEventListener("pointerdown",e=>{if(e.button>0)return;id=e.pointerId;moved=false;sx=e.clientX;sy=e.clientY;const r=d.getBoundingClientRect();ox=r.left;oy=r.top;});
-  addEventListener("pointermove",e=>{if(e.pointerId!==id)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)<6)return;if(!moved){try{d.setPointerCapture(id);}catch(_){}}moved=true;d.classList.add("drag");put(ox+dx,oy+dy);e.preventDefault();});
-  const end=e=>{if(e.pointerId!==id)return;id=null;d.classList.remove("drag");try{d.releasePointerCapture(e.pointerId);}catch(_){}
-    if(moved){const r=d.getBoundingClientRect(),x=(r.left+d.offsetWidth/2<innerWidth/2)?10:innerWidth-d.offsetWidth-10,c=put(x,r.top); // snap to the nearest side edge
-      try{localStorage.setItem(KEY,JSON.stringify({x:c[0]/innerWidth,y:c[1]/innerHeight}));}catch(_){}setTimeout(()=>{moved=false;},60);}};
-  addEventListener("pointerup",end);addEventListener("pointercancel",end);
-  d.addEventListener("click",e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();}},true); // a drag is never a tap
-  addEventListener("resize",()=>{if(d.style.left){const r=d.getBoundingClientRect();put(r.left,r.top);}});
-})();
-// v247: QR Labels as a pop-up (the same page, opened in a sheet on Home)
-(function(){
-  const pop=$("qrPop"),fr=$("qpFrame"),close=()=>{pop.classList.remove("on");pop.setAttribute("aria-hidden","true");fr.removeAttribute("src");try{window.AppBack&&AppBack.remove(close);}catch(e){}};
-  $("qrTile").addEventListener("click",()=>{fr.src="/qrlabels.html?embed=1"+location.hash;$("qpFull").href="/qrlabels.html"+location.hash;pop.classList.add("on");pop.setAttribute("aria-hidden","false");try{window.AppBack&&AppBack.push(close);}catch(e){}});
-  $("qpX").onclick=close;pop.addEventListener("click",e=>{if(e.target===pop)close();});
-})();
 $("btnSh").addEventListener("click",async()=>{
   const b=$("btnSh"),lab=b.querySelector("span"),old=lab.textContent;
-  if(b.disabled)return;b.disabled=true;lab.textContent="⏳";
+  if(b.disabled)return;b.disabled=true;lab.textContent="Opening…";
   const open=u=>{try{if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.openLink){Telegram.WebApp.openLink(u);return;}}catch(e){}window.open(u,"_blank","noopener");};
   try{
     const st=await (await fetch("/api/sheets/status?quick=1")).json();
@@ -509,29 +441,13 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
         const connected=!!(a&&a.ok&&a.connected);
         const showTg=!!(a&&a.ok&&!connected);
         $("btnTg").style.display=showTg?"flex":"none";
-        $("quick").classList.toggle("solo",!showTg);$("quick").classList.toggle("empty",!showTg);
+        $("quick").classList.toggle("solo",!showTg);
       }catch(e){}
     }else{$("gate").style.display="flex";$("gateMsg").textContent=m.error||"Access denied. This Telegram account has not been assigned by the main admin.";}
   }catch(e){$("hello").textContent="Could not check your access — the areas below will check it when opened.";}
 })();
 </script>
-<script>
-/* v247c: Home builds its own navigation bar (app.js skips it when this one exists) */
-(function(){
-  if(document.getElementById("ambTabs"))return;
-  var I={home:'<svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>',
-   order:'<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg>',
-   users:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 20c.4-3.6 3-5.5 6.2-5.5s5.8 1.9 6.2 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18 14.8c2 .6 3.1 2.4 3.4 5.2"/></svg>',
-   story:'<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="3"/><path d="M8 6.5 9.5 4h5L16 6.5"/><circle cx="12" cy="13" r="3.4"/></svg>'};
-  var L=[["/home.html","Home",I.home,1],["/orders.html","Orders",I.order,0],["/callers.html","Customers",I.users,0],["/stories.html","Stories",I.story,0]];
-  var bar=document.createElement("nav");bar.id="ambTabs";bar.setAttribute("aria-label","Main");
-  bar.innerHTML='<div class="in">'+L.map(function(x){return '<a href="'+x[0]+'" class="'+(x[3]?"on":"")+'">'+x[2]+'<span>'+x[1]+'</span></a>';}).join("")+'</div>';
-  document.body.appendChild(bar);document.body.classList.add("amb-tabs");
-  var setH=function(){document.documentElement.style.setProperty("--amb-tabs-h",bar.offsetHeight+"px");};setH();addEventListener("resize",setH);addEventListener("load",setH);
-  bar.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;e.preventDefault();var h=a.getAttribute("href");if(a.classList.contains("on"))return;location.href=h+location.hash;});
-})();
-</script>
-<script src="/app.js?v=248"></script>
+<script src="/app.js?v=243"></script>
 <script>
 (function(){const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 function put(id,c){const e=document.getElementById(id);if(!e)return;e.textContent=(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:"");e.style.color=col[c.state]||"#777";e.style.fontWeight="700";}
