@@ -796,7 +796,7 @@ const NOZOOM_HEAD = `<meta name="viewport" content="width=device-width,initial-s
 const noZoom = html => html.includes("user-scalable=no") ? html : html.replace(/<meta[^>]*name=["']viewport["'][^>]*>/i, "").replace(/<head[^>]*>/i, m => m + NOZOOM_HEAD);
 // Serves public/<file> when it exists (so you can edit it); otherwise the built-in copy above, so the app always starts.
 // v231 speed: pages are kept 30 s by the phone and then shown at once while a fresh copy loads in the background (was no-cache: every tap re-downloaded the page).
-const PAGE_CACHE = "private, max-age=30, stale-while-revalidate=600";
+const PAGE_CACHE = "no-cache, no-store, must-revalidate"; // v245: pages are never kept, so Telegram always loads the newest version
 const pageMem = new Map(); // file -> { mtime, html } so the page is not read and rewritten again for every request
 const readPage = (file, cb) => {
   const f = path.join(__dirname, "public", file);
@@ -837,7 +837,7 @@ app.get("/greeting.html", sendPage("greeting.html", "<!doctype html><meta charse
 app.get(["/home", "/home.html"], sendHome);
 app.get("/rating.html", sendPage("rating.html", "<!doctype html><meta charset=utf-8><p>public/rating.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/customers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
-app.use(express.static(path.join(__dirname, "public"), { maxAge: "1d" })); // v231: files are versioned (?v=…), so they can be kept a day
+app.use(express.static(path.join(__dirname, "public"), { maxAge: 0, etag: true, setHeaders: (res, p) => { res.set("Cache-Control", /\.html$/.test(p) ? "no-cache, no-store, must-revalidate" : "no-cache"); } })); // v245: always re-check files, so an update shows at once
 
 app.get("/healthz", (req, res) => res.status(200).json({ ok: true, service: "ambar-furniture-mini-app" }));
 
