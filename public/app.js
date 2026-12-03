@@ -106,7 +106,7 @@
     }
     function keys(){return ["sheet","qr","tg"].filter(function(k){return can[k];});}
     function paint(){slot.hidden=!keys().length;if(slot.hidden&&isOpen)close();var setH=document.documentElement.style;setH.setProperty("--amb-tabs-h",bar.offsetHeight+"px");}
-    function build(){
+    function build(cx,cy){
       kill();
       bg=document.createElement("div");bg.id="ambDialBg";bg.addEventListener("click",close);document.body.appendChild(bg);
       var ks=keys(),pos={1:[[0,-96]],2:[[-92,-92],[92,-92]],3:[[-98,-72],[0,-124],[98,-72]]}[ks.length]||[];
@@ -114,16 +114,20 @@
       var order=ks.length===3?["sheet","tg","qr"]:ks;
       els=order.map(function(k,i){
         var b=document.createElement("button");b.type="button";b.className="dItem "+ITEMS[k].cls;
-        b.style.setProperty("--dx",pos[i][0]+"px");b.style.setProperty("--dy",pos[i][1]+"px");b.style.transitionDelay=(i*35)+"ms";
-        b.innerHTML='<span class="c">'+SV[k]+'</span><span class="l">'+ITEMS[k].label+'</span>';
+        b.style.setProperty("--dx",pos[i][0]+"px");b.style.setProperty("--dy",pos[i][1]+"px");
+        b.style.setProperty("--ix",Math.round(cx+pos[i][0]-48)+"px");b.style.setProperty("--iy",Math.round(cy+pos[i][1]-29)+"px");
+        ["left:"+Math.round(cx+pos[i][0]-48),"top:"+Math.round(cy+pos[i][1]-29)].forEach(function(p){var a=p.split(":");b.style.setProperty(a[0],a[1]+"px","important");});
+        b.style.setProperty("transform","none","important");b.style.setProperty("translate","none","important"); // inline !important: no page/browser style can move it
+        b.innerHTML='<span class="dIn" style="transition-delay:'+(i*35)+'ms"><span class="c">'+SV[k]+'</span><span class="l">'+ITEMS[k].label+'</span></span>';
+        b.addEventListener("mousedown",function(e){e.preventDefault();}); // no focus jump on PC
         b.addEventListener("click",function(e){e.stopPropagation();close();ITEMS[k].run();});
         document.body.appendChild(b);return b;});
     }
     function kill(){if(bg){bg.remove();bg=null;}els.forEach(function(e){e.remove();});els=[];}
     function open(){
       if(isOpen||!keys().length)return;
-      build();var r=btn.getBoundingClientRect(),st=document.documentElement.style;
-      st.setProperty("--cx",(r.left+r.width/2)+"px");st.setProperty("--cy",(r.top+r.height/2)+"px");
+      var r=btn.getBoundingClientRect(),st=document.documentElement.style,cx=r.left+r.width/2,cy=r.top+r.height/2;
+      build(cx,cy);st.setProperty("--cx",cx+"px");st.setProperty("--cy",cy+"px");
       isOpen=true;btn.setAttribute("aria-expanded","true");document.body.classList.add("amb-dial-open");
       void bg.offsetWidth; // let the start position paint, then split
       bg.classList.add("on");els.forEach(function(e){e.classList.add("on");});
@@ -136,7 +140,8 @@
       setTimeout(function(){if(!isOpen)kill();},260);
     }
     btn.addEventListener("click",function(e){e.preventDefault();isOpen?close():open();});
-    window.addEventListener("pageshow",close);window.addEventListener("resize",close);
+    window.addEventListener("pageshow",close);
+    var lw=innerWidth,lh=innerHeight;window.addEventListener("resize",function(){if(Math.abs(innerWidth-lw)>2||Math.abs(innerHeight-lh)>2){lw=innerWidth;lh=innerHeight;close();}}); // PC: ignore resize events that change nothing
     // who may see what (same rules as before: Sheet by section access, QR Labels = main admins only, Telegram until connected)
     var C=null;try{C=JSON.parse(sessionStorage.getItem("ambDial")||"null");}catch(e){}
     if(C){can=C;paint();}
