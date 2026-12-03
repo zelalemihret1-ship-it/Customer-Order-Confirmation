@@ -142,6 +142,7 @@ Same data and movement log as Reports → Material (which stays view-only).
 
 - Per material: **✂️ Cut**, **➕ Add**, **✏️ Edit** (name, type, unit, low-stock alert, stock correction) and **🆕 New material**.
 - **Main admin:** changes apply at once.
+- **Telegram group members (no bot / app access needed):** anyone in the selected group topic can press ✂️ Cut / ➕ Add and use the button menu; their lines are saved in the mini app as requests and wait for the main admin (nothing changes the stock before approval).
 - **Other admins:** every Cut / Add / New / Edit becomes a request. **The stock does not change until a main admin approves.** Approved changes are logged in Reports → Material and in the Google Sheet backup under the requester's name ("Approved by …").
 - **Alert:** a red, ringing 🔔 banner on Home and at the top of the Material page for main admins (vibration on a new request, refresh every 8 s). The sender sees **⏳ Waiting confirmation**.
 - **Confirmation topic:** a main admin chooses one Telegram **group + topic** (Material → ⚙️ Settings). Each waiting request is posted there by the AMBAR bot with **✅ Approve / ❌ Reject** buttons; only a main admin's press counts. The decision is posted in the same topic. Nothing is sent to private chats. If no topic is chosen, requests appear only in the app.
