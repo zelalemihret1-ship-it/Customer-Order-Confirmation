@@ -198,6 +198,54 @@ function register(app, ctx) {
   }
   const badgeCount = () => { const L = lists(); return { waiting: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length }; };
 
+
+  // ── v249: Quick → 🚚 Delivery — every customer ORDER product by delivery type: ⚡ By Ambar Express · 🚚 By Ambar Economy · 🏠 Own (the customer's own delivery / pick up) ──
+  const groupOfType = b => b.type === AMBAR ? (/^express$/i.test(b.category) ? "express" : "economy") : "own";
+  function boardItems() {
+    const out = [];
+    for (const p of allProducts()) {
+      if (p.orderType !== "ORDER" || !["workflow", "stock", "sold"].includes(p.status)) continue;
+      const b = build(p); if (b.rejected) continue;
+      const it = itemOf(p), group = groupOfType(b);
+      const stage = it?.state === "delivered" ? "delivered" : it?.state === "sent" ? "sent" : p.status === "workflow" ? "making" : "ready";
+      out.push({ ...b, group, stage, making: p.status === "workflow", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", deliveredAt: it?.deliveredAt || "", deliveredBy: it?.deliveredBy || "", ownHand: !!it?.own, ts: it?.deliveredTs || 0 });
+    }
+    return out;
+  }
+  function boardView(actor) {
+    const all = boardItems(), active = all.filter(x => x.stage !== "delivered"), done = all.filter(x => x.stage === "delivered").sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 150);
+    const n = g => active.filter(x => x.group === g).length;
+    const g = groupOf(actor, "group"), d = groupOf(actor, "delivered");
+    return {
+      ok: true, items: active, delivered: done,
+      counts: { express: n("express"), economy: n("economy"), own: n("own"), delivered: all.length - active.length, waiting: active.filter(x => x.group !== "own" && x.stage === "ready").length, onTheWay: active.filter(x => x.stage === "sent").length },
+      group: g, groupName: groupName(g), deliveredGroup: d, deliveredGroupName: groupName(d), sender: { ready: !!accountOf(actor)?.ready },
+      can: { send: canDo(actor, "driver", "send"), change: canDo(actor, "driver", "delivery"), groups: canDo(actor, "driver", "groups") }
+    };
+  }
+  // change the delivery type of an ORDER product (it is saved on the customer's order, so the order card / sheet / driver list all follow)
+  async function changeOrderType(p, actor, group, fee) {
+    const o = orderOfProduct(p); if (!o) return { ok: false, error: "The order of this product was not found." };
+    const it = itemOf(p);
+    if (it?.state === "delivered") return { ok: false, error: "This product was already delivered." };
+    if (it?.state === "sent") return { ok: false, error: "This product is already with the driver. Mark it delivered first, or ask the driver." };
+    if (!["express", "economy", "own"].includes(group)) return { ok: false, error: "Choose a delivery type." };
+    const before = groupOfType(build(p));
+    if (group === "own") { o.deliveryType = SELF; o.deliveryService = ""; o.deliveryFee = ""; }
+    else { o.deliveryType = AMBAR; o.deliveryService = group === "express" ? "Express" : "Economy"; if (fee !== undefined && fee !== null && String(fee).trim() !== "") o.deliveryFee = String(Math.max(0, num(fee))); else if (before === "own") o.deliveryFee = o.deliveryFee || ""; }
+    o.editedAt = new Date().toISOString(); o.editedBy = clip(actor?.name || "Admin", 60);
+    if (typeof ctx.saveOrder === "function") { try { await ctx.saveOrder(o); } catch (e) { return { ok: false, error: "Could not save the order: " + clip(e.message, 120) }; } }
+    try { if (typeof ctx.log === "function") ctx.log("Delivery type changed", `${labelOf(p)} (${o.orderId || o.id}): ${before} → ${group}`, o.editedBy); } catch {}
+    return { ok: true, before, label: labelOf(p) };
+  }
+  // an OWN-delivery product handed over to the customer → Delivered (no Telegram post)
+  function deliverOwn(p, actor) {
+    const it = itemOf(p); if (it?.state === "delivered") return { ok: false, error: "Already marked as delivered." };
+    const who = clip(actor?.name || "Admin", 60), at = stamp();
+    db.items[p.id] = { ...(it || {}), sig: sigOf(p), state: "delivered", deliveredAt: at, deliveredTs: Date.now(), deliveredBy: who, own: true, key: keyOf(actor) };
+    persist(); return { ok: true, label: labelOf(p) };
+  }
+
   // ── captions ────────────────────────────────────────────────────────────────────────────────
   const mapLink = loc => /^https?:\/\//i.test(loc) ? loc : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(loc);
   function driverCaption(b, note, by, max) {
@@ -318,9 +366,28 @@ function register(app, ctx) {
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "1mb" }));
-  const NEED = { "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  const NEED = { "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/board/type": "delivery", "/board/own-delivered": "send", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
+
+
+  // v249: Quick → Delivery
+  router.get("/board", (req, res) => res.json(boardView(req.actor)));
+  router.post("/board/type", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || "") && x.orderType === "ORDER");
+    if (!p) return res.json({ ...boardView(req.actor), ok: false, error: "Product not found." });
+    const r = await changeOrderType(p, req.actor, String(req.body?.group || ""), req.body?.fee);
+    const label = { express: "⚡ By Ambar · Express", economy: "🚚 By Ambar · Economy", own: "🏠 Own delivery" }[String(req.body?.group || "")] || "";
+    res.json({ ...boardView(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.label} → ${label}.` + (String(req.body?.group) !== "own" ? " It can now be sent to the delivery." : "") : undefined });
+  });
+  router.post("/board/own-delivered", (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || "") && x.orderType === "ORDER");
+    if (!p) return res.json({ ...boardView(req.actor), ok: false, error: "Product not found." });
+    if (p.status === "workflow") return res.json({ ...boardView(req.actor), ok: false, error: "This product is still in the workshop." });
+    if (groupOfType(build(p)) !== "own") return res.json({ ...boardView(req.actor), ok: false, error: "This product goes by Ambar Delivery. Send it to the delivery instead." });
+    const r = deliverOwn(p, req.actor);
+    res.json({ ...boardView(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.label} marked as delivered (own delivery).` : undefined });
+  });
 
   router.post("/send", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
