@@ -161,6 +161,120 @@
     }).catch(function(){});
   }
 
+  // 5c) v248 — Swipe between the main pages: Home · Orders · Customers · Stories (and back the other way).
+  //     The page follows your finger, then slides out; the next page slides in from the side. The tab bar stays still.
+  //     (Only the page content is moved — never <body> — so fixed things like the tab bar and panels keep working.)
+  var SW=["/home.html","/orders.html","/callers.html","/stories.html"],
+      SWN=["Home","Orders","Customers","Stories"],
+      SWR=[/^\/(home(\.html)?)?$/,/^\/(orders|index)\.html$/,/^\/(callers|customers)\.html$/,/^\/stories\.html$/],
+      swIdx=-1,swEls=[],swBusy=false,swLast=0,
+      EASE="cubic-bezier(.22,.8,.3,1)",
+      reduceMotion=!!t(function(){return matchMedia("(prefers-reduced-motion: reduce)").matches;});
+  for(var si=0;si<SWR.length;si++){if(SWR[si].test(path)){swIdx=si;break;}}
+  var swOK=swIdx>-1&&!hide&&!q.get("open");
+  function swMovers(){
+    var out=[],c=document.body.children;
+    for(var i=0;i<c.length;i++){
+      var e=c[i];
+      if(/^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(e.tagName)||/^(ambTabs|ambToast|ambSplash|ambView|ambDialBg|ambSwHint)$/.test(e.id)||(e.classList&&e.classList.contains("dItem")))continue;
+      var cs=getComputedStyle(e);if(cs.display==="none"||cs.position==="fixed")continue;
+      out.push(e);
+    }
+    return out;
+  }
+  function swLock(on){document.documentElement.style.overflowX=on?"hidden":"";document.body.style.overflowX=on?"hidden":"";}
+  function swPlace(els,x,ms){els.forEach(function(e){e.style.willChange="transform";e.style.transition=ms?"transform "+ms+"ms "+EASE:"none";e.style.transform="translate3d("+Math.round(x)+"px,0,0)";});}
+  function swClear(els){els.forEach(function(e){e.style.transition="";e.style.transform="";e.style.willChange="";});swLock(false);}
+  // the page we arrive on: slide in from the side we swiped towards
+  function swEnter(){
+    var de=document.documentElement,d=de.getAttribute("data-swipe-in");if(!d)return;
+    var els=swMovers();swEls=els;
+    if(reduceMotion||!els.length){de.removeAttribute("data-swipe-in");swClear(els);return;}
+    swLock(true);swPlace(els,d==="R"?innerWidth:-innerWidth,0);
+    de.removeAttribute("data-swipe-in");
+    void document.body.offsetWidth; // paint the start position, then glide in
+    swPlace(els,0,300);
+    setTimeout(function(){swClear(els);},380);
+  }
+  function swHint(){
+    var h=document.getElementById("ambSwHint");
+    if(!h){h=document.createElement("div");h.id="ambSwHint";document.body.appendChild(h);}
+    return h;
+  }
+  function swBind(){
+    if(!swOK)return;
+    var st=null,lastTouch=0;
+    function blocked(el,mouse){
+      if(!el||el===document.documentElement)return true;
+      for(var n=el;n&&n.nodeType===1&&n!==document.documentElement;n=n.parentElement){
+        if(n.id==="ambTabs")return true;
+        if(/^(CANVAS|VIDEO|AUDIO|IFRAME)$/.test(n.tagName)||n.isContentEditable)return true;
+        // fields: a finger can swipe across a field you are not typing in; sliders, focused fields and any mouse drag in a field are left alone
+        if(/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)&&(mouse||n===document.activeElement||n.type==="range"))return true;
+        if(n.hasAttribute("data-noswipe")||(n.matches&&n.matches(".sel,pre,code")))return true;
+        var cs=getComputedStyle(n);
+        if(cs.position==="fixed")return true; // panels, viewers, popups
+        if((cs.overflowX==="auto"||cs.overflowX==="scroll")&&n.scrollWidth>n.clientWidth+2)return true; // sideways-scrolling rows/tables
+      }
+      return false;
+    }
+    function start(x,y,tg,mouse){
+      if(swBusy||leaving)return;
+      if(window.AppBack&&AppBack.size())return;
+      if(document.body.classList.contains("amb-kb")||document.body.classList.contains("amb-dial-open"))return;
+      if(blocked(tg,mouse))return;
+      st={x:x,y:y,mode:0,off:0,dx:0,v:0,px:x,pt:Date.now(),els:null};
+    }
+    function move(x,y,ev){
+      if(!st)return;
+      var dx=x-st.x,dy=y-st.y;
+      if(st.mode===0){
+        if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+        if(Math.abs(dx)>Math.abs(dy)*1.4){st.mode=1;st.off=dx<0?-10:10;st.els=swMovers();swEls=st.els;swLock(true);}
+        else{st=null;return;} // mostly vertical = normal scrolling
+      }
+      if(ev&&ev.cancelable)ev.preventDefault();
+      var eff=dx-st.off,dir=eff<0?1:-1,nxt=swIdx+dir,ok=nxt>=0&&nxt<SW.length;
+      swPlace(st.els,ok?eff:eff*0.22,0); // at the first/last page it only stretches a little, then springs back
+      var n=Date.now();if(n-st.pt>=10){st.v=(x-st.px)/(n-st.pt);st.px=x;st.pt=n;}
+      st.dx=eff;
+      var h=swHint(),p=Math.min(1,Math.abs(eff)/(innerWidth*0.3));
+      if(ok){h.textContent=dir>0?SWN[nxt]+"  ›":"‹  "+SWN[nxt];h.className=dir>0?"r":"l";h.style.opacity=String(p);}
+      else h.style.opacity="0";
+    }
+    function end(cancel){
+      if(!st)return;var s=st;st=null;
+      var h=document.getElementById("ambSwHint");if(h)h.style.opacity="0";
+      if(s.mode!==1)return;
+      var eff=s.dx,dir=eff<0?1:-1,nxt=swIdx+dir,ok=nxt>=0&&nxt<SW.length,Wd=innerWidth;
+      var fast=Math.abs(s.v)>0.5&&Math.abs(eff)>40&&(s.v<0)===(eff<0);
+      if(!cancel&&ok&&(Math.abs(eff)>Wd*0.28||fast)){
+        swBusy=true;swLast=Date.now();tick();
+        t(function(){sessionStorage.setItem("ambSwipe",(dir>0?"R":"L")+":"+Date.now());});
+        swPlace(s.els,dir>0?-Wd:Wd,reduceMotion?0:190);
+        setTimeout(function(){location.href=SW[nxt]+location.hash;},reduceMotion?0:170);
+        setTimeout(function(){if(swBusy){swBusy=false;swPlace(s.els,0,200);setTimeout(function(){swClear(s.els);},240);}},3000); // never get stuck if the page does not open
+      }else{
+        swLast=Date.now();
+        swPlace(s.els,0,reduceMotion?0:240);
+        setTimeout(function(){swClear(s.els);},300);
+      }
+    }
+    // finger
+    document.addEventListener("touchstart",function(e){lastTouch=Date.now();if(e.touches.length!==1){st=null;return;}var c=e.touches[0];start(c.clientX,c.clientY,e.target);},{passive:true});
+    document.addEventListener("touchmove",function(e){if(!st)return;if(e.touches.length!==1){end(true);return;}var c=e.touches[0];move(c.clientX,c.clientY,e);},{passive:false});
+    document.addEventListener("touchend",function(){end(false);},{passive:true});
+    document.addEventListener("touchcancel",function(){end(true);},{passive:true});
+    // mouse (Telegram on PC): press and drag sideways
+    document.addEventListener("mousedown",function(e){if(e.button||Date.now()-lastTouch<700)return;start(e.clientX,e.clientY,e.target,true);});
+    document.addEventListener("mousemove",function(e){if(st&&!e.buttons){end(true);return;}move(e.clientX,e.clientY,e);});
+    document.addEventListener("mouseup",function(){end(false);});
+    window.addEventListener("blur",function(){end(true);});
+    document.addEventListener("click",function(e){if(Date.now()-swLast<350){e.preventDefault();e.stopPropagation();}},true); // a drag must never also "tap" a button
+    // coming back with the browser's Back button: show the page normally
+    window.addEventListener("pageshow",function(e){if(e.persisted){swBusy=false;swClear(swEls);}});
+  }
+
   // 6) Toast + offline notice
   var tt;
   window.AppToast=function(m){var el=document.getElementById("ambToast");if(!el){el=document.createElement("div");el.id="ambToast";document.body.appendChild(el);}
@@ -209,6 +323,6 @@
     var L=["/orders.html","/callers.html","/workshop.html","/products.html","/reports.html","/material.html","/driver.html"],i=0;
     (function next(){if(i>=L.length)return;fetch(L[i++],{credentials:"same-origin"}).then(function(r){return r.text();}).catch(function(){}).then(function(){setTimeout(next,150);});})();
   }
-  function init(){tabs();splash();if("requestIdleCallback" in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1500);}
+  function init(){t(swEnter);tabs();splash();t(swBind);if("requestIdleCallback" in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1500);}
   if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
 })();
