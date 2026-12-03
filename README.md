@@ -155,7 +155,7 @@ Same data and movement log as Reports → Material (which stays view-only).
 ## 6. Workshop, Sold Out and Move
 
 ### Workshop tabs
-- **📦 Standard** — shows only the products you prepared. **☰ List / ▦ Large** view. Make standard products (saved as **Stock**; IDs `CH1…` shoe shelf, `CON1…` console, `1A…` others), tick what you want, **send** to the workshop group.
+- **📦 Standard** — shows only the products you prepared. **☰ List / ▦ Large** view. Make standard products (saved as **Stock**; IDs `CH1A…` shoe shelf, `CON1A…` console, `WD1A…` wardrobe and so on — each product type has its own code, see Product IDs), tick what you want, **send** to the workshop group.
 - **🎨 Custom** — same List / Large view; each product has **⬆️ Move to standard**. Prepare all the info of a one-off product (photo, name, type, measurement, colour, quantity, handle, note) and send it to the group.
 - **📋 Orders ↗** — opens the customer data page; orders are sent from **Move ➜** there.
 - **📤 Sent** — the log of everything posted (ok / failed with the reason), showing only what was sent **from now**; **🔄 Start from now** hides older lines (nothing is deleted). Month end clears this log.
@@ -280,3 +280,6 @@ Home → **Driver**. Holds finished order products (Delivery Type "By Ambar Deli
 3. The driver presses **✅ Delivered** → the product leaves the section and is posted in the Delivered topic.
 4. Sold Out products: choose *By Ambar Delivery* when marking them sold (or ✏️ Delivery on the Driver page).
 Main admin: turn on **Driver** for assigned admins in Manage Admins.
+
+### Product IDs (v242)
+Every product type has its own code and its own sequence, with a **letter after the number**: `CH1A, CH2A … CH100A`, then `CH1B … CH100B` … up to `CH100Z` (letters A–Z); when Z is finished it **starts again from `CH1A`** (IDs still in use are skipped). Codes: Shoe shelf `CH`, Console `CON`, Chest drawer `CD`, Centre `CTR`, TV `TV`, Dining `DT`, Coffee `CT`, Wardrobe `WD`, Bed `BD`, Sofa `SF`, Cabinet `CB`, Mirror `MR`, Bookshelf `BS`, Dressing table `DR`, Side table `ST`, Nightstand `NS`, Desk `DK`, Chair `CR`; other types use `OT`. IDs made before v242 (for example `CH4`) are not renamed. Use **Start all new** (Home) if you want every code to begin again from `1A`.
