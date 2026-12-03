@@ -1,3 +1,4 @@
+// v239: anyone in the group topic can Cut / Add from Telegram (no bot / app access needed); their lines are saved in the mini app and wait for the main admin.
 // v238: 📤 Send posts ONLY the ✂️ Cut / ➕ Add buttons (no list); pressing one opens a button wizard in the person's private chat: material type → material → quantity 1-100 → ➕ Add another material → ✅ OK.
 // v237: 📤 Send section — post the material list with ✂️ Cut / ➕ Add buttons in the group topic: Send now, or every day (on / off + time).
 // v236: the main admin's own movements (cut / add / new / edit) are posted in the selected group topic as well.
@@ -137,11 +138,20 @@ function register(app, ctx) {
   const WZ = new Map(); const wkey = (chat, mid) => chat + ":" + mid; // group message → { act, rows:[{id,name,unit,qty}], step, groups, g, page, chat, mid, at }
   const mname = m => m.name + (m.type ? " " + m.type : "");
   const wzGroupList = () => { const r = reports(), g = (r.groups || []).slice(); for (const m of r.materials) if (!g.includes(m.group)) g.push(m.group); return g.filter(x => r.materials.some(m => m.group === x)); };
+  // v239: ANYONE in the selected group topic can press ✂️ Cut / ➕ Add and use the menu — they do NOT need the bot or the mini app.
+  //   The main admin's lines apply at once. Everyone else's lines (app admins and plain Telegram members) are saved in the mini app as waiting requests
+  //   (Material page → Confirmation) and posted in the topic with ✅ Approve / ❌ Reject for the main admin. Nothing reaches the stock before that.
+  const sameGroup = cb => {
+    const g = cg(), c = cb.message?.chat; if (!g || !c) return false;
+    return /^-?\d+$/.test(String(g.chat)) ? String(c.id) === String(g.chat) : String(c.username || "").toLowerCase() === String(g.chat).replace(/^@/, "").toLowerCase();
+  };
   const wzActor = cb => {
-    const from = String(cb.from?.id || ""), name = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Admin";
+    const from = String(cb.from?.id || ""), name = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Telegram user";
+    if (cb.from?.is_bot) return null;
     if (owners().includes(from)) return { name, telegramId: from, role: "owner" };
+    if (!sameGroup(cb)) return null;   // only inside the selected group (the buttons only exist there)
     const ad = adminList().find(x => String(x.telegramId) === from);
-    return ad ? { name: clip(ad.name, 60) || name, telegramId: from, role: "admin", perms: ["material"] } : null;
+    return ad ? { name: clip(ad.name, 60) || name, telegramId: from, role: "admin", perms: ["material"] } : { name: clip(name, 60), telegramId: from, role: "telegram" };
   };
   const wzHead = w => (w.act === "cut" ? "✂️ <b>CUT</b>" : "➕ <b>ADD</b>") + " · 👤 " + esc(w.who || "") + (w.rows.length ? "\n\n" + w.rows.map((x, i) => `${i + 1}. ${esc(x.name)} — ${w.act === "cut" ? "cut " : "+"}${fnum(x.qty)} ${esc(x.unit)}`).join("\n") : "");
   const wzBtns = (...rows) => ({ inline_keyboard: rows.filter(r => r.length) });
@@ -174,7 +184,7 @@ function register(app, ctx) {
   async function openCallback(cb) {
     const answer = (text, alert) => ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     const from = String(cb.from?.id || ""), act = /cut$/.test(cb.data) ? "cut" : "add", a = wzActor(cb);
-    if (!a) { await answer("You do not have access to Material.", true); return true; }
+    if (!a) { await answer("Use these buttons inside the Material group.", true); return true; }
     if (!can(a, act)) { await answer(noRight(act).error, true); return true; }
     if (!reports().materials.length) { await answer("No materials yet.", true); return true; }
     const chat = cb.message?.chat?.id; if (!chat) { await answer("Press the button inside the group.", true); return true; }
@@ -193,7 +203,7 @@ function register(app, ctx) {
     if (!m) return false;
     if (!w || Date.now() - w.at > 3 * 3600 * 1000) { WZ.delete(key); await answer("This menu is old. Press ✂️ Cut or ➕ Add again.", true); return true; }
     if (w.owner !== from) { await answer("This menu belongs to " + w.who + ". Press ✂️ Cut or ➕ Add to open your own.", true); return true; }
-    const a = wzActor(cb); if (!a || !can(a, w.act)) { WZ.delete(key); await answer("You do not have access to Material.", true); return true; }
+    const a = wzActor(cb); if (!a || !can(a, w.act)) { WZ.delete(key); await answer("You do not have access to Material here.", true); return true; }
     w.at = Date.now(); const k = m[1], arg = m[2];
     if (k === "x") { WZ.delete(key); await ctx.tgApi.call("editMessageText", { chat_id: w.chat, message_id: w.mid, text: (w.act === "cut" ? "✂️ CUT" : "➕ ADD") + " · 👤 " + w.who + " — ❌ Cancelled.", reply_markup: { inline_keyboard: [] } }).catch(() => {}); await answer("Cancelled"); return true; }
     if (k === "back") { w.step = w.step === "qty" ? "mat" : w.step === "mat" ? "type" : w.rows.length ? "review" : "type"; if (w.step === "mat" && w.groups.length < 2) w.step = w.rows.length ? "review" : "type"; }
