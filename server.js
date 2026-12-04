@@ -1949,7 +1949,8 @@ const NOTIFY_GROUPS_FILE = path.join(__dirname, "data", "notify-groups.json");
 //       They are posted ONLY from a connected admin's own Telegram account (user session) — never by the bot.
 let notifyGroups = { order: null, rate: null, paid: null, decision: null, byAdmin: {} };
 const NOTIFY_KINDS = ["order", "rate", "paid", "decision"];
-const USER_KINDS = ["paid", "decision"]; // kinds that are posted from the admin's own account
+const USER_KINDS = ["paid", "decision"]; // kinds that are posted from the admin's own account (each needs its own unique topic)
+const OWN_KINDS = ["rate", ...USER_KINDS]; // v255: the rating group is ALSO posted from the admin's own Telegram account, never by the bot
 const groupScope = a => ""; // v201: ONE set of groups for everybody — the ones the main admin assigned (per-admin groups from v195 are no longer used)
 const groupsOf = a => { const k = groupScope(a); return k ? (notifyGroups.byAdmin[k] || { order: null, rate: null }) : notifyGroups; };
 // which group an order's message goes to: the group of the admin who created the order, else the main admin's group
@@ -2050,7 +2051,10 @@ const decisionTopicText = (o, lead, comment) => `${lead}\n${orderBrief(o)}${comm
 const paidTopicText = (o, by) => `💰 <b>PAID IN FULL</b>\n${orderBrief(o)}${by ? "\n<b>Recorded by:</b> " + esc(by) : ""}\n<b>Time:</b> ${esc(new Date(o.paidFullAt || Date.now()).toISOString().replace("T", " ").slice(0, 16))} UTC`;
 function notifyRatingText(order, text) { // customer ratings → the assigned RATING group
   const g = groupFor(order, "rate");
-  if (g) return safely("Rating group notification", () => postToGroup(g, text));
+  if (g) return safely("Rating group notification (own account)", async () => { // v255: from the admin's OWN Telegram account (user session), never by the bot
+    try { await postToGroupAsUser(g, text); }
+    catch (e) { const why = userGroupError(e); console.warn("Rating message NOT posted (own account only, never the bot):", why); if (order) order.ratePostError = why; }
+  });
   console.warn("Rating message NOT sent: no rating group is assigned (Home → Telegram groups)."); // v193: never the admins' private bot chats
   return Promise.resolve();
 }
@@ -2513,17 +2517,17 @@ app.post("/api/notify-groups/set", async (req, res) => {
   const typed = pick ? Number(pick.topic) : Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic
   const topic = typed > 1 ? typed : (pl.nums.length ? pl.nums[0] : 0);
   let title = "";
-  if (USER_KINDS.includes(kind)) { // v232: own-account topics — checked with the admin's own Telegram account, the bot is not needed
+  if (OWN_KINDS.includes(kind)) { // v232: own-account topics — checked with the admin's own Telegram account, the bot is not needed
     const acc = tgAccountOfActor(req.actor);
     if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Connect it first (Settings → Connect my Telegram, QR): this topic is posted from your account, never by the bot." });
     try { const t = await tgTopicsOf(acc, pl.chat); title = t.title; if (/^-?\d+$/.test(pl.chat) === false) { const ent = await userEntity(acc, { chat: pl.chat }); pl.chat = "-100" + String(ent.id).replace(/^-100/, ""); }
-      if (t.forum && !(topic > 1)) return res.json({ ok: false, error: "This group has topics. Choose a topic (or create a new one) so this notice has its own unique topic." });
+      if (kind !== "rate" && t.forum && !(topic > 1)) return res.json({ ok: false, error: "This group has topics. Choose a topic (or create a new one) so this notice has its own unique topic." });
       if (t.forum && topic > 1 && !t.topics.some(x => x.id === topic)) return res.json({ ok: false, error: "That topic does not exist in this group. Choose the topic again." });
     } catch (e) { return res.json({ ok: false, error: userGroupError(e) }); }
   } else {
     try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return res.json({ ok: false, error: groupError(e) }); }
   }
-  const scope = groupScope(req.actor), saved = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle, by: USER_KINDS.includes(kind) ? req.actor?.telegramId : "" });
+  const scope = groupScope(req.actor), saved = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle, by: OWN_KINDS.includes(kind) ? req.actor?.telegramId : "" });
   if (USER_KINDS.includes(kind)) { // v232: every dedicated topic must be UNIQUE — never the same group topic as another assigned notice
     const clash = NOTIFY_KINDS.filter(k => k !== kind && notifyGroups[k] && groupKey(notifyGroups[k]) === groupKey(saved) && Number(notifyGroups[k].topic || 0) === Number(saved.topic || 0))[0];
     if (clash) return res.json({ ok: false, error: `This topic is already used for ${KIND_NAMES[clash]}. Choose a different topic — each notice has its own unique topic.` });
@@ -2595,8 +2599,8 @@ app.post("/api/notify-groups/topic-create", async (req, res) => {
 app.post("/api/notify-groups/test", async (req, res) => {
   const kind = NOTIFY_KINDS.includes(String(req.body?.kind || "")) ? String(req.body.kind) : "order";
   const g = groupsOf(req.actor)[kind]; if (!g) return res.json({ ok: false, error: "Choose the group first." });
-  if (USER_KINDS.includes(kind)) { // v232: sent from the admin's own account
-    try { const acc = await postToGroupAsUser(g, `✅ <b>AMBAR Furniture</b> — this topic is connected for <b>${kind === "paid" ? "💰 Paid in full" : "✅ Confirmed / ❌ Rejected"}</b> order notices.`); res.json({ ok: true, message: `✅ Test message sent to ${groupLabel(g)} from ${acc.label || "your Telegram account"}.` }); }
+  if (OWN_KINDS.includes(kind)) { // v232: sent from the admin's own account
+    try { const acc = await postToGroupAsUser(g, kind === "rate" ? `✅ <b>AMBAR Furniture</b> — this group is connected for <b>⭐ Customer Rating</b> messages.` : `✅ <b>AMBAR Furniture</b> — this topic is connected for <b>${kind === "paid" ? "💰 Paid in full" : "✅ Confirmed / ❌ Rejected"}</b> order notices.`); res.json({ ok: true, message: `✅ Test message sent to ${groupLabel(g)} from ${acc.label || "your Telegram account"}.` }); }
     catch (e) { res.json({ ok: false, error: userGroupError(e) }); }
     return;
   }
@@ -2618,20 +2622,20 @@ async function groupConnection(g) {
   } catch (e) { return { state: "bad", text: groupError(e) }; }
 }
 // v232: live spot for an own-account topic — can the connected admin account see the group and does the topic exist?
-async function userGroupConnection(g) {
-  if (!g) return { state: "none", text: "Not assigned (notices go to the order group)" };
+async function userGroupConnection(g, kind) {
+  if (!g) return { state: "none", text: kind === "rate" ? "Not assigned (no rating message is sent)" : "Not assigned (notices go to the order group)" };
   const acc = userAccountFor(g);
   if (!acc) return { state: "bad", text: "No Telegram account connected — nothing is posted (never by the bot)", title: groupLabel(g) };
   try {
     const t = await tgTopicsOf(acc, groupKey(g).replace(/^@/, ""));
     if (t.forum && g.topic > 1 && !t.topics.some(x => x.id === g.topic)) return { state: "bad", text: "That topic no longer exists", title: t.title };
-    if (t.forum && !(g.topic > 1)) return { state: "warn", text: "Group has topics — choose its own topic", title: t.title };
+    if (kind !== "rate" && t.forum && !(g.topic > 1)) return { state: "warn", text: "Group has topics — choose its own topic", title: t.title };
     return { state: "ok", text: `Connected (posts from ${acc.label || "your account"})`, title: t.title };
   } catch (e) { return { state: "bad", text: userGroupError(e), title: groupLabel(g) }; }
 }
 app.get("/api/notify-groups/status", async (req, res) => {
   const mine = groupsOf(req.actor);
-  const [order, rate, paid, decision] = await Promise.all([groupConnection(mine.order), groupConnection(mine.rate), userGroupConnection(mine.paid), userGroupConnection(mine.decision)]);
+  const [order, rate, paid, decision] = await Promise.all([groupConnection(mine.order), userGroupConnection(mine.rate, "rate"), userGroupConnection(mine.paid), userGroupConnection(mine.decision)]);
   res.json({ ok: true, order, rate, paid, decision, at: new Date().toISOString() });
 });
 app.post("/api/notify-groups/clear", async (req, res) => {
