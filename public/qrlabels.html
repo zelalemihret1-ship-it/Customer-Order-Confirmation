@@ -190,7 +190,8 @@ main{padding-bottom:184px}
   <div id="maker" hidden>
     <div class="seg"><button type="button" id="tabO" class="on">🧾 Orders</button><button type="button" id="tabP">🛋 Readymade</button><button type="button" id="tabS">⚙ QR settings</button></div>
     <div class="seg" id="seg2"><button type="button" id="gU" class="on">🆕 Unprinted <span id="nU"></span></button><button type="button" id="gP">✅ Printed <span id="nP"></span></button></div>
-    <div class="card pout" id="poCard">
+    <button class="btn sec" type="button" id="poBtn" aria-expanded="false" style="width:100%;justify-content:space-between;margin-bottom:14px;padding:14px 16px;font-size:15px;border-radius:16px"><span>🖨 Print output</span><span><b id="poBtnName" style="color:var(--brand2)"></b> <span id="poArrow">▾</span></span></button>
+    <div class="card pout" id="poCard" hidden>
       <div class="phd"><h2>🖨 Print output</h2><span class="pill ok" id="poName"></span></div>
       <div class="otiles" id="otiles"></div>
       <div class="prow">
@@ -233,7 +234,7 @@ const cfgOf=(kind,cfg)=>{const c=cfg||SET.print;const a=c&&c[kind==="order"?"ord
 // 5 print outputs you can choose from
 const OUTS=[["std","Standard"],["cmp","Compact"],["qr","QR only"],["ink","Ink saver"],["big","Big text"]];
 const OUT_ICON={"std": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M1 4a3 3 0 0 1 3-3h48a3 3 0 0 1 3 3v4H1z\" fill=\"currentColor\"/><rect x=\"5\" y=\"12\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M23 14h27M23 19h27M23 24h18M1 29.5h54\" stroke=\"currentColor\" stroke-width=\"1.6\"/></svg>", "cmp": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"6\" width=\"21\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M31 11h20M31 17h20M31 23h13\" stroke=\"currentColor\" stroke-width=\"1.8\"/></svg>", "qr": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"18\" y=\"4.5\" width=\"20\" height=\"19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M20 28.5h16\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>", "ink": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M1 9h54M1 29.5h54\" stroke=\"currentColor\" stroke-width=\"1.4\"/><rect x=\"5\" y=\"12.5\" width=\"14\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M23 15h27M23 20h27M23 25h18\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>", "big": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"11\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M22 11h28M22 18h28M22 25h20\" stroke=\"currentColor\" stroke-width=\"3.4\"/></svg>"};
-let OUT="std";try{const v=localStorage.getItem("qrOut");if(OUTS.some(o=>o[0]===v))OUT=v;}catch{}
+let PO_OPEN=false,OUT="std";try{const v=localStorage.getItem("qrOut");if(OUTS.some(o=>o[0]===v))OUT=v;}catch{}
 function linesOf(l,cfg,out){
   out=out||OUT;
   if(out==="qr"){const v=l.kind==="order"?(l.productId||l.orderId):l.productId;return v?[{value:String(v),b:true,c:1}]:[];}
@@ -406,7 +407,7 @@ async function setPrinted(L,val){try{const d=await (await fetch("/api/qr/printed
 $("btnMark").onclick=()=>{const L=chosen();if(L.length)setPrinted(L,GRP!=="pr");};
 function tab(t){TAB=t;SHOW=40;SEL.clear();const st=t==="settings";
   $("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t==="products");$("tabS").classList.toggle("on",st);
-  $("seg2").hidden=$("listCard").hidden=$("bar").hidden=$("poCard").hidden=st;$("settings").hidden=!st;
+  $("seg2").hidden=$("listCard").hidden=$("bar").hidden=$("poBtn").hidden=st;$("poCard").hidden=st||!PO_OPEN;$("settings").hidden=!st;
   if(st)openSettings();else draw();}
 $("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");$("tabS").onclick=()=>tab("settings");
 const pngName=(l,sz)=>"label-"+String(l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_")+"-"+sz.w+"x"+sz.h+"mm.png";
@@ -445,7 +446,8 @@ function prevOut(){const el=$("poPrev");if(!el||el.offsetParent===null)return;
   el.innerHTML='<div class="pv" style="padding:0">'+labelHtml(l,sz)+'</div>';fitLabels(el);}
 function drawOuts(){
   $("otiles").innerHTML=OUTS.map(o=>'<button type="button" data-o="'+o[0]+'" class="'+(o[0]===OUT?"on":"")+'" aria-pressed="'+(o[0]===OUT)+'">'+OUT_ICON[o[0]]+'<span>'+o[1]+'</span></button>').join("");
-  $("poName").textContent=(OUTS.find(o=>o[0]===OUT)||OUTS[0])[1];prevOut();}
+  $("poName").textContent=$("poBtnName").textContent=(OUTS.find(o=>o[0]===OUT)||OUTS[0])[1];prevOut();}
+$("poBtn").onclick=()=>{PO_OPEN=!PO_OPEN;$("poCard").hidden=!PO_OPEN;$("poArrow").textContent=PO_OPEN?"▴":"▾";$("poBtn").setAttribute("aria-expanded",PO_OPEN);prevOut();};
 $("otiles").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(!b)return;OUT=b.dataset.o;try{localStorage.setItem("qrOut",OUT);}catch{}drawOuts();});
 $("lay").addEventListener("change",prevOut);["szW","szH"].forEach(id=>$(id).addEventListener("input",prevOut));
 $("btnAll").onclick=()=>{const q=$("q").value.trim().toLowerCase();items().filter(l=>!q||hay(l).includes(q)).forEach(l=>SEL.add(l.key));draw();};
