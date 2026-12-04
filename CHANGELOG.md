@@ -1,5 +1,17 @@
 # AMBAR Furniture — Changelog
 
+## v253 — Swipe between tabs on every page (All → Pending → … and back)
+- **On every page with tabs or filter chips, swipe left / right to go to the next / previous tab** — e.g. Orders view: All → Pending → Confirmed → Rejected → Follow-up, and back the other way. Also works in Customers, Stories, Products, Workshop, Reports, Delivery, Driver, Rating, Greeting and QR Labels. The content slides, a small label shows where you are going, and the active tab scrolls into view.
+- **At the first / last tab on Orders, Customers or Stories, the swipe continues to the next main page** (as in v248). On other pages it only stretches a little and springs back.
+- Safe by design: only real tab groups are used (every button is a tab and exactly one is active). Form choice chips (rejection reason, products of interest, text inserts, admin chips) are never touched. Vertical scrolling, sideways-scrolling rows, fields you are typing in, and open panels are left alone. Works with a finger and with a mouse drag on PC.
+- A finger can now also swipe on the empty space under a short page.
+- Files: `public/app.js`, cache version `?v=253` on all pages.
+
+## v252 — Orders view: filter by Sales · product stage
+- **Quick → Orders** now has a **👤 Sales** drop-down (with the number of orders for each person); the status chips count only the chosen person's orders. Sales = the customer's sales person (or who created the order).
+- Every order shows the **stage of its product(s)**: 📝 Not sent to workshop yet · 🛠 In workshop · 🎨 In finishing · 📦 In stock · 🔴 Sold out (with ×N when an order has several pieces). The details sheet lists each product ID with its own stage, plus the Sales name.
+- Files: `server.js` (new read-only `GET /api/orders/view`), `public/orderview.html`.
+
 ## v251 — QR settings: ✨ Additional features (many, bold) · modern look
 - **New ✨ Additional features card** at the top of QR Labels → ⚙ QR settings. **➕ Add feature** adds one; **📝 Add many at once** adds a whole list (one per line; duplicates are skipped). Up to 60. Each one can be shown / hidden, arranged ▲ ▼, edited ✎, deleted 🗑 and set to **B**old with one tap.
 - They show on the scanned page as a ✔ list (new section "✨ Additional features", can be hidden or moved like the other sections).
