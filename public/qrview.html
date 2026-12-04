@@ -20,6 +20,9 @@ main{max-width:640px;margin:-20px auto 0;padding:0 14px 40px;position:relative}
 .txt{white-space:pre-wrap;line-height:1.6;font-size:15px}.txt.b,.kv dd.b{font-weight:900}
 .fl{list-style:none;margin:0;padding:0;display:grid;gap:10px}.fl li{display:flex;gap:11px;align-items:flex-start;font-size:15px;line-height:1.4}
 .fl li i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#e2f5ea;color:#17824c;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:none;margin-top:1px}.fl li span.b{font-weight:900}
+.big.nb{font-weight:500}.kv dd a{color:var(--brand2);text-decoration:none;border-bottom:1.5px solid rgba(23,96,75,.3)}
+.acts{display:flex;gap:8px;margin-top:4px}.acts button{flex:1;border:0;border-radius:14px;padding:13px 8px;font:inherit;font-weight:800;font-size:14px;background:#e9f0ed;color:var(--brand);cursor:pointer}.acts button:active{transform:scale(.97)}
+@media print{header{border-radius:0;box-shadow:none}.acts{display:none}.card{box-shadow:none}}
 .err{background:#fde8e6;color:#b3261e;border-radius:14px;padding:14px;font-weight:600}
 </style>
 </head>
@@ -28,24 +31,26 @@ main{max-width:640px;margin:-20px auto 0;padding:0 14px 40px;position:relative}
 <main id="m"><div class="card">Loading…</div></main>
 <script>
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd'+(x[2]?' class="b"':'')+'>'+eh(x[1])+'</dd>').join("")+'</dl>';
-const feat=s=>{const it=(s.fields||[]).filter(f=>f.custom&&f.text);return it.length?'<div class="card"><h2>✨ Additional features</h2><ul class="fl">'+it.map(f=>'<li><i>✔</i><span'+(f.bold?' class="b"':'')+'>'+eh(f.text)+'</span></li>').join("")+'</ul></div>':"";};
+const val=(k,v)=>{const t=String(v==null?"":v);
+  if(k==="phone"||k==="additionalPhone"){const d=t.replace(/[^\d+]/g,"");return d.replace(/\D/g,"").length>=6?'<a href="tel:'+eh(d)+'">'+eh(t)+'</a>':eh(t);}
+  if(k==="username"&&/^@?[A-Za-z0-9_]{4,}$/.test(t))return '<a href="https://t.me/'+eh(t.replace(/^@/,""))+'" target="_blank" rel="noopener">'+eh(t)+'</a>';
+  return eh(t);};
+const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd'+(x[2]?' class="b"':'')+'>'+val(x[3],x[1])+'</dd>').join("")+'</dl>';
 // v231: the sections, their order and which ones are visible are decided by the main admin (QR Labels → ⚙ QR settings). The server sends d.layout.
-const desc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div class="txt">'+eh(t)+'</div>':'<div style="color:#6b7680">No description written yet.</div>')+'</div>';
+const desc=(t,b)=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div class="txt'+(b?' b':'')+'">'+eh(t)+'</div>':'<div style="color:#6b7680">No description written yet.</div>')+'</div>';
 const photo=u=>u?'<div class="card" style="padding:10px"><img class="photo" style="margin:0" src="'+eh(u)+'" alt="Product photo" onerror="this.parentNode.remove()"></div>':"";
-const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!(f.custom&&f.bold)]); // rows in the order chosen by the admin
+const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!f.bold,f.custom?"":f.k]); // rows in the order chosen by the admin
 function render(d){
   const p=d.product,cu=d.customer,o=d.order;let h="";
   for(const s of (d.layout||[])){
     if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div class="txt'+(s.bold?' b':'')+'">'+eh(s.text)+'</div></div>';continue;}
-    if(s.k==="features"){h+=feat(s);continue;}
     if(s.k==="photo")h+=photo(d.photo);
-    else if(s.k==="product"&&p){const big=(s.fields||[]).some(f=>f.k==="productId");h+='<div class="card">'+(big?'<p class="big">'+eh(p.productId)+'</p>':"")+KV(FV(s,p,"productId"))+'</div>';}
+    else if(s.k==="product"&&p){const pf=(s.fields||[]).find(f=>f.k==="productId");h+='<div class="card">'+(pf?'<p class="big'+(pf.bold?"":" nb")+'">'+eh(p.productId)+'</p>':"")+KV(FV(s,p,"productId"))+'</div>';}
     else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer</h2>'+KV(FV(s,cu))+'</div>';
     else if(s.k==="order"&&o)h+='<div class="card"><h2>🧾 Order</h2>'+KV(FV(s,o))+'</div>';
-    else if(s.k==="description")h+=desc(d.description);
+    else if(s.k==="description")h+=desc(d.description,s.bold);
   }
-  return h||'<div class="card" style="color:#6b7680">Nothing to show.</div>';
+  return (h||'<div class="card" style="color:#6b7680">Nothing to show.</div>')+'<div class="acts"><button type="button" id="cp">📋 Copy link</button><button type="button" id="pr">🖨 Print page</button></div>';
 }
 (async()=>{
   const seg=location.pathname.split("/").filter(Boolean),c=decodeURIComponent(seg[1]||""),s=decodeURIComponent(seg[2]||"");
@@ -55,6 +60,9 @@ function render(d){
     if(!d.ok){m.innerHTML='<div class="err">'+eh(d.error||"Could not open this label.")+'</div>';return;}
     document.getElementById("sub").textContent=d.type==="order"?"Order "+(d.orderId||""):"Product "+(d.productId||"");
     m.innerHTML=render(d);
+    const cp=document.getElementById("cp"),pr=document.getElementById("pr");
+    if(pr)pr.onclick=()=>window.print();
+    if(cp)cp.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(location.href);ok=true;}catch(e){try{const t=document.createElement("textarea");t.value=location.href;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove();}catch(e2){}}cp.textContent=ok?"✅ Copied":"Could not copy";setTimeout(()=>{cp.textContent="📋 Copy link";},1800);};
   }catch(e){m.innerHTML='<div class="err">Could not reach the server. Try again.</div>';}
 })();
 </script>
