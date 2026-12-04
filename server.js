@@ -3229,6 +3229,22 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
 // ── Edit an existing order (✏️ button in the admin bot). The Google Sheet row of the SAME order is updated, never a new row. ──
 const EDITABLE_FIELDS = ["orderId", "product", "length", "width", "height", "material", "color", "style", "design", "handle", "door", "partition", "drawer", "additionalFeatures",
   "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate", "deliveryTime", "productModel"];
+// v252: Orders view (Quick → Orders): every order with its SALES person and the STAGE of its product(s) — Not sent · In workshop · In finishing · In stock · Sold out
+app.get("/api/orders/view", async (req, res) => {
+  try {
+    await supabaseReady; if (supabase) await loadOrders();
+    const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p]));
+    const custs = new Map((callersDb.list || []).map(c => [String(c.id), c]));
+    const list = orders.map(o => {
+      const c = custs.get(String(o.customerId || ""));
+      const pieces = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)
+        .map(p => ({ code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
+      const out = Object.fromEntries([...EDITABLE_FIELDS, "id", "photo", "cardImage", "status", "createdAt", "createdByName"].map(k => [k, o[k] ?? ""]));
+      return { ...out, paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces };
+    });
+    res.json({ ok: true, orders: list });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
 app.get("/api/orders/models", (req, res) => { try { res.json({ ok: true, models: workshopModule.standardModels() }); } catch (e) { res.json({ ok: true, models: [] }); } }); // v193l: Standard products for the Product model picker
 app.get("/api/orders/:id", async (req, res) => {
   try {
