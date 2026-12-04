@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=253">
+<link rel="stylesheet" href="/app.css?v=254">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -129,6 +129,47 @@ input[type=text]:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 
 .fl li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4}
 .fl li i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:none;margin-top:1px}
 .fl li span.b{font-weight:900}
+
+/* ── v254: print output (5 styles) · bold choice everywhere · cleaner look ── */
+main{padding-bottom:184px}
+.row{padding:12px 6px;border-radius:14px;transition:background .15s}.row:has(input:checked){background:#eef7f3}
+.row .t{font-size:15px}
+.pout{padding:14px}
+.phd{display:flex;align-items:center;gap:10px;margin-bottom:12px}.phd h2{margin:0;flex:1;font-size:16px}
+.otiles{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.otiles button{border:1.5px solid var(--line);background:#fbfcfd;border-radius:14px;padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;color:#4a6159;font:inherit;font-size:11px;font-weight:800;line-height:1.15;text-align:center;transition:all .15s}
+.otiles button svg{width:100%;max-width:56px;height:auto;display:block}
+.otiles button.on{border-color:var(--brand2);background:#e7f3ee;color:var(--brand);box-shadow:0 0 0 3px rgba(23,96,75,.14)}
+.otiles button:active{transform:scale(.96)}
+.prow{display:grid;grid-template-columns:1fr 96px;gap:10px;margin-top:12px}
+.fld span.fl2{display:block;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}
+.fld select,.fld input{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:10px 11px;font-size:14.5px;background:#fbfcfd;font-family:inherit;color:var(--ink);outline:none}
+.fld select:focus,.fld input:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,96,75,.13)}
+.poprev{margin-top:12px;background:#eef2f0;border-radius:14px;padding:12px;display:flex;justify-content:center;overflow:auto;max-height:360px}
+.bar{border:0;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgba(16,24,40,.16)}
+.bar .in{flex-direction:column;align-items:stretch;gap:9px;flex-wrap:nowrap}
+.bar .r1{display:flex;align-items:center;gap:6px}.bar .r1 .n{flex:1;font-size:13.5px;min-width:0}
+.lnk{border:0;background:#e9f0ed;color:var(--brand);font:inherit;font-weight:800;font-size:12px;border-radius:999px;padding:7px 12px;cursor:pointer}.lnk:active{transform:scale(.96)}
+.bar .r2{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.bar .r2 .btn{padding:12px 2px;font-size:12.5px;white-space:nowrap;border-radius:13px;box-shadow:none}
+.bar .r2 .btn:not(.sec){box-shadow:0 6px 16px rgba(15,61,48,.28)}
+.pchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+/* printed label: Bold off */
+.lab .nm.nb,.lab .id b.nb{font-weight:400}.lab .pid.nb{font-weight:500}
+/* print output styles */
+.lab.o-ink .top{background:#fff;color:#000;border-bottom:calc(.4mm*var(--k,1)) solid #000}.lab.o-ink .foot{border-top-width:calc(.4mm*var(--k,1))}
+.lab.o-qr .tx,.lab.o-qr .id{text-align:center;justify-content:center}.lab.o-qr .id b{font-size:calc(11pt*var(--k,1)*var(--t,1))}
+/* settings: one block at a time */
+.schips{display:flex;gap:4px;background:#e3e9e6;border-radius:16px;padding:4px;margin-bottom:14px}
+.schips button{flex:1;border:0;background:transparent;border-radius:12px;padding:11px 3px;font:inherit;font-weight:800;font-size:12.5px;color:#3d5a50;cursor:pointer;transition:all .18s}
+.schips button.on{background:#fff;color:var(--brand);box-shadow:0 4px 12px rgba(15,61,48,.16)}
+.shd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.shd h2{flex:1;margin:0}
+.shd .cnt{font-size:11.5px;font-weight:800;background:#e7f3ee;color:var(--brand2);border-radius:999px;padding:4px 10px}
+.sact{display:flex;gap:7px;margin-bottom:6px}
+.srow .nt{font-weight:500;font-size:14px}.srow .nt.b{font-weight:900}
+.srow .nmb{font-weight:500}
+.srow .sb button.bb{width:36px}
+.srow .sb button.bb.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 @media print{
   body{background:#fff}header,main,.bar,.ov{display:none!important}
   #printArea{display:block}
@@ -149,9 +190,18 @@ input[type=text]:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 
   <div id="maker" hidden>
     <div class="seg"><button type="button" id="tabO" class="on">🧾 Orders</button><button type="button" id="tabP">🛋 Readymade</button><button type="button" id="tabS">⚙ QR settings</button></div>
     <div class="seg" id="seg2"><button type="button" id="gU" class="on">🆕 Unprinted <span id="nU"></span></button><button type="button" id="gP">✅ Printed <span id="nP"></span></button></div>
+    <div class="card pout" id="poCard">
+      <div class="phd"><h2>🖨 Print output</h2><span class="pill ok" id="poName"></span></div>
+      <div class="otiles" id="otiles"></div>
+      <div class="prow">
+        <label class="fld"><span class="fl2">Label size</span><select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option><optgroup label="More sticker sizes"><option value="s:50x30">Sticker 50×30 mm</option><option value="s:60x40">Sticker 60×40 mm</option><option value="s:80x50">Sticker 80×50 mm</option><option value="s:100x50">Sticker 100×50 mm</option><option value="s:100x70">Sticker 100×70 mm</option><option value="s:100x150">Sticker 100×150 mm</option></optgroup><option value="other">Other — type the size…</option></select></label>
+        <label class="fld"><span class="fl2">Copies</span><input type="number" id="copies" min="1" max="50" step="1" inputmode="numeric" value="1"></label>
+      </div>
+      <span id="szOther" style="display:none;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-top:10px"><input class="num" type="number" id="szW" min="20" max="300" step="1" inputmode="decimal" placeholder="width" style="width:90px"> × <input class="num" type="number" id="szH" min="20" max="300" step="1" inputmode="decimal" placeholder="height" style="width:90px"> mm</span>
+      <div class="poprev" id="poPrev"></div>
+    </div>
     <div class="card" id="listCard" style="padding:12px">
       <input type="text" id="q" placeholder="🔎 Search name, customer ID, order ID, product ID…" autocomplete="off">
-      <p class="hint" id="how"></p>
       <div id="list"></div>
       <div class="empty" id="more" hidden><button class="btn sec sm" type="button" id="moreBtn">Show more</button></div>
     </div>
@@ -160,19 +210,15 @@ input[type=text]:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 
 </main>
 
 <div class="bar" id="bar" hidden><div class="in">
-  <span class="n" id="cnt">0 selected</span>
-  <select id="lay" aria-label="Print layout"><option value="sticker">Sticker 70×40 mm</option><option value="sheet">A4 sheet</option><optgroup label="More sticker sizes"><option value="s:50x30">Sticker 50×30 mm</option><option value="s:60x40">Sticker 60×40 mm</option><option value="s:80x50">Sticker 80×50 mm</option><option value="s:100x50">Sticker 100×50 mm</option><option value="s:100x70">Sticker 100×70 mm</option><option value="s:100x150">Sticker 100×150 mm</option></optgroup><option value="other">Other — type the size…</option></select>
-  <span id="szOther" style="display:none;align-items:center;gap:5px;font-size:13px;font-weight:700"><input class="num" type="number" id="szW" min="20" max="300" step="1" inputmode="decimal" placeholder="width"> × <input class="num" type="number" id="szH" min="20" max="300" step="1" inputmode="decimal" placeholder="height"> mm</span>
-  <button class="btn sec sm" type="button" id="btnMark" disabled>✔ Mark printed</button>
-  <button class="btn sec sm" type="button" id="btnImg" disabled>🖼 Save image</button>
-  <button class="btn sm" type="button" id="btnPrint" disabled>🖨 Print</button>
+  <div class="r1"><span class="n" id="cnt">0 selected</span><button class="lnk" type="button" id="btnAll">Select all</button><button class="lnk" type="button" id="btnNone">Clear</button></div>
+  <div class="r2"><button class="btn sec" type="button" id="btnPrev" disabled>👁 Preview</button><button class="btn sec" type="button" id="btnMark" disabled>✔ Printed</button><button class="btn sec" type="button" id="btnImg" disabled>🖼 Image</button><button class="btn" type="button" id="btnPrint" disabled>🖨 Print</button></div>
 </div></div>
 
 <div class="ov" id="ov"><div class="box"><div id="ovBody"></div><div style="margin-top:10px"><button class="btn sec" type="button" id="ovX">Close</button></div></div></div>
 <div id="printArea"></div>
 
 <script src="/qrcode.js?v=212"></script>
-<script src="/app.js?v=253"></script>
+<script src="/app.js?v=254"></script>
 <script>
 const $=id=>document.getElementById(id);
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -180,19 +226,25 @@ const say=(t,k)=>{const m=$("msg");m.className="msg "+(k||"bad");m.textContent=t
 let DATA={orders:[],readymade:[]},TAB="orders",SEL=new Set(),SHOW=40;
 const qrSvg=(link,quiet)=>{try{return QRMini.svg(link,{quiet:quiet==null?1:quiet});}catch(e){return '<div style="font-size:10px;padding:4px">QR too long</div>';}};
 
-// ── one label: its LINES (which ones, and in which order) come from ⚙ QR settings ──
-// label size (mm): the two original layouts stay 70×40; more sizes, or "Other" typed by you
+// ── one label: its LINES (which ones, bold or not, in which order) come from ⚙ QR settings; its DESIGN comes from 🖨 Print output ──
 let SET={print:{order:[],product:[]}};
 const DEFPRINT={order:[["name",1],["customerId",1],["orderId",1],["productId",1]],product:[["productId",1]]};
-const cfgOf=(kind,cfg)=>{const c=cfg||SET.print;const a=c&&c[kind==="order"?"order":"product"];return a&&a.length?a:DEFPRINT[kind==="order"?"order":"product"].map(x=>({k:x[0],on:!!x[1]}));};
-function linesOf(l,cfg){
-  const out=[];
+const cfgOf=(kind,cfg)=>{const c=cfg||SET.print;const a=c&&c[kind==="order"?"order":"product"];return a&&a.length?a:DEFPRINT[kind==="order"?"order":"product"].map(x=>({k:x[0],on:!!x[1],bold:true}));};
+// 5 print outputs you can choose from
+const OUTS=[["std","Standard"],["cmp","Compact"],["qr","QR only"],["ink","Ink saver"],["big","Big text"]];
+const OUT_ICON={"std": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M1 4a3 3 0 0 1 3-3h48a3 3 0 0 1 3 3v4H1z\" fill=\"currentColor\"/><rect x=\"5\" y=\"12\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M23 14h27M23 19h27M23 24h18M1 29.5h54\" stroke=\"currentColor\" stroke-width=\"1.6\"/></svg>", "cmp": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"6\" width=\"21\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M31 11h20M31 17h20M31 23h13\" stroke=\"currentColor\" stroke-width=\"1.8\"/></svg>", "qr": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"18\" y=\"4.5\" width=\"20\" height=\"19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M20 28.5h16\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>", "ink": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M1 9h54M1 29.5h54\" stroke=\"currentColor\" stroke-width=\"1.4\"/><rect x=\"5\" y=\"12.5\" width=\"14\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M23 15h27M23 20h27M23 25h18\" stroke=\"currentColor\" stroke-width=\"1.4\"/></svg>", "big": "<svg viewBox=\"0 0 56 34\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"54\" height=\"32\" rx=\"3\" fill=\"#fff\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"11\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M22 11h28M22 18h28M22 25h20\" stroke=\"currentColor\" stroke-width=\"3.4\"/></svg>"};
+let OUT="std";try{const v=localStorage.getItem("qrOut");if(OUTS.some(o=>o[0]===v))OUT=v;}catch{}
+function linesOf(l,cfg,out){
+  out=out||OUT;
+  if(out==="qr"){const v=l.kind==="order"?(l.productId||l.orderId):l.productId;return v?[{value:String(v),b:true,c:1}]:[];}
+  const res=[];
   for(const f of cfgOf(l.kind,cfg)){
     if(!f.on)continue;
-    if(f.custom){if(f.text)out.push({label:f.label||"",value:f.text});continue;}
+    const b=f.bold!==false;
+    if(f.custom){if(f.text)res.push({label:f.label||"",value:f.text,b});continue;}
     let lab="",v="",note="";
     if(l.kind==="order"){
-      if(f.k==="name"){out.push({big:1,value:l.customerName||"Customer"});continue;}
+      if(f.k==="name"){res.push({big:1,value:l.customerName||"Customer",b});continue;}
       if(f.k==="customerId"){lab="Customer";v=l.customerId;}
       else if(f.k==="orderId"){lab="Order";v=l.orderId;}
       else if(f.k==="productId"){if(l.productId){lab="Product";v=l.productId;}else{lab="Model";v=l.model||"—";note="Product ID: after workshop";}}
@@ -209,23 +261,36 @@ function linesOf(l,cfg){
       else if(f.k==="date"){lab="Date";v=l.date;}
       else if(f.k==="desc"){lab="Info";v=l.desc;}
     }else{
-      if(f.k==="productId"){out.push({big:1,value:l.productId});continue;}
+      if(f.k==="productId"){res.push({big:1,value:l.productId,b});continue;}
       if(f.k==="desc"){lab="Info";v=l.desc;}
     }
-    if(v!==""&&v!=null){out.push({label:lab,value:String(v)});if(note)out.push({note:1,value:note});}
+    if(v!==""&&v!=null){res.push({label:lab,value:String(v),b});if(note)res.push({note:1,value:note});}
   }
-  return out;
+  return res;
 }
 function curSize(){const v=$("lay").value;
   if(v==="other"){const w=parseFloat($("szW").value),h=parseFloat($("szH").value);return{kind:"sticker",w,h,ok:w>=20&&w<=300&&h>=20&&h<=300};}
   if(v.startsWith("s:")){const [w,h]=v.slice(2).split("x").map(Number);return{kind:"sticker",w,h,ok:true};}
   return{kind:v==="sheet"?"sheet":"sticker",w:70,h:40,ok:true};}
-function geo(sz){sz=sz||{w:70,h:40};const k=Math.min(sz.w/70,sz.h/40),pt=sz.w/sz.h<1.1,pad=2.4*k,qs=pt?Math.min(sz.w-2*pad-1,sz.h*.4):Math.min(sz.h*.64,sz.w*.4);return{k,pt,pad,qs};}
-function labelHtml(l,sz,cfg){
-  const g=geo(sz),st=sz&&(sz.w!==70||sz.h!==40)?' style="--lw:'+sz.w+'mm;--lh:'+sz.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"':'',cls=g.pt?'lab pt':'lab',ord=l.kind==="order";
+// label geometry for the chosen print output
+function geo(sz,out){sz=sz||{w:70,h:40};out=out||OUT;const k=Math.min(sz.w/70,sz.h/40),pad=2.4*k;let pt=sz.w/sz.h<1.1,qs,t0=1;
+  if(out==="qr"){pt=true;qs=Math.min(sz.w-2*pad-1,sz.h*.66);}
+  else if(out==="cmp")qs=pt?Math.min(sz.w-2*pad-1,sz.h*.5):Math.min(sz.h*.8,sz.w*.42);
+  else if(out==="big"){t0=1.35;qs=pt?Math.min(sz.w-2*pad-1,sz.h*.32):Math.min(sz.h*.5,sz.w*.3);}
+  else qs=pt?Math.min(sz.w-2*pad-1,sz.h*.4):Math.min(sz.h*.64,sz.w*.4);
+  return{k,pt,pad,qs,t0,top:!(out==="cmp"||out==="qr"),out};}
+function labelHtml(l,sz,cfg,out){
+  out=out||OUT;const g=geo(sz,out),s=sz||{w:70,h:40},ord=l.kind==="order";
+  const st=' style="--lw:'+s.w+'mm;--lh:'+s.h+'mm;--k:'+g.k.toFixed(3)+';--qs:'+g.qs.toFixed(2)+'mm"';
   const qr='<div class="qr">'+qrSvg(l.link,1)+'</div>';
-  const tx=linesOf(l,cfg).map(x=>x.big?(ord?'<div class="nm">'+eh(x.value)+'</div>':'<div class="plab">Product ID</div><div class="pid">'+eh(x.value)+'</div>'):x.note?'<div class="wait">'+eh(x.value)+'</div>':'<div class="id'+(/\s/.test(x.value)||x.value.length>12?' long':'')+'">'+(x.label?'<i>'+eh(x.label)+'</i>':'')+'<b'+(/\s/.test(x.value)||x.value.length>26?'':' class="nw"')+'>'+eh(x.value)+'</b></div>').join("");
-  return '<div class="'+cls+'"'+st+'><div class="top"><b>AMBAR FURNITURE</b><span>'+(ord?"ORDER":"READYMADE")+'</span></div><div class="body">'+qr+'<div class="tx">'+tx+'</div></div><div class="foot">SCAN FOR '+(ord?"ORDER":"PRODUCT")+' DETAILS</div></div>';
+  const tx=linesOf(l,cfg,out).map(x=>{const nb=x.b===false?' nb':'';
+    if(x.big)return ord?'<div class="nm'+nb+'">'+eh(x.value)+'</div>':'<div class="plab">Product ID</div><div class="pid'+nb+'">'+eh(x.value)+'</div>';
+    if(x.note)return '<div class="wait">'+eh(x.value)+'</div>';
+    const lg=/\s/.test(x.value)||x.value.length>12,nw=!(/\s/.test(x.value)||x.value.length>26);
+    return '<div class="id'+(lg?' long':'')+'">'+(x.label?'<i>'+eh(x.label)+'</i>':'')+'<b class="'+(nw?'nw':'')+nb+'">'+eh(x.value)+'</b></div>';}).join("");
+  const top=g.top?'<div class="top"><b>AMBAR FURNITURE</b><span>'+(ord?"ORDER":"READYMADE")+'</span></div>':'';
+  const foot=g.top?'<div class="foot">SCAN FOR '+(ord?"ORDER":"PRODUCT")+' DETAILS</div>':'';
+  return '<div class="lab o-'+out+(g.pt?' pt':'')+'"'+st+' data-t0="'+g.t0+'">'+top+'<div class="body">'+qr+'<div class="tx">'+tx+'</div></div>'+foot+'</div>';
 }
 // v239: long text is never cut — it wraps, and if it still does not fit the label (70×40 mm or any size) the text is made smaller until everything is inside.
 function fitLabels(root){
@@ -234,7 +299,7 @@ function fitLabels(root){
     const cs=getComputedStyle(body),pt=lab.classList.contains("pt"),padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
     const availH=body.clientHeight-padY-(pt&&qr?qr.offsetHeight+(parseFloat(cs.rowGap||cs.gap)||0):0);
     tx.style.overflow="visible";
-    let t=1;lab.style.setProperty("--t","1");
+    let t=parseFloat(lab.dataset.t0)||1;lab.style.setProperty("--t",String(t));
     const over=()=>tx.scrollHeight>availH+1.5||tx.scrollWidth>tx.clientWidth+0.5||[...tx.querySelectorAll("*")].some(e=>e.scrollWidth>e.clientWidth+0.5&&getComputedStyle(e).display!=="inline");
     let guard=0;
     while(over()&&t>0.3&&guard++<40){t=Math.round((t-0.04)*100)/100;lab.style.setProperty("--t",String(t));}
@@ -242,17 +307,18 @@ function fitLabels(root){
   });
 }
 // the same label as a PNG (for printers / label apps that want an image): 10 px per mm (70 × 40 mm = 700 × 400 px = 254 dpi)
-function labelCanvas(l,sz){
-  sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz),k=g.k,ord=l.kind==="order",c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),FF="Arial,Helvetica,sans-serif";
+function labelCanvas(l,sz,out){
+  out=out||OUT;sz=sz||{w:70,h:40};const P=10,W=Math.round(sz.w*P),H=Math.round(sz.h*P),g=geo(sz,out),k=g.k,ord=l.kind==="order",c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d"),FF="Arial,Helvetica,sans-serif";
   const ls_=v=>{try{x.letterSpacing=v+"px";}catch(e){}},rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
-  const bw=Math.max(3,Math.round(4.5*k)),rad=Math.round(16*k),topH=Math.round(52*k),footH=Math.round(36*k);
+  const bw=Math.max(3,Math.round(4.5*k)),rad=Math.round(16*k),topH=g.top?Math.round(52*k):0,footH=g.top?Math.round(36*k):0;
   x.fillStyle="#fff";x.fillRect(0,0,W,H);
   x.save();rr(0,0,W,H,rad);x.clip();
-  x.fillStyle="#000";x.fillRect(0,0,W,topH);
-  x.fillStyle="#fff";x.textBaseline="middle";x.font="800 "+Math.round(24*k)+"px "+FF;ls_(Math.round(6*k));x.textAlign="left";x.fillText("AMBAR FURNITURE",Math.round(24*k),Math.round(topH/2)+1);
-  x.font="600 "+Math.round(20*k)+"px "+FF;ls_(Math.round(2.4*k));x.textAlign="right";x.fillText(ord?"ORDER":"READYMADE",W-Math.round(24*k),Math.round(topH/2)+1);
-  x.fillStyle="#000";x.fillRect(0,H-footH,W,Math.max(2,Math.round(2.5*k)));
-  x.fillStyle="#333";x.font="700 "+Math.round(18*k)+"px "+FF;ls_(Math.round(2.6*k));x.textAlign="center";x.fillText("SCAN FOR "+(ord?"ORDER":"PRODUCT")+" DETAILS",Math.round(W/2),H-Math.round(footH/2)+1);
+  if(g.top){const ink=out==="ink",lw=Math.max(2,Math.round((ink?3.5:2.5)*k));
+    x.fillStyle="#000";if(ink)x.fillRect(0,topH-lw,W,lw);else x.fillRect(0,0,W,topH);
+    x.fillStyle=ink?"#000":"#fff";x.textBaseline="middle";x.font="800 "+Math.round(24*k)+"px "+FF;ls_(Math.round(6*k));x.textAlign="left";x.fillText("AMBAR FURNITURE",Math.round(24*k),Math.round(topH/2)+1);
+    x.font="600 "+Math.round(20*k)+"px "+FF;ls_(Math.round(2.4*k));x.textAlign="right";x.fillText(ord?"ORDER":"READYMADE",W-Math.round(24*k),Math.round(topH/2)+1);
+    x.fillStyle="#000";x.fillRect(0,H-footH,W,ink?lw:Math.max(2,Math.round(2.5*k)));
+    x.fillStyle="#333";x.font="700 "+Math.round(18*k)+"px "+FF;ls_(Math.round(2.6*k));x.textAlign="center";x.fillText("SCAN FOR "+(ord?"ORDER":"PRODUCT")+" DETAILS",Math.round(W/2),H-Math.round(footH/2)+1);}
   x.restore();ls_(0);x.textAlign="left";x.textBaseline="top";
   x.strokeStyle="#000";x.lineWidth=bw;rr(bw/2,bw/2,W-bw,H-bw,rad);x.stroke();
   const by0=topH,by1=H-footH,bodyH=by1-by0,pad=Math.round(24*k),gap=Math.round(26*k),qs=Math.round(g.qs*P);
@@ -263,7 +329,7 @@ function labelCanvas(l,sz){
   x.fillStyle="#000";for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(m[y][i])x.fillRect(ox+(i+q)*mod,oy+(y+q)*mod,mod,mod);
   const tx=g.pt?pad:qx+qs+gap,tw=g.pt?W-2*pad:W-tx-pad,mg=Math.round(14*k),ty0=g.pt?qy+qs+mg:by0+mg,availH=g.pt?by1-ty0-mg:bodyH-2*mg;
   // text: wrapped, then everything made smaller until it fits (nothing is cut)
-  const L=linesOf(l);
+  const L=linesOf(l,null,out);
   const wrap=(t,font,w)=>{x.font=font;const out=[];let cur="";for(const word of String(t).split(/\s+/)){if(!word)continue;
       if(x.measureText(word).width>w){if(cur){out.push(cur);cur="";}for(const ch of word){if(x.measureText(cur+ch).width>w&&cur){out.push(cur);cur=ch;}else cur+=ch;}continue;}
       const tr=cur?cur+" "+word:word;if(x.measureText(tr).width>w&&cur){out.push(cur);cur=word;}else cur=tr;}
@@ -272,23 +338,23 @@ function labelCanvas(l,sz){
     const ops=[];let y=0,lx=0,lh=0;const gx=Math.round(30*k*t),gy=Math.round(11*k*t);
     const nl=()=>{if(lh>0){y+=lh+gy;lx=0;lh=0;}};
     for(const r of L){
-      if(r.big&&ord){nl();const px=Math.max(10,Math.round(40*k*t)),font="800 "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.12);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#000"}));y+=ls.length*h+gy;}
+      if(r.big&&ord){nl();const px=Math.max(10,Math.round(40*k*t)),font=(r.b===false?"400 ":"800 ")+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.12);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#000"}));y+=ls.length*h+gy;}
       else if(r.big){nl();const lp=Math.max(8,Math.round(17*k*t));ops.push({s:"PRODUCT ID",x:0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});y+=Math.round(lp*1.5);
-        let px=Math.max(12,Math.round(58*k*t));const padh=Math.round(22*k*t),padv=Math.round(8*k*t),bwid=Math.max(2,Math.round(5*k*t));let font="900 "+px+"px "+FF;x.font=font;ls_(Math.round(px*.08));
-        while(px>Math.round(14*k)&&x.measureText(r.value).width+2*padh+2*bwid>tw){px--;font="900 "+px+"px "+FF;x.font=font;}
+        let px=Math.max(12,Math.round(58*k*t));const padh=Math.round(22*k*t),padv=Math.round(8*k*t),bwid=Math.max(2,Math.round(5*k*t));const wb=r.b===false?"500 ":"900 ";let font=wb+px+"px "+FF;x.font=font;ls_(Math.round(px*.08));
+        while(px>Math.round(14*k)&&x.measureText(r.value).width+2*padh+2*bwid>tw){px--;font=wb+px+"px "+FF;x.font=font;}
         const w=Math.min(tw,Math.ceil(x.measureText(r.value).width)+2*padh+2*bwid),h=Math.round(px*1.1)+2*padv+2*bwid;ls_(0);
         ops.push({box:1,x:0,y:y,w,h,bw:bwid,r:Math.round(10*k*t)});ops.push({s:r.value,x:bwid+padh,y:y+bwid+padv,font,color:"#000",sp:Math.round(px*.08)});y+=h+gy;}
       else if(r.note){nl();const px=Math.max(8,Math.round(20*k*t)),font="italic "+px+"px "+FF,ls=wrap(r.value,font,tw),h=Math.round(px*1.2);ls.forEach((ln,i)=>ops.push({s:ln,x:0,y:y+i*h,font,color:"#555"}));y+=ls.length*h+gy;}
       else{
-        const lp=Math.max(8,Math.round(17*k*t));let vp=Math.max(9,Math.round(33*k*t));const single=!/\s/.test(r.value)&&r.value.length<=26;
-        if(single){const v0=vp;x.font="800 "+vp+"px "+FF;while(vp>Math.round(v0*.6)&&x.measureText(r.value).width>tw){vp--;x.font="800 "+vp+"px "+FF;}}
-        const vf="800 "+vp+"px "+FF,ls=wrap(r.value,vf,tw),vh=Math.round(vp*1.15);
+        const lp=Math.max(8,Math.round(17*k*t));let vp=Math.max(9,Math.round(33*k*t));const wv=r.b===false?"400 ":"800 ";const single=!/\s/.test(r.value)&&r.value.length<=26;
+        if(single){const v0=vp;x.font=wv+vp+"px "+FF;while(vp>Math.round(v0*.6)&&x.measureText(r.value).width>tw){vp--;x.font=wv+vp+"px "+FF;}}
+        const vf=wv+vp+"px "+FF,ls=wrap(r.value,vf,tw),vh=Math.round(vp*1.15);
         x.font="700 "+lp+"px "+FF;ls_(Math.round(lp*.14));const lw=r.label?x.measureText(r.label.toUpperCase()).width:0;ls_(0);x.font=vf;
         const vw=Math.max(...ls.map(z=>x.measureText(z).width)),iw=Math.min(tw,Math.max(lw,vw)),ih=(r.label?Math.round(lp*1.45):0)+ls.length*vh;
         if(lh>0&&!(ls.length===1&&lx+gx+iw<=tw))nl();
         const px0=lx>0?lx:0;
         if(r.label)ops.push({s:r.label.toUpperCase(),x:px0,y:y,font:"700 "+lp+"px "+FF,color:"#555",sp:Math.round(lp*.14)});
-        ls.forEach((ln,i)=>ops.push({s:ln,x:px0,y:y+(r.label?Math.round(lp*1.45):0)+i*vh,font:vf,color:"#000"}));
+        ls.forEach((ln,i)=>ops.push({s:ln,x:px0,y:y+(r.label?Math.round(lp*1.45):0)+i*vh,font:vf,color:"#000",c:r.c}));
         lx=px0+iw+gx;lh=Math.max(lh,ih);
         if(ls.length>1||iw>tw*.55||!r.label)nl();
       }
@@ -296,13 +362,13 @@ function labelCanvas(l,sz){
     if(lh>0){y+=lh;}else y=Math.max(0,y-gy);
     return {ops,total:y};
   };
-  let t=1,lay=layout(t);
+  let t=g.t0||1,lay=layout(t);
   while(lay.total>availH&&t>0.28){t=Math.round((t-0.04)*100)/100;lay=layout(t);}
   const oy0=g.pt?ty0:ty0+Math.max(0,Math.round((availH-lay.total)/2));
   x.textBaseline="top";
   for(const o of lay.ops){
     if(o.box){x.strokeStyle="#000";x.lineWidth=o.bw;rr(tx+o.x+o.bw/2,oy0+o.y+o.bw/2,o.w-o.bw,o.h-o.bw,o.r);x.stroke();continue;}
-    x.font=o.font;x.fillStyle=o.color;ls_(o.sp||0);x.fillText(o.s,tx+o.x,oy0+o.y);ls_(0);
+    x.font=o.font;x.fillStyle=o.color;ls_(o.sp||0);if(o.c){x.textAlign="center";x.fillText(o.s,tx+tw/2,oy0+o.y);x.textAlign="left";}else x.fillText(o.s,tx+o.x,oy0+o.y);ls_(0);
   }
   return c;
 }
@@ -314,9 +380,6 @@ const items=()=>base().filter(l=>GRP==="pr"?l.printed:!l.printed);
 const hay=l=>[l.customerName,l.customerId,l.orderId,l.productId,l.model,l.desc,l.phone,l.productName,l.status].join(" ").toLowerCase();
 function draw(){
   const q=$("q").value.trim().toLowerCase(),all=items().filter(l=>!q||hay(l).includes(q)),shown=all.slice(0,SHOW);
-  $("how").textContent=TAB==="orders"
-    ?"Scanning the QR opens a web page with the information you chose in ⚙ QR settings. The lines on the label are chosen there too."
-    :"Scanning the QR opens the product page. The label lines are chosen in ⚙ QR settings.";
   $("list").innerHTML=shown.length?shown.map(l=>{
     const st=l.kind==="order"&&l.pending?'<span class="pill wait">⏳ Product ID after workshop</span>':"";
     const t=l.kind==="order"?eh(l.customerName||"Customer")+' · '+eh(l.customerId):eh(l.productId);
@@ -326,12 +389,13 @@ function draw(){
   $("more").hidden=all.length<=SHOW;
   count();
 }
-function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint").disabled=$("btnImg").disabled=$("btnMark").disabled=!n;$("btnMark").textContent=GRP==="pr"?"↩ Unprinted":"✔ Mark printed";$("nU").textContent="("+base().filter(l=>!l.printed).length+")";$("nP").textContent="("+base().filter(l=>l.printed).length+")";}
+function count(){const n=SEL.size;$("cnt").textContent=n+" selected";$("btnPrint").disabled=$("btnImg").disabled=$("btnMark").disabled=$("btnPrev").disabled=!n;prevOut();$("btnMark").textContent=GRP==="pr"?"↩ Unprinted":"✔ Printed";$("nU").textContent="("+base().filter(l=>!l.printed).length+")";$("nP").textContent="("+base().filter(l=>l.printed).length+")";}
 const chosen=()=>[...DATA.orders,...DATA.readymade].filter(l=>SEL.has(l.key));
 $("list").addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;e.target.checked?SEL.add(k):SEL.delete(k);count();});
 $("list").addEventListener("click",e=>{const v=e.target.closest(".q");if(!v)return;const l=[...DATA.orders,...DATA.readymade].find(x=>x.key===v.dataset.v);if(!l)return;
-  $("ovBody").innerHTML=(l.photo?'<img src="'+eh(l.photo)+'" alt="" style="height:90px;width:auto;max-width:100%;border-radius:10px;margin-bottom:8px;border:1px solid var(--line)" onerror="this.remove()">':"")+'<div class="pv">'+labelHtml(l)+'</div><div style="text-align:left;margin-top:10px"><b>📝 Product description</b><p class="hint">Written by you. It is shown on the page people see after scanning this QR.</p><textarea id="dsc" rows="6" maxlength="3000" placeholder="Write the product description here…"></textarea><button class="btn" type="button" id="dscSave" style="width:100%;margin-top:8px">💾 Save description</button><div class="hint" id="dscMsg"></div></div><p class="hint" style="margin-top:6px;word-break:break-all">QR opens: '+eh(l.link)+'</p>';$("ov").classList.add("on");
+  $("ovBody").innerHTML=(l.photo?'<img src="'+eh(l.photo)+'" alt="" style="height:90px;width:auto;max-width:100%;border-radius:10px;margin-bottom:8px;border:1px solid var(--line)" onerror="this.remove()">':"")+'<div class="pv">'+labelHtml(l)+'</div><div style="text-align:left;margin-top:10px"><b>📝 Product description</b><p class="hint">Written by you. It is shown on the page people see after scanning this QR.</p><textarea id="dsc" rows="6" maxlength="3000" placeholder="Write the product description here…"></textarea><button class="btn" type="button" id="dscSave" style="width:100%;margin-top:8px">💾 Save description</button><div class="hint" id="dscMsg"></div></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec sm" type="button" id="cpLink" style="flex:1">📋 Copy link</button><a class="btn sec sm" href="'+eh(l.link)+'" target="_blank" rel="noopener" style="flex:1;text-decoration:none">↗ Open page</a></div>';$("ov").classList.add("on");
   $("dsc").value=l.written||"";
+  $("cpLink").onclick=async()=>{const b=$("cpLink");let ok=false;try{await navigator.clipboard.writeText(l.link);ok=true;}catch(e){try{const t=document.createElement("textarea");t.value=l.link;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove();}catch(e2){}}b.textContent=ok?"✅ Copied":"Could not copy";setTimeout(()=>{b.textContent="📋 Copy link";},1800);};
   $("dscSave").onclick=async()=>{const b=$("dscSave"),m=$("dscMsg");b.disabled=true;m.textContent="Saving…";try{const d=await (await fetch("/api/qr/description",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({payload:l.payload,text:$("dsc").value})})).json();if(d.ok){l.written=d.text;m.textContent="✅ Saved.";}else m.textContent=d.error||"Could not save.";}catch(e){m.textContent="Could not reach the server.";}b.disabled=false;};});
 $("ovX").onclick=()=>$("ov").classList.remove("on");$("ov").addEventListener("click",e=>{if(e.target===$("ov"))$("ov").classList.remove("on");});
 $("q").addEventListener("input",()=>{SHOW=40;draw();});
@@ -342,7 +406,7 @@ async function setPrinted(L,val){try{const d=await (await fetch("/api/qr/printed
 $("btnMark").onclick=()=>{const L=chosen();if(L.length)setPrinted(L,GRP!=="pr");};
 function tab(t){TAB=t;SHOW=40;SEL.clear();const st=t==="settings";
   $("tabO").classList.toggle("on",t==="orders");$("tabP").classList.toggle("on",t==="products");$("tabS").classList.toggle("on",st);
-  $("seg2").hidden=$("listCard").hidden=$("bar").hidden=st;$("settings").hidden=!st;
+  $("seg2").hidden=$("listCard").hidden=$("bar").hidden=$("poCard").hidden=st;$("settings").hidden=!st;
   if(st)openSettings();else draw();}
 $("tabO").onclick=()=>tab("orders");$("tabP").onclick=()=>tab("products");$("tabS").onclick=()=>tab("settings");
 const pngName=(l,sz)=>"label-"+String(l.productId||l.orderId||"qr").replace(/[^\w-]+/g,"_")+"-"+sz.w+"x"+sz.h+"mm.png";
@@ -366,15 +430,37 @@ try{const v=localStorage.getItem("qrLay");if(v&&[...$("lay").options].some(o=>o.
 const needSize=sz=>{if(sz.ok)return true;say("Type the label size: width and height between 20 and 300 mm.");$("szW").focus();return false;};
 $("btnPrint").onclick=()=>{
   const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const lay=sz.kind,pa=$("printArea");
-  pa.className=lay;pa.innerHTML=L.map(l=>labelHtml(l,sz)).join("");
+  const cp=copies();pa.className=lay;pa.innerHTML=L.flatMap(l=>Array.from({length:cp},()=>labelHtml(l,sz))).join("");
   {const keep=pa.style.cssText;pa.style.cssText="display:block;position:absolute;left:-99999px;top:0;visibility:hidden";fitLabels(pa);pa.style.cssText=keep;}
   let st=document.getElementById("pgStyle");if(!st){st=document.createElement("style");st.id="pgStyle";document.head.appendChild(st);}
   st.textContent=lay==="sticker"?"@page{size:"+sz.w+"mm "+sz.h+"mm;margin:0}":"@page{size:A4;margin:8mm}";
   try{window.print();if(GRP!=="pr")setPrinted(L,true);}catch(e){say("Printing is not available in this window. Use 🖼 Save image and print it from your gallery or label app, then press ✔ Mark printed.","warn");}
 };
+const copies=()=>Math.max(1,Math.min(50,parseInt($("copies").value,10)||1));
+try{const c=localStorage.getItem("qrCopies");if(c)$("copies").value=String(Math.max(1,Math.min(50,parseInt(c,10)||1)));}catch{}
+$("copies").addEventListener("input",()=>{try{localStorage.setItem("qrCopies",String(copies()));}catch{}});
+// 🖨 Print output: 5 styles to choose from (remembered)
+function prevOut(){const el=$("poPrev");if(!el||el.offsetParent===null)return;
+  const l=chosen()[0]||items()[0]||sample(TAB==="products"?"product":"order"),z=curSize(),sz=z.ok?{w:z.w,h:z.h}:{w:70,h:40};
+  el.innerHTML='<div class="pv" style="padding:0">'+labelHtml(l,sz)+'</div>';fitLabels(el);}
+function drawOuts(){
+  $("otiles").innerHTML=OUTS.map(o=>'<button type="button" data-o="'+o[0]+'" class="'+(o[0]===OUT?"on":"")+'" aria-pressed="'+(o[0]===OUT)+'">'+OUT_ICON[o[0]]+'<span>'+o[1]+'</span></button>').join("");
+  $("poName").textContent=(OUTS.find(o=>o[0]===OUT)||OUTS[0])[1];prevOut();}
+$("otiles").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(!b)return;OUT=b.dataset.o;try{localStorage.setItem("qrOut",OUT);}catch{}drawOuts();});
+$("lay").addEventListener("change",prevOut);["szW","szH"].forEach(id=>$(id).addEventListener("input",prevOut));
+$("btnAll").onclick=()=>{const q=$("q").value.trim().toLowerCase();items().filter(l=>!q||hay(l).includes(q)).forEach(l=>SEL.add(l.key));draw();};
+$("btnNone").onclick=()=>{SEL.clear();draw();};
+// 👁 preview exactly what will be printed, then print from there
+$("btnPrev").onclick=()=>{
+  const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const cp=copies(),shown=L.slice(0,8),on=(OUTS.find(o=>o[0]===OUT)||OUTS[0])[1];
+  $("ovBody").innerHTML='<div style="text-align:left"><b style="font-size:17px">👁 Preview</b><div class="pchips"><span class="pill ok">'+eh(on)+'</span><span class="pill">'+(sz.kind==="sheet"?"A4 sheet":sizeTxt(sz))+'</span><span class="pill wait">'+L.length+' label'+(L.length===1?"":"s")+' × '+cp+' = '+(L.length*cp)+'</span></div></div>'+
+    shown.map(l=>'<div class="pv" style="margin-bottom:10px">'+labelHtml(l,sz)+'</div>').join("")+(L.length>8?'<p class="hint">Showing the first 8 of '+L.length+'.</p>':"")+
+    '<button class="btn" type="button" id="pvGo" style="width:100%;margin-top:4px">🖨 Print '+(L.length*cp)+'</button>';
+  $("ov").classList.add("on");fitLabels($("ovBody"));$("pvGo").onclick=()=>{$("ov").classList.remove("on");$("btnPrint").click();};
+};
 $("btnImg").onclick=()=>{
   const L=chosen();if(!L.length)return;const sz=curSize();if(!needSize(sz))return;const shown=L.slice(0,12);
-  $("ovBody").innerHTML='<b>Save the label image'+(L.length>1?'s':'')+'</b><p class="hint">Each image is one label ('+sizeTxt(sz)+'). Tap <b>⬇ Download</b>, or press and hold an image to save it.</p>'+
+  $("ovBody").innerHTML='<b>Save the label image'+(L.length>1?'s':'')+'</b><div class="pchips"><span class="pill ok">'+eh((OUTS.find(o=>o[0]===OUT)||OUTS[0])[1])+'</span><span class="pill">'+sizeTxt(sz)+'</span></div>'+
     (shown.length>1?'<button class="btn" type="button" id="dlAll" style="width:100%;margin-bottom:8px">⬇ Download all ('+shown.length+')</button>':'')+
     shown.map((l,i)=>'<p><img src="'+labelCanvas(l,sz).toDataURL("image/png")+'" alt="label"><br><button class="btn sm" type="button" data-dl="'+i+'">⬇ Download</button></p>').join("")+(L.length>12?'<p class="hint">Showing the first 12 — save these, then select the rest.</p>':"");
   $("ovBody").querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{b.disabled=true;await downloadLabel(shown[+b.dataset.dl],sz);b.disabled=false;});
@@ -384,20 +470,18 @@ $("btnImg").onclick=()=>{
 
 // ── a scanned label: full information ──
 const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd'+(r[2]?' class="b"':'')+'>'+eh(r[1])+'</dd>').join("")+'</dl>';
-const FEAT=s=>{const it=(s.fields||[]).filter(f=>f.custom&&f.text);return it.length?'<div class="card fv"><h2>✨ Additional features</h2><ul class="fl">'+it.map(f=>'<li><i>✔</i><span'+(f.bold?' class="b"':'')+'>'+eh(f.text)+'</span></li>').join("")+'</ul></div>':"";};
 const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
-const dsc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
-const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!(f.custom&&f.bold)]);
+const dsc=(t,b)=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6'+(b?';font-weight:800':'')+'">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
+const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!f.bold]);
 function viewHtml(d){ // same sections, same fields, same order as the public page people see after scanning
   const p=d.product,cu=d.customer,o=d.order;let h="";
   for(const s of (d.layout||[])){
     if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div style="white-space:pre-wrap;line-height:1.6'+(s.bold?';font-weight:800':'')+'">'+eh(s.text)+'</div></div>';continue;}
-    if(s.k==="features"){h+=FEAT(s);continue;}
     if(s.k==="photo"){if(d.photo)h+='<div class="card" style="padding:10px"><img class="shot" style="margin:0" src="'+eh(d.photo)+'" alt="" onerror="this.parentNode.remove()"></div>';}
     else if(s.k==="product"&&p){const big=(s.fields||[]).some(f=>f.k==="productId");h+='<div class="card">'+(big?'<h2>🛋 Product '+eh(p.productId)+'</h2>':"")+KV(FV(s,p,"productId"))+'</div>';}
     else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer</h2>'+KV(FV(s,cu))+'</div>';
     else if(s.k==="order"&&o)h+='<div class="card"><h2>🧾 Order</h2>'+KV(FV(s,o))+'</div>';
-    else if(s.k==="description")h+=dsc(d.description);
+    else if(s.k==="description")h+=dsc(d.description,s.bold);
   }
   return h;
 }
@@ -406,52 +490,42 @@ function showScan(d){
   let h=viewHtml(d)+'<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
   $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
 }
-// ── ⚙ QR settings: choose what the PRINTED label and the SCANNED page show · arrange (▲ ▼) · hide / show · add your own lines, fields, sections and ✨ additional features ──
-let EDIT=null,CAT=null,DIRTY=false,SLOADED=false,RESET_ARM=false;
+// ── ⚙ QR settings: one block at a time — 🧾 order label · 🛋 readymade label · 👁 scanned page. Every line / field / section: switch = show · B = bold · ▲ ▼ = arrange · ➕ = add your own ──
+let EDIT=null,CAT=null,DIRTY=false,SLOADED=false,RESET_ARM=false,SBLK="order";
 const clone=o=>JSON.parse(JSON.stringify(o));
-const CAP={line:12,field:40,section:20,feature:60};
+const CAP={line:12,field:40,section:20};
 const BLOCKS=[
-  {id:"order",kind:"print",title:"🖨 Customer-order label",sub:"Lines printed on the label of a customer order (next to the QR).",path:s=>s.print.order,cat:c=>c.print.order,add:"➕ Add new line"},
-  {id:"product",kind:"print",title:"🖨 Readymade product label",sub:"Lines printed on the label of a readymade product.",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add new line"},
-  {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR. Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
+  {id:"order",kind:"print",title:"🧾 Order label",path:s=>s.print.order,cat:c=>c.print.order,add:"➕ Add line"},
+  {id:"product",kind:"print",title:"🛋 Readymade label",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add line"},
+  {id:"view",kind:"view",title:"👁 Scanned page",path:s=>s.view,cat:c=>c.view,add:"➕ Add section"}
 ];
 const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"SH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"SH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
-const OPEN=new Set(); // scanned-page sections that are opened to edit their fields
+const OPEN=new Set(); // scanned-page sections opened to edit their fields
 const nameOf=(b,f)=>{const m=Object.fromEntries(b.cat(CAT).map(x=>[x[0],x[1]]));return f.custom?(f.label||(b.kind==="view"?"(no title)":"(text only)")):(m[f.k]||f.k);};
-const fieldsOf=f=>f.k!=="features"&&CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
-const featSec=()=>{const s=EDIT&&EDIT.view.find(x=>x.k==="features");if(s&&!s.fields)s.fields=[];return s;};
-// bold===undefined → no Bold button (printed label lines are always bold)
-function ctrl(i,n,custom,sub,bold){return '<span class="sb">'+(custom&&bold!==undefined?'<button type="button" data-a="bd" class="bb'+(bold?' on':'')+'" aria-label="Bold" aria-pressed="'+(bold?"true":"false")+'">B</button>':"")+'<button type="button" data-a="up" aria-label="Move up"'+(i===0?" disabled":"")+'>▲</button><button type="button" data-a="dn" aria-label="Move down"'+(i===n-1?" disabled":"")+'>▼</button>'+(custom?'<button type="button" data-a="ed" aria-label="Edit">✎</button><button type="button" data-a="del" aria-label="Delete">🗑</button>':"")+'</span>';}
+const fieldsOf=f=>CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
+const allBold=(f,fl)=>fl?(fl.length>0&&fl.every(x=>x.bold)):!!f.bold; // a section with fields: B is on when all its fields are bold
+function ctrl(i,n,custom,bold,nob){return '<span class="sb">'+(nob?'':'<button type="button" data-a="bd" class="bb'+(bold?' on':'')+'" title="Bold on / off" aria-label="Bold" aria-pressed="'+(bold?"true":"false")+'">B</button>')+'<button type="button" data-a="up" title="Move up" aria-label="Move up"'+(i===0?" disabled":"")+'>▲</button><button type="button" data-a="dn" title="Move down" aria-label="Move down"'+(i===n-1?" disabled":"")+'>▼</button>'+(custom?'<button type="button" data-a="ed" aria-label="Edit">✎</button><button type="button" data-a="del" aria-label="Delete">🗑</button>':"")+'</span>';}
 function drawSettings(){
   if(!EDIT||!CAT){return;}
-  const fs=featSec(),fl=fs?fs.fields:[];
-  let h='<div class="shero"><div class="ic">⚙</div><div><b>QR settings</b><span>Design what the label prints and what people see after scanning. Tick = shown · ▲ ▼ = arrange · ➕ = add your own. Press <b>Save</b> when you are done.</span></div></div>';
-  if(fs){
-    h+='<div class="card fcard"><div class="fhd"><div class="fic">✨</div><div style="flex:1;min-width:0"><h2>Additional features</h2><p class="hint keep">Add as many features as you want — they show on the scanned page as a ✔ list.</p></div><span class="cnt">'+fl.length+'/'+CAP.feature+'</span></div>';
-    h+=fl.length?'<div class="flist">'+fl.map((x,n)=>'<div class="frow'+(x.on?"":" off")+'" data-n="'+n+'"><label class="swl"><input type="checkbox" data-a="fon" aria-label="Show"'+(x.on?" checked":"")+'></label><span class="ft'+(x.bold?" b":"")+'">'+eh(x.text)+'</span><span class="sb"><button type="button" data-a="fb" class="bb'+(x.bold?" on":"")+'" aria-label="Bold" aria-pressed="'+(x.bold?"true":"false")+'">B</button><button type="button" data-a="fup" aria-label="Move up"'+(n===0?" disabled":"")+'>▲</button><button type="button" data-a="fdn" aria-label="Move down"'+(n===fl.length-1?" disabled":"")+'>▼</button><button type="button" data-a="fed" aria-label="Edit">✎</button><button type="button" data-a="fdel" aria-label="Delete">🗑</button></span></div>').join("")+'</div>'
-      :'<div class="fempty">No features yet.<br>Try: <b>Soft-close drawers</b> · <b>Scratch-resistant finish</b> · <b>2-year warranty</b></div>';
-    h+='<div class="fbtns"><button class="btn sm" type="button" data-a="fadd"'+(fl.length>=CAP.feature?" disabled":"")+'>➕ Add feature</button><button class="btn sec sm" type="button" data-a="fmany"'+(fl.length>=CAP.feature?" disabled":"")+'>📝 Add many at once</button></div></div>';
-  }
-  for(const b of BLOCKS){
-    const list=b.path(EDIT);
-    h+='<div class="card sblock" data-b="'+b.id+'"><h2>'+b.title+'</h2><p class="hint keep">'+b.sub+'</p>';
-    list.forEach((f,i)=>{
-      const fl2=b.kind==="view"?fieldsOf(f):null,nm=eh(nameOf(b,f)),open=fl2&&OPEN.has(f.k);
-      const bd=b.kind==="view"?!!f.bold:undefined;
-      h+='<div class="srow'+(f.on?"":" off")+'" data-i="'+i+'"><input type="checkbox" data-a="on" aria-label="Show"'+(f.on?" checked":"")+'>'
-        +(fl2?'<button type="button" class="nmb" data-a="xp">'+nm+' '+(open?"▾":"▸")+'<small>'+fl2.filter(x=>x.on).length+' of '+fl2.length+' fields shown · tap to '+(open?"close":"edit")+'</small></button>'
-            :'<label style="flex:1;min-width:0"><span style="font-weight:700;font-size:14px">'+nm+'</span>'+(f.custom?'<em class="tag">your own</em>':"")+(f.k==="features"?'<small class="subn">'+(fs?fs.fields.filter(x=>x.on).length:0)+' feature(s) · edit them in the ✨ card above</small>':"")+'</label>')
-        +ctrl(i,list.length,f.custom,0,bd)+'</div>';
-      if(open){
-        const cat=Object.fromEntries(CAT.fields[f.k].map(x=>[x[0],x[1]]));
-        h+='<div class="sfields" data-s="'+i+'">'+fl2.map((x,n)=>'<div class="srow sub'+(x.on?"":" off")+'" data-i="'+i+'" data-f="'+n+'"><label><input type="checkbox" data-a="on"'+(x.on?" checked":"")+'><span>'+eh(x.custom?(x.label||"(text only)"):(cat[x.k]||x.k))+'</span>'+(x.custom?'<em class="tag">your own</em>':"")+'</label>'+ctrl(n,fl2.length,x.custom,1,!!x.bold)+'</div>').join("")
-          +'<button class="btn sec sm" type="button" data-a="addf" data-i="'+i+'" style="margin:8px 0 0 18px">➕ Add field to this section</button></div>';
-      }
-    });
-    h+='<button class="btn sec sm" type="button" data-a="add" style="margin-top:10px">'+b.add+'</button>';
-    if(b.kind==="print"){const kind=b.id==="order"?"order":"product";h+='<div class="hint keep" style="margin-top:10px">Preview:</div><div class="pv">'+labelHtml(sample(kind),null,EDIT.print)+'</div>';setTimeout(()=>fitLabels(document.querySelector('.pv')),0);}
-    h+='</div>';
-  }
+  const b=BLOCKS.find(x=>x.id===SBLK)||BLOCKS[0],list=b.path(EDIT);
+  let h='<div class="schips">'+BLOCKS.map(x=>'<button type="button" data-a="blk" data-v="'+x.id+'" class="'+(x.id===b.id?"on":"")+'">'+x.title+'</button>').join("")+'</div>';
+  h+='<div class="card sblock" data-b="'+b.id+'"><div class="shd"><h2>'+b.title+'</h2><span class="cnt">'+list.filter(x=>x.on).length+' / '+list.length+' shown</span></div>';
+  h+='<div class="sact"><button class="btn sec sm" type="button" data-a="all">☑ Show all</button><button class="btn sec sm" type="button" data-a="none">☐ Hide all</button></div>';
+  list.forEach((f,i)=>{
+    const fl2=b.kind==="view"?fieldsOf(f):null,nm=eh(nameOf(b,f)),open=fl2&&OPEN.has(f.k),bd=allBold(f,fl2),nob=f.k==="photo";
+    h+='<div class="srow'+(f.on?"":" off")+'" data-i="'+i+'"><input type="checkbox" data-a="on" aria-label="Show"'+(f.on?" checked":"")+'>'
+      +(fl2?'<button type="button" class="nmb" data-a="xp"><span class="nt'+(bd?" b":"")+'">'+nm+' '+(open?"▾":"▸")+'</span><small>'+fl2.filter(x=>x.on).length+' of '+fl2.length+' fields shown</small></button>'
+          :'<label style="flex:1;min-width:0"><span class="nt'+(bd?" b":"")+'">'+nm+'</span>'+(f.custom?'<em class="tag">your own</em>':"")+'</label>')
+      +ctrl(i,list.length,f.custom,bd,nob)+'</div>';
+    if(open){
+      const cat=Object.fromEntries(CAT.fields[f.k].map(x=>[x[0],x[1]]));
+      h+='<div class="sfields" data-s="'+i+'">'+fl2.map((x,n)=>'<div class="srow sub'+(x.on?"":" off")+'" data-i="'+i+'" data-f="'+n+'"><label><input type="checkbox" data-a="on"'+(x.on?" checked":"")+'><span class="nt'+(x.bold?" b":"")+'">'+eh(x.custom?(x.label||"(text only)"):(cat[x.k]||x.k))+'</span>'+(x.custom?'<em class="tag">your own</em>':"")+'</label>'+ctrl(n,fl2.length,x.custom,!!x.bold)+'</div>').join("")
+        +'<button class="btn sec sm" type="button" data-a="addf" data-i="'+i+'" style="margin:8px 0 0 18px">➕ Add field</button></div>';
+    }
+  });
+  h+='<button class="btn sec sm" type="button" data-a="add" style="margin-top:10px">'+b.add+'</button>';
+  if(b.kind==="print"){const kind=b.id==="order"?"order":"product";h+='<div class="lbl" style="margin-top:14px">Preview</div><div class="pv">'+labelHtml(sample(kind),null,EDIT.print)+'</div>';setTimeout(()=>fitLabels(document.querySelector('.pv')),0);}
+  h+='</div>';
   h+='<div class="sbar"><span class="n" id="sSt">'+(DIRTY?"● Not saved yet":"✔ Saved")+'</span><button class="btn sec sm" type="button" id="sReset">'+(RESET_ARM?"Tap again to confirm":"↩ Default")+'</button><button class="btn sm" type="button" id="sSave"'+(DIRTY?"":" disabled")+'>💾 Save settings</button></div>';
   const y=window.scrollY;$("settings").innerHTML=h;window.scrollTo(0,y);
 }
@@ -464,39 +538,24 @@ async function openSettings(){
 }
 const touch=()=>{DIRTY=true;RESET_ARM=false;drawSettings();};
 const newKey=()=>"c_"+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,"x").padEnd(6,"x");
-// add (item==null) or edit one of your own lines / fields / sections / features. list = the array it lives in, mode = "line" | "field" | "section" | "feature"
+window.addEventListener("beforeunload",e=>{if(DIRTY){e.preventDefault();e.returnValue="";}});
+// add (idx==null) or edit one of your own lines / fields / sections. list = the array it lives in, mode = "line" | "field" | "section"
 function editForm(list,idx,mode){
-  const f=idx==null?{custom:true,on:true,label:"",text:"",bold:mode==="feature"}:list[idx],multi=mode==="section",feat=mode==="feature",canBold=mode!=="line";
-  const nameTxt={section:"section",field:"field",line:"line",feature:"feature"}[mode];
+  const f=idx==null?{custom:true,on:true,label:"",text:"",bold:mode==="line"}:list[idx],multi=mode==="section";
+  const nameTxt={section:"section",field:"field",line:"line"}[mode];
   $("ovBody").innerHTML='<div style="text-align:left"><b style="font-size:17px">'+(idx==null?"➕ New ":"✎ Edit ")+nameTxt+'</b>'
-    +(feat?'':'<label class="lbl" for="fL">'+(multi?"Section title":mode==="field"?"Field name (e.g. Warranty)":"Small label (optional, e.g. Tel)")+'</label><input type="text" id="fL" maxlength="'+(multi?60:mode==="field"?40:20)+'" value="'+eh(f.label)+'">')
-    +'<label class="lbl" for="fT">'+(multi?"Text shown in this section":feat?"Feature (e.g. Soft-close drawers)":mode==="field"?"Value shown":"Text printed on the label")+'</label>'+(multi?'<textarea id="fT" rows="5" maxlength="2000"></textarea>':'<input type="text" id="fT" maxlength="'+(mode==="line"?60:300)+'" value="'+eh(f.text)+'">')
-    +(canBold?'<label class="bchk"><input type="checkbox" id="fB"'+(f.bold?" checked":"")+'><span><b>Bold text</b><small>Show this text in heavy bold letters</small></span></label>':'<div class="hint keep" style="margin-top:8px">Printed label text is always bold.</div>')
+    +'<label class="lbl" for="fL">'+(multi?"Section title":mode==="field"?"Field name (e.g. Warranty)":"Small label (optional, e.g. Tel)")+'</label><input type="text" id="fL" maxlength="'+(multi?60:mode==="field"?40:20)+'" value="'+eh(f.label)+'">'
+    +'<label class="lbl" for="fT">'+(multi?"Text shown in this section":mode==="field"?"Value shown":"Text printed on the label")+'</label>'+(multi?'<textarea id="fT" rows="5" maxlength="2000"></textarea>':'<input type="text" id="fT" maxlength="'+(mode==="line"?60:300)+'" value="'+eh(f.text)+'">')
+    +'<label class="bchk"><input type="checkbox" id="fB"'+(f.bold?" checked":"")+'><span><b>Bold text</b><small>On = heavy letters · Off = normal</small></span></label>'
     +'<div id="fM" class="hint keep"></div><button class="btn" type="button" id="fS" style="width:100%;margin-top:6px">✔ OK</button></div>';
   if(multi)$("fT").value=f.text||"";
   $("ov").classList.add("on");setTimeout(()=>{try{$("fT").focus();}catch(e){}},60);
-  $("fS").onclick=()=>{const label=feat?"":$("fL").value.trim(),text=$("fT").value.trim(),bold=canBold?$("fB").checked:false;
+  $("fS").onclick=()=>{const label=$("fL").value.trim(),text=$("fT").value.trim(),bold=$("fB").checked;
     if(!text){$("fM").textContent="Write the text first.";return;}
     if(idx==null){const cap=CAP[mode];if(list.filter(x=>x.custom).length>=cap){$("fM").textContent="You can add up to "+cap+" of your own here.";return;}
       list.push({k:newKey(),custom:true,on:true,bold,label,text});}
     else{f.label=label;f.text=text;f.bold=bold;}
     $("ov").classList.remove("on");touch();};
-}
-// ✨ add many features at once: one per line
-function manyForm(){
-  const fs=featSec();if(!fs)return;const left=CAP.feature-fs.fields.length;
-  $("ovBody").innerHTML='<div style="text-align:left"><b style="font-size:17px">📝 Add many features</b>'
-    +'<label class="lbl" for="fT">One feature on each line</label><textarea id="fT" rows="8" placeholder="Soft-close drawers&#10;Scratch-resistant finish&#10;Adjustable shelves&#10;2-year warranty"></textarea>'
-    +'<label class="bchk"><input type="checkbox" id="fB" checked><span><b>Bold text</b><small>Show all of them in bold</small></span></label>'
-    +'<div id="fM" class="hint keep">You can add '+left+' more.</div><button class="btn" type="button" id="fS" style="width:100%;margin-top:6px">✔ Add them</button></div>';
-  $("ov").classList.add("on");setTimeout(()=>{try{$("fT").focus();}catch(e){}},60);
-  $("fS").onclick=()=>{
-    const have=new Set(fs.fields.map(x=>(x.text||"").toLowerCase())),seen=new Set(),bold=$("fB").checked;
-    const lines=$("fT").value.split(/\r?\n/).map(x=>x.replace(/^[\s•·\-–—*✔✓✅▪●]+/,"").trim().slice(0,300)).filter(x=>{const k=x.toLowerCase();if(!x||have.has(k)||seen.has(k))return false;seen.add(k);return true;});
-    if(!lines.length){$("fM").textContent="Write at least one new feature.";return;}
-    lines.slice(0,left).forEach(t=>fs.fields.push({k:newKey(),custom:true,on:true,bold,label:"",text:t}));
-    $("ov").classList.remove("on");touch();
-    say("✅ "+Math.min(lines.length,left)+" feature"+(Math.min(lines.length,left)===1?"":"s")+" added"+(lines.length>left?" ("+(lines.length-left)+" did not fit)":"")+". Press Save to keep them.","ok");};
 }
 $("settings").addEventListener("click",async e=>{
   const bt=e.target.closest("button");if(!bt)return;
@@ -509,37 +568,29 @@ $("settings").addEventListener("click",async e=>{
     try{const d=await (await fetch("/api/qr/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reset:true})})).json();
       if(d.ok){EDIT=clone(d.settings);SET=clone(d.settings);DIRTY=false;RESET_ARM=false;drawSettings();say("↩ Back to the default settings.","ok");}else say(d.error||"Could not reset.");}catch(err){say("Could not reach the server.");}
     return;}
-  // ✨ additional features card
-  const fa=bt.dataset.a;
-  if(fa==="fadd"){const fs=featSec();if(fs)editForm(fs.fields,null,"feature");return;}
-  if(fa==="fmany"){manyForm();return;}
-  if(/^f(b|up|dn|ed|del)$/.test(fa||"")){
-    const fs=featSec(),row=bt.closest(".frow");if(!fs||!row)return;const n=+row.dataset.n,L=fs.fields;
-    if(fa==="fb"){L[n].bold=!L[n].bold;touch();}
-    else if(fa==="fup"&&n>0){[L[n-1],L[n]]=[L[n],L[n-1]];touch();}
-    else if(fa==="fdn"&&n<L.length-1){[L[n+1],L[n]]=[L[n],L[n+1]];touch();}
-    else if(fa==="fed")editForm(L,n,"feature");
-    else if(fa==="fdel"){L.splice(n,1);touch();}
-    return;}
+  if(bt.dataset.a==="blk"){SBLK=bt.dataset.v;drawSettings();return;}
   const blk=e.target.closest(".sblock"),b=blk&&BLOCKS.find(x=>x.id===blk.dataset.b);if(!b)return;
   const a=bt.dataset.a,top=b.path(EDIT);
+  if(a==="all"||a==="none"){top.forEach(x=>{x.on=a==="all";});touch();return;}
   if(a==="add"){editForm(top,null,b.kind==="view"?"section":"line");return;}
   if(a==="addf"){const sec=top[+bt.dataset.i];editForm(sec.fields,null,"field");return;}
   const row=bt.closest(".srow");if(!row)return;
   const i=+row.dataset.i,fi=row.dataset.f!==undefined?+row.dataset.f:null,list=fi==null?top:top[i].fields,n=fi==null?i:fi;
   if(a==="xp"){const k=top[i].k;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);drawSettings();return;}
-  if(a==="bd"){list[n].bold=!list[n].bold;touch();return;}
+  if(a==="bd"){const it=list[n],fl=fi==null?fieldsOf(it):null;
+    if(fl){const all=allBold(it,fl);fl.forEach(x=>{x.bold=!all;});}else it.bold=!it.bold;
+    touch();return;}
   if(a==="up"&&n>0){[list[n-1],list[n]]=[list[n],list[n-1]];touch();}
   else if(a==="dn"&&n<list.length-1){[list[n+1],list[n]]=[list[n],list[n+1]];touch();}
   else if(a==="ed")editForm(list,n,fi==null?(b.kind==="view"?"section":"line"):"field");
   else if(a==="del"){list.splice(n,1);touch();}
 });
 $("settings").addEventListener("change",e=>{const cb=e.target;
-  if(cb.dataset.a==="fon"){const fs=featSec(),row=cb.closest(".frow");if(fs&&row){fs.fields[+row.dataset.n].on=cb.checked;touch();}return;}
   if(cb.dataset.a!=="on")return;const blk=cb.closest(".sblock"),row=cb.closest(".srow"),b=BLOCKS.find(x=>x.id===blk.dataset.b),top=b.path(EDIT),i=+row.dataset.i;
   (row.dataset.f!==undefined?top[i].fields[+row.dataset.f]:top[i]).on=cb.checked;touch();});
 
 async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));if(r.status===403||r.status===401)d.ok=false;return d;}
+drawOuts();
 (async()=>{
   let c=new URLSearchParams(location.search).get("c")||"";
   if(!c){try{c=Telegram.WebApp.initDataUnsafe.start_param||"";}catch{}}
