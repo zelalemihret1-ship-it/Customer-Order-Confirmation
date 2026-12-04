@@ -68,10 +68,10 @@ const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#
 async function api(p,b){try{const r=await fetch(p,{method:b?"POST":"GET",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});return await r.json();}catch(e){return {ok:false,error:"Could not reach the server."};}}
 function say(t,k){const m=$("msg");m.className="msg "+(k||"ok");m.textContent=t;if(k!=="bad")setTimeout(()=>{m.className="msg";},6000);}
 let ST={order:null,rate:null,paid:null,decision:null},KIND="order",PICK=null;
-const KS=["order","rate","paid","decision"],CAP={order:"Order",rate:"Rate",paid:"Paid",decision:"Decision"},UK={paid:1,decision:1};
+const KS=["order","rate","paid","decision"],CAP={order:"Order",rate:"Rate",paid:"Paid",decision:"Decision"},UK={rate:1,paid:1,decision:1};
 const pickST=d=>{ST={order:d.order,rate:d.rate,paid:d.paid,decision:d.decision};};
 const NAMES={order:["🧾 Customer order confirmation group","order confirmation"],rate:["⭐ Customer rating group","rating"],paid:["💰 Paid in full topic","paid in full"],decision:["✅ Confirmed / ❌ Rejected topic","confirmed / rejected"]};
-const DEF={paid:"💰 Paid in full",decision:"✅ Confirmed / ❌ Rejected"};
+const DEF={rate:"⭐ Customer rating",paid:"💰 Paid in full",decision:"✅ Confirmed / ❌ Rejected"};
 const label=g=>g?((g.title||(/^-/.test(g.chat)?"Group "+g.chat:"@"+String(g.chat).replace(/^@/,"")))+(g.topic?" › "+(g.topicTitle||"topic "+g.topic):"")):"";
 function draw(){KS.forEach(k=>{$("n"+CAP[k]).textContent=ST[k]?label(ST[k]):"Not assigned yet";});}
 function spot(id,c){const e=$(id);e.classList.remove("wait");e.textContent=(ic[c.state]||"⚪")+" "+c.text;e.style.color=col[c.state]||"#777";}
@@ -82,7 +82,7 @@ function close_(){$("ov").classList.remove("on");}
 $("ov").addEventListener("click",e=>{if(e.target===$("ov"))close_();});
 function sheet(k){KIND=k;PICK=ST[k]?{...ST[k]}:null;open_('<div class="hd"><b>'+NAMES[k][0]+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div id="gBody"></div>');gDraw();}
 function fm(t,k){const m=$("fMsg");if(m){m.className="msg "+k;m.textContent=t;}}
-const topicsHtml=T=>'<div class="hint" style="margin-top:10px">Choose the topic'+(UK[KIND]?' (each notice needs its own unique topic)':'')+':</div>'+T.filter(t=>!t.closed).map(t=>'<div class="opt" data-tp="'+t.id+'" data-tt="'+esc(t.title)+'">🧵 <span>'+esc(t.title)+'</span></div>').join("")+(UK[KIND]?'<label>…or create a new topic</label><input type="text" id="tNew" value="'+esc(DEF[KIND])+'" autocomplete="off"><div class="btns"><button class="btn sec" id="tMake" type="button">➕ Create this topic</button></div>':'');
+const topicsHtml=T=>'<div class="hint" style="margin-top:10px">Choose the topic'+(UK[KIND]&&KIND!=='rate'?' (each notice needs its own unique topic)':'')+':</div>'+T.filter(t=>!t.closed).map(t=>'<div class="opt" data-tp="'+t.id+'" data-tt="'+esc(t.title)+'">🧵 <span>'+esc(t.title)+'</span></div>').join("")+(UK[KIND]?'<label>…or create a new topic</label><input type="text" id="tNew" value="'+esc(DEF[KIND])+'" autocomplete="off"><div class="btns"><button class="btn sec" id="tMake" type="button">➕ Create this topic</button></div>':'');
 function gDraw(extra){
   $("gBody").innerHTML='<div class="hint">Current choice: <b>'+esc(PICK?label(PICK):"none")+'</b></div>'+
    '<div class="btns" style="margin-top:8px"><button class="btn sec" id="gList">📂 Choose from my groups</button></div>'+
