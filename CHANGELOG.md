@@ -1,5 +1,9 @@
 # AMBAR Furniture — Changelog
 
+## v255 — Customers: 🧾 Order button on every customer card
+- **Customers → 📋 Customers:** every customer card now has a **🧾 Order** button. It opens the order page with that customer already chosen (Customer ID, name, phone, location, @username and the automatic Order ID are filled). Tapping the rest of the card still opens the customer's details, where the same **🧾 Order** button is also shown (renamed from "Make order").
+- Files: `public/callers.html`.
+
 ## v254 — QR Labels: 5 print outputs · Bold choice everywhere · cleaner look
 - **Removed** the ✨ Additional features card and the QR settings description texts (the green intro and the grey hints). Old saved features are dropped automatically.
 - **🖨 Print output — one button** shows the chosen output (e.g. "Standard ▾"); tap it to open the choices (output · size · copies · preview), tap again to close. **Choose 1 of 5** (remembered, used by Print, Preview and 🖼 Image): **Standard** · **Compact** (no black bars, bigger QR) · **QR only** (big QR + ID) · **Ink saver** (outlined bars, no black fill) · **Big text**. A live preview of the chosen output sits under the choice.
