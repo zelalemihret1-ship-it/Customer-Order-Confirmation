@@ -47,8 +47,13 @@ input[type=text]:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,9
 #gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
 #gate .btn{display:inline-block;margin-top:10px;background:#fff;color:#0f3d30;border-radius:12px;padding:11px 15px;font-weight:700;text-decoration:none}
 body.amb-tabs main{padding-bottom:30px}
+.fl2{display:flex;align-items:center;gap:10px;margin:0 0 12px}.fl2 label{font-weight:800;font-size:13px;color:var(--muted);flex:none}
+select{flex:1;min-width:0;border:1.5px solid #e1e5eb;border-radius:14px;padding:11px 12px;font-size:15px;background:#fff;color:var(--ink);font-family:inherit;font-weight:700;outline:none}
+.bd.mk{background:var(--warnbg);color:var(--warn)}.bd.fn{background:#ece6ff;color:#4b2fb0}.bd.st{background:var(--okbg);color:var(--ok)}.bd.so{background:#e9ecef;color:#46505a}.bd.ns{background:#eef0f3;color:#56606a}
+.stg{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pcs{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}.pcs b{word-break:break-word}
 </style>
-<link rel="stylesheet" href="/app.css?v=250">
+<link rel="stylesheet" href="/app.css?v=253">
 </head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html">← Home</a></div></div>
@@ -56,6 +61,7 @@ body.amb-tabs main{padding-bottom:30px}
 <main>
   <div class="srch"><i class="si">🔍</i><input type="text" id="q" placeholder="Search customer, product, order ID…" autocomplete="off"></div>
   <div class="chips" id="chips"></div>
+  <div class="fl2"><label for="sales">👤 Sales</label><select id="sales"><option value="">All sales</option></select></div>
   <div id="out"><div class="card"><div class="empty">Loading…</div></div></div>
 </main>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
@@ -63,17 +69,20 @@ body.amb-tabs main{padding-bottom:30px}
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let ALL=[],TAB="all",Q="";
+let ALL=[],TAB="all",Q="",SALES="";
 const STATUS=["Pending","Confirmed","Rejected","Follow-up"];
 const BADGE={Pending:["wait","⏳ Pending"],Confirmed:["ok","✅ Confirmed"],Rejected:["bad","❌ Rejected"],"Follow-up":["blue","🔔 Follow-up"]};
 const bd=s=>{const b=BADGE[s]||["","• "+(s||"—")];return '<span class="bd '+b[0]+'">'+b[1]+'</span>';};
 
 async function load(){
   try{
-    const r=await fetch("/api/orders");let d=null;try{d=await r.json();}catch{}
+    const r=await fetch("/api/orders/view");let d=null;try{d=await r.json();}catch{}
     if(r.status===401||r.status===403){gate((d&&d.error)||"You do not have access to Orders.");return;}
+    d=d&&d.ok?d.orders:d;
     if(!Array.isArray(d)){$("out").innerHTML='<div class="card"><div class="empty">'+esc((d&&d.error)||"Could not load the orders.")+'</div></div>';return;}
     ALL=d.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+    const names=[...new Set(ALL.map(o=>o.sales).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    $("sales").innerHTML='<option value="">All sales ('+ALL.length+')</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+' ('+ALL.filter(o=>o.sales===n).length+')</option>').join("")+(ALL.some(o=>!o.sales)?'<option value="__none">No sales name ('+ALL.filter(o=>!o.sales).length+')</option>':"");
     draw();
   }catch(e){$("out").innerHTML='<div class="card"><div class="empty">Could not reach the server. Try again.</div></div>';}
 }
@@ -83,19 +92,24 @@ const nameOf=o=>o.customerName||"Customer";
 const sizeOf=o=>[o.length,o.width,o.height].filter(Boolean).join("*");
 const dateOf=o=>o.orderDate||(o.createdAt?String(o.createdAt).slice(0,10):"");
 const photoOf=o=>o.photo?(/^https?:|^\//.test(o.photo)?o.photo:"/"+o.photo):"";
+const SALES_OK=o=>!SALES||(SALES==="__none"?!o.sales:o.sales===SALES);
+// stage of the product(s): Not sent → In workshop → In finishing → In stock → Sold out
+const stageOne=p=>p.status==="sold"?["so","🔴 Sold out"]:p.status==="stock"?["st","📦 In stock"]:p.stage==="finishing"?["fn","🎨 In finishing"]:["mk","🛠 In workshop"];
+const stagesOf=o=>{if(!o.pieces||!o.pieces.length)return o.sent?[["mk","🛠 Sent to workshop"]]:[["ns","📝 Not sent to workshop yet"]];return o.pieces.map(p=>stageOne(p));};
+const stageBadges=o=>{const m=new Map();stagesOf(o).forEach(x=>m.set(x[1],(m.get(x[1])||0)+1));return [...m].map(([t,n])=>{const c=(stagesOf(o).find(x=>x[1]===t)||["ns"])[0];return '<span class="bd '+c+'">'+t+(n>1?' ×'+n:'')+'</span>';}).join("");};
 const match=o=>!Q||[o.orderId,o.product,o.productModel,o.customerName,o.phone,o.telegramUsername,o.color,o.material].join(" ").toLowerCase().includes(Q);
 
 function draw(){
-  const cnt=s=>ALL.filter(o=>statusOf(o)===s).length;
-  $("chips").innerHTML=[["all","All",ALL.length]].concat(STATUS.map(s=>[s,s,cnt(s)])).map(x=>'<button type="button" class="chip '+(TAB===x[0]?"on":"")+'" data-t="'+esc(x[0])+'">'+esc(x[1])+' <b>'+x[2]+'</b></button>').join("");
-  const list=ALL.filter(o=>(TAB==="all"||statusOf(o)===TAB)&&match(o));
+  const base=ALL.filter(SALES_OK),cnt=s=>base.filter(o=>statusOf(o)===s).length;
+  $("chips").innerHTML=[["all","All",base.length]].concat(STATUS.map(s=>[s,s,cnt(s)])).map(x=>'<button type="button" class="chip '+(TAB===x[0]?"on":"")+'" data-t="'+esc(x[0])+'">'+esc(x[1])+' <b>'+x[2]+'</b></button>').join("");
+  const list=ALL.filter(o=>(TAB==="all"||statusOf(o)===TAB)&&SALES_OK(o)&&match(o));
   if(!list.length){$("out").innerHTML='<div class="card"><div class="empty"><div class="big">📭</div>'+(ALL.length?"No order matches.":"No orders yet.")+'</div></div>';return;}
   $("out").innerHTML=list.map(o=>{
     const ph=photoOf(o),th=ph?'<img class="th" loading="lazy" src="'+esc(ph)+'" alt="" onerror="this.outerHTML=\'<div class=th>🛋</div>\'">':'<div class="th">🛋</div>';
     const sz=sizeOf(o);
     return '<div class="pc" data-id="'+esc(o.id)+'">'+th+'<div class="mid"><div class="t">'+esc(o.product||"Order")+' '+bd(statusOf(o))+'</div>'+
       '<div class="m"><b>'+esc(nameOf(o))+'</b>'+(o.phone?' · '+esc(o.phone):'')+'</div>'+
-      '<div class="m">'+esc([o.orderId,sz,o.color].filter(Boolean).join(" · "))+(dateOf(o)?'<br>📅 '+esc(dateOf(o)):'')+'</div></div></div>';
+      '<div class="m">'+esc([o.orderId,sz,o.color].filter(Boolean).join(" · "))+(dateOf(o)?'<br>📅 '+esc(dateOf(o)):'')+(o.sales?' · 👤 '+esc(o.sales):'')+'</div><div class="stg">'+stageBadges(o)+'</div></div></div>';
   }).join("");
 }
 
@@ -111,18 +125,20 @@ function details(o){
   open('<div class="hd"><b>'+esc(o.product||"Order")+'</b><button class="x" type="button" aria-label="Close">✕</button></div>'+
     '<div>'+bd(statusOf(o))+(o.paidFull?' <span class="bd ok">💰 Paid in full</span>':'')+'</div>'+
     (card||pimg)+
+    '<div class="dsec">Product stage</div>'+(o.pieces&&o.pieces.length?o.pieces.map(p=>'<div class="pcs"><b>'+esc((p.code||"—")+(p.model?"-"+p.model:""))+'</b><span class="bd '+stageOne(p)[0]+'">'+stageOne(p)[1]+'</span></div>').join(""):'<div class="pcs"><b>Product</b>'+stageBadges(o)+'</div>')+
     '<div class="dsec">Customer</div>'+row("Name",o.customerName)+row("Phone",o.phone)+row("Telegram",o.telegramUsername||o.telegramPhone)+row("Location",o.location)+
     '<div class="dsec">Product</div>'+row("Order ID",o.orderId)+row("Model",o.productModel)+row("Size (L*W*H)",sizeOf(o))+row("Material",o.material)+row("Color",o.color)+row("Style",o.style)+row("Design",o.design)+row("Handle",o.handle)+row("Door",o.door)+row("Partition",o.partition)+row("Drawer",o.drawer)+row("Extra features",o.additionalFeatures)+
     '<div class="dsec">Payment &amp; delivery</div>'+row("Payment",o.payment)+row("Advance",o.advance)+row("Delivery",[o.deliveryType,o.deliveryService].filter(Boolean).join(" · "))+row("Delivery fee",o.deliveryFee)+row("Delivery date",[o.deliveryDate,o.deliveryTime].filter(Boolean).join(" "))+
-    '<div class="dsec">Dates</div>'+row("Order date",o.orderDate)+row("Completion date",o.completionDate)+row("Created by",o.createdByName)+
+    '<div class="dsec">Dates</div>'+row("Order date",o.orderDate)+row("Completion date",o.completionDate)+row("Sales",o.sales)+row("Created by",o.createdByName)+
     (cms?'<div class="dsec">Comments</div>'+cms:''));
 }
 $("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
 $("out").addEventListener("click",e=>{const c=e.target.closest(".pc");if(!c)return;const o=ALL.find(x=>String(x.id)===c.dataset.id);if(o)details(o);});
 $("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;TAB=b.dataset.t;draw();});
+$("sales").addEventListener("change",()=>{SALES=$("sales").value;draw();});
 $("q").addEventListener("input",()=>{Q=$("q").value.trim().toLowerCase();draw();});
 load();
 </script>
-<script src="/app.js?v=250"></script>
+<script src="/app.js?v=253"></script>
 </body>
 </html>
