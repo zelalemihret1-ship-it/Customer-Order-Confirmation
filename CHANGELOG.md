@@ -5,6 +5,11 @@
 - A customer with no order yet still shows **🧾 Make order**.
 - New route `GET /api/callers/:id/orders` (same access as Customers). Files: `public/callers.html`, `server.js`.
 
+## v255b — Rating messages are posted in the selected rating group from your own Telegram account
+- **Customer rating group:** every new rating message now goes to the selected group (or topic) **from the admin's own connected Telegram account — never by the bot**. Before, the bot posted it and it was silently dropped whenever the bot was not in the group or not an admin. Choosing the group, ▶ Send test and the live connection spot also use your own account now (you must be a member of the group). A topic can be chosen or created for it, but it is not forced.
+- Needs a connected Telegram account (Settings → Connect my Telegram, QR). If the rating group was chosen before this version, it keeps working; choose it again once if it says the account cannot see the group.
+- Files: `server.js`, `public/groups.html`.
+
 ## v254 — QR Labels: 5 print outputs · Bold choice everywhere · cleaner look
 - **Removed** the ✨ Additional features card and the QR settings description texts (the green intro and the grey hints). Old saved features are dropped automatically.
 - **🖨 Print output — one button** shows the chosen output (e.g. "Standard ▾"); tap it to open the choices (output · size · copies · preview), tap again to close. **Choose 1 of 5** (remembered, used by Print, Preview and 🖼 Image): **Standard** · **Compact** (no black bars, bigger QR) · **QR only** (big QR + ID) · **Ink saver** (outlined bars, no black fill) · **Big text**. A live preview of the chosen output sits under the choice.
