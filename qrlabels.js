@@ -46,27 +46,28 @@ function register(app, ctx) {
   const SET_FILE = path.join(ctx.baseDir || __dirname, "qr-settings.json");
   const PRINT_ORDER = [["name", "Customer name"], ["customerId", "Customer ID"], ["orderId", "Order ID"], ["productId", "Product ID with model"], ["phone", "Customer phone"], ["otherPhone", "Customer other phone"], ["username", "Customer Telegram"], ["location", "Customer location"], ["customerStatus", "Customer status"], ["productName", "Product name"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["orderStatus", "Order status"], ["date", "Order date"], ["desc", "Description line"]];
   const PRINT_PRODUCT = [["productId", "Product ID with model"], ["desc", "Product type & description"]];
-  const VIEW_SECTIONS = [["photo", "Product photo"], ["product", "Product details"], ["customer", "Customer information"], ["order", "Order details"], ["description", "Product description"]];
-  const FIELDS = { // v231: the fields INSIDE a scanned-page section (each can be shown / hidden / moved; you can add your own)
+  const VIEW_SECTIONS = [["photo", "Product photo"], ["product", "Product details"], ["customer", "Customer information"], ["order", "Order details"], ["features", "✨ Additional features"], ["description", "Product description"]];
+  const FIELDS = { // v231:
+    features: [], // v251: ✨ Additional features — only your own bold lines (up to 60) the fields INSIDE a scanned-page section (each can be shown / hidden / moved; you can add your own)
     product: [["productId", "Product ID (big heading)"], ["model", "Model"], ["ptype", "Type"], ["desc", "Measurement / description"], ["material", "Material"], ["color", "Colour"], ["handle", "Handle"], ["capacity", "Capacity"], ["location", "Location"], ["note", "Note"]],
     customer: [["name", "Name"], ["id", "Customer ID"], ["phone", "Phone"], ["additionalPhone", "Other phone"], ["username", "Telegram"], ["location", "Location"], ["status", "Status"], ["salesName", "Sales"], ["totalSpend", "Total spend"], ["orderIds", "All orders"], ["lastConversation", "Last conversation"]],
     order: [["orderId", "Order ID"], ["status", "Status"], ["product", "Product"], ["productModel", "Model"], ["size", "Size"], ["material", "Material"], ["color", "Colour"], ["style", "Style"], ["design", "Design"], ["handle", "Handle"], ["door", "Door"], ["partition", "Partition"], ["drawer", "Drawer"], ["additionalFeatures", "Features"], ["payment", "Payment"], ["advance", "Advance"], ["orderDate", "Order date"], ["completionDate", "Completion"], ["deliveryType", "Delivery"], ["deliveryService", "Delivery service"], ["deliveryFee", "Delivery fee"], ["deliveryDate", "Delivery date"]]
   };
-  const ON_BY_DEFAULT = { order: ["name", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "description"] };
+  const ON_BY_DEFAULT = { order: ["name", "customerId", "orderId", "productId"], product: ["productId"], view: ["photo", "product", "customer", "features", "description"] };
   const cleanList = (list, builtins, defOn, opt) => {
-    const known = new Set(builtins.map(b => b[0])), out = [], seen = new Set(); let custom = 0;
+    const known = new Set(builtins.map(b => b[0])), out = [], seen = new Set(), maxC = opt.max || 12; let custom = 0;
     for (const x of Array.isArray(list) ? list : []) {
       const k = String((x && x.k) || ""); if (!k || seen.has(k)) continue;
       if (known.has(k)) { seen.add(k); out.push({ k, on: !!x.on }); }
-      else if (/^c_[a-z0-9]{3,12}$/.test(k) && custom < 12) { seen.add(k); custom++; out.push({ k, custom: true, on: !!x.on, label: clip(x.label, opt.labelMax), text: opt.multi ? String(x.text == null ? "" : x.text).replace(/\r/g, "").trim().slice(0, 2000) : clip(x.text, opt.textMax) }); }
+      else if (/^c_[a-z0-9]{3,12}$/.test(k) && custom < maxC) { seen.add(k); custom++; out.push({ k, custom: true, on: !!x.on, bold: !!x.bold, label: clip(x.label, opt.labelMax), text: opt.multi ? String(x.text == null ? "" : x.text).replace(/\r/g, "").trim().slice(0, 2000) : clip(x.text, opt.textMax) }); }
     }
     for (const [k] of builtins) if (!seen.has(k)) out.push({ k, on: defOn.includes(k) });
     return out;
   };
   const cleanSettings = j => {
-    const view = cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true });
+    const view = cleanList(j && j.view, VIEW_SECTIONS, ON_BY_DEFAULT.view, { labelMax: 60, multi: true, max: 20 });
     const src = new Map((Array.isArray(j && j.view) ? j.view : []).map(x => [x && x.k, x]));
-    for (const sec of view) if (FIELDS[sec.k]) sec.fields = cleanList(src.get(sec.k) && src.get(sec.k).fields, FIELDS[sec.k], FIELDS[sec.k].map(x => x[0]), { labelMax: 40, textMax: 300 });
+    for (const sec of view) if (FIELDS[sec.k]) sec.fields = cleanList(src.get(sec.k) && src.get(sec.k).fields, FIELDS[sec.k], FIELDS[sec.k].map(x => x[0]), { labelMax: 40, textMax: 300, max: sec.k === "features" ? 60 : 40 });
     return { print: { order: cleanList(j && j.print && j.print.order, PRINT_ORDER, ON_BY_DEFAULT.order, { labelMax: 20, textMax: 60 }), product: cleanList(j && j.print && j.print.product, PRINT_PRODUCT, ON_BY_DEFAULT.product, { labelMax: 20, textMax: 60 }) }, view };
   };
   let settings = cleanSettings(null);
@@ -189,8 +190,8 @@ function register(app, ctx) {
     };
     r.product = keep(r.product, "product"); r.customer = keep(r.customer, "customer"); r.order = keep(r.order, "order");
     const labelOf = (k, fk) => ((FIELDS[k] || []).find(x => x[0] === fk) || [])[1] || fk;
-    r.layout = settings.view.filter(s => s.on).map(s => s.custom ? { k: s.k, custom: true, label: s.label, text: s.text }
-      : { k: s.k, fields: (s.fields || []).filter(f => f.on && (f.custom ? f.text : true)).map(f => f.custom ? { custom: true, label: f.label, text: f.text } : { k: f.k, label: labelOf(s.k, f.k) }) });
+    r.layout = settings.view.filter(s => s.on).map(s => s.custom ? { k: s.k, custom: true, label: s.label, text: s.text, bold: !!s.bold }
+      : { k: s.k, fields: (s.fields || []).filter(f => f.on && (f.custom ? f.text : true)).map(f => f.custom ? { custom: true, label: f.label, text: f.text, bold: !!f.bold } : { k: f.k, label: labelOf(s.k, f.k) }) });
     return r;
   }
   function scanData0(c) {
