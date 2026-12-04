@@ -3791,6 +3791,17 @@ app.get("/api/callers", (req, res) => {
   res.json({ ok: true, me: { role: req.actor.role, name: req.actor.name || "" }, now: callerNow(), sheetUrl: callersSheetUrl || sheets.status().url || "", nextId: callerId(callersDb.nextSeq), customers: list.map(withTg),
     options: { customerStatus: CALLER_STATUS, orderStatus: CALL_ORDER_STATUS, source: CALLER_SOURCES, products: INTEREST_PRODUCTS } });
 });
+// v255: the order cards of one customer (Customers → tap a customer → 👁 View order)
+app.get("/api/callers/:id/orders", async (req, res) => {
+  try {
+    await supabaseReady; if (supabase) await loadOrders();
+    const id = String(req.params.id || "").trim();
+    const mine = (orders || []).filter(o => (String(o.customerId || "") || customerIdFor(o)) === id)
+      .sort((x, y) => String(y.createdAt || "").localeCompare(String(x.createdAt || "")))
+      .map(o => Object.fromEntries(["id", "orderId", "product", "length", "width", "height", "color", "orderDate", "status", "photo", "cardImage"].map(k => [k, o[k] ?? ""])));
+    res.json({ ok: true, orders: mine });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
 app.get("/api/callers/lookup", (req, res) => {
   const k = phoneKey(req.query.phone);
   res.json({ ok: true, customer: k.length >= 7 ? (callersDb.list.find(c => phoneKey(c.phone) === k || phoneKey(c.additionalPhone) === k) || null) : null });
