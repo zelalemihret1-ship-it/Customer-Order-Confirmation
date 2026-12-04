@@ -84,6 +84,7 @@ button:disabled{opacity:.5;cursor:default}
 .wsBtn{border:0;background:linear-gradient(135deg,#ffd877,#e0b22e);color:#153a2e;border-radius:999px;padding:8px 13px;font-weight:800;font-size:12.5px;cursor:pointer;margin-left:auto;margin-right:8px;white-space:nowrap}
 .wsTabs{display:flex;gap:6px;margin:10px 0}.wsTabs button{flex:1;border:1.5px solid #ddd4c4;background:#fff;border-radius:11px;padding:10px 4px;font-weight:800;font-size:13px;color:#153a2e;cursor:pointer}.wsTabs button.on{background:#153a2e;color:#fff;border-color:#153a2e}
 .wsIt{display:flex;gap:10px;align-items:center;padding:10px;border:1.5px solid #e4ded2;border-radius:13px;margin-top:8px;cursor:pointer}.wsIt.on{border-color:#17604b;background:#eef8f3}.wsIt img,.wsIt .ph{width:52px;height:52px;border-radius:10px;object-fit:cover;background:#f1ede2;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}.wsIt b{font-size:14px}.wsIt small{display:block;color:#6d675d;font-size:12px;line-height:1.45;margin-top:2px}
+.ordBtn{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;padding:12px;background:#153a2e;color:#fff;font-weight:800;font-size:14px;cursor:pointer}
 .acts2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .acts2 button{border:0;border-radius:14px;padding:15px 10px;font-weight:800;font-size:15px;cursor:pointer;color:#fff}
 .acts2 .mk{background:#153a2e}.acts2 .ed{background:#b89552}
@@ -301,7 +302,7 @@ function renderList(){
   <div class="nm">${esc(c.name)}</div>${(c.interests||[]).length?`<div class="meta" style="color:#8a5a00;font-weight:700">⭐ Wants: ${esc(c.interests.join(", "))}</div>`:""}
   <div class="meta">📞 ${esc(c.phone)}${c.additionalPhone?" · "+esc(c.additionalPhone):""}${c.username?" · "+esc(c.username):""}${c.telegramName?" · ✈️ "+esc(c.telegramName):""}${c.location?" · 📍 "+esc(c.location):""}<br>🗓 ${esc(c.date)} ${esc(c.time)} · ${esc(c.source)} · 👤 ${esc(c.salesName||"—")}${c.orderId?" · 🧾 "+esc(c.orderId):""}${c.totalSpend?" · 💰 "+Number(c.totalSpend).toLocaleString()+" Birr":""}</div>
   ${c.lastConversation?`<div class="conv">${esc(c.lastConversation.length>160?c.lastConversation.slice(0,160)+"…":c.lastConversation)}</div>`:""}
-  ${c.rejectionReason?`<div class="meta" style="color:#b3261e">❌ ${esc(c.rejectionReason)}</div>`:""}</div>`).join(""):`<div class="empty">${SPECIAL?"No special customers yet.<br>After an order, tap the products the customer wants — they appear here.":"No customers found."}</div>`;
+  ${c.rejectionReason?`<div class="meta" style="color:#b3261e">❌ ${esc(c.rejectionReason)}</div>`:""}<button type="button" class="ordBtn" data-order="${esc(c.id)}">🧾 Order</button></div>`).join(""):`<div class="empty">${SPECIAL?"No special customers yet.<br>After an order, tap the products the customer wants — they appear here.":"No customers found."}</div>`;
   const ik=$("fInt").value,prods=[...new Set(ALL.flatMap(c=>c.interests||[]))];
   $("fInt").innerHTML='<option value="">All customers</option><option value="*">⭐ Interested / special customers ('+ALL.filter(c=>(c.interests||[]).length).length+')</option>'+prods.map(p=>`<option value="${esc(p)}" ${p===ik?"selected":""}>⭐ Wants: ${esc(p)}</option>`).join("");$("fInt").value=ik;
   const sales=[...new Set(ALL.map(c=>c.salesName).filter(Boolean))];
@@ -316,7 +317,7 @@ function openView(c){
   <div class="nm2">${esc(c.name)}</div>
   <div><span class="pill ${esc(c.customerStatus)}" style="margin-left:0">${esc(c.customerStatus)}</span><span class="pill ${esc(c.orderStatus)}">${esc(c.orderStatus)}</span></div>
   <div class="dl">${row("📞 Phone",c.phone)}${row("📞 Other phone",c.additionalPhone)}${row("Username",c.username)}${row("✈️ Telegram name",c.telegramName)}${row("📍 Location",c.location)}${row("🗓 Date",(c.date?c.date+" ":"")+(c.time||""))}${row("Source",c.source)}${row("👤 Sales",c.salesName)}${row("🧾 Order ID",c.orderId)}${row("💰 Total spend",c.totalSpend?Number(c.totalSpend).toLocaleString()+" Birr":"")}${row("⭐ Wants",(c.interests||[]).join(", "))}${row("⭐ Note",c.interestNote)}${row("💬 Last talk",c.lastConversation)}${row("❌ Rejection",c.rejectionReason)}</div>
-  <div class="acts2"><button class="mk" type="button" data-go="order">🧾 Make order</button><button class="ed" type="button" data-go="edit">✏️ Edit</button><button type="button" data-go="star" style="grid-column:1/-1;background:#ffd877;color:#153a2e">⭐ Interested in another product?</button></div>`;
+  <div class="acts2"><button class="mk" type="button" data-go="order">🧾 Order</button><button class="ed" type="button" data-go="edit">✏️ Edit</button><button type="button" data-go="star" style="grid-column:1/-1;background:#ffd877;color:#153a2e">⭐ Interested in another product?</button></div>`;
   $("cvOv").classList.add("on");
 }
 const closeView=()=>{$("cvOv").classList.remove("on");VIEWED=null;};
@@ -327,8 +328,7 @@ $("cvOv").addEventListener("click",e=>{
   if(g.dataset.go==="ws"){openWs(c);return;}
   if(g.dataset.go==="edit"){load(c);return;}
   if(g.dataset.go==="star"){load(c);showInt(c);return;}
-  try{sessionStorage.removeItem("ambarGoHome");}catch{}
-  location.href="/orders.html?customer="+encodeURIComponent(c.id)+(location.hash||"");
+  goOrder(c);
 });
 
 // 🛠 Send to workshop (top of the customer details, beside the Customer ID): after making an order, send that order's product — or a readymade product — with this customer's info to the workshop Telegram group
@@ -431,7 +431,8 @@ $("wsOv").addEventListener("click",async e=>{
   }
   if(e.target.closest("#wsOk")){await wsSend($("wsOk"));}
 });
-$("list").addEventListener("click",e=>{const b=e.target.closest(".cust");if(!b)return;const c=ALL.find(x=>x.id===b.dataset.id);if(c)openView(c);});
+function goOrder(c){try{sessionStorage.removeItem("ambarGoHome");}catch{}location.href="/orders.html?customer="+encodeURIComponent(c.id)+(location.hash||"");}
+$("list").addEventListener("click",e=>{const ob=e.target.closest("[data-order]");if(ob){const oc=ALL.find(x=>x.id===ob.dataset.order);if(oc)goOrder(oc);return;}const b=e.target.closest(".cust");if(!b)return;const c=ALL.find(x=>x.id===b.dataset.id);if(c)openView(c);});
 ["q","fStatus","fSales","fInt"].forEach(i=>$(i).addEventListener("input",renderList));
 $("tabForm").onclick=()=>setTab("form");$("tabList").onclick=()=>{setSpecial(false);setTab("list");};
 $("starBtn").onclick=()=>{setSpecial(true);setTab("list");};$("spOff").onclick=()=>{setSpecial(false);setTab("list");};
