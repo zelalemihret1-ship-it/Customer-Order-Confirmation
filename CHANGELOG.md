@@ -1,5 +1,13 @@
 # AMBAR Furniture — Changelog
 
+## v254 — QR Labels: 5 print outputs · Bold choice everywhere · cleaner look
+- **Removed** the ✨ Additional features card and the QR settings description texts (the green intro and the grey hints). Old saved features are dropped automatically.
+- **🖨 Print output — choose 1 of 5** (remembered, used by Print, Preview and 🖼 Image): **Standard** · **Compact** (no black bars, bigger QR) · **QR only** (big QR + ID) · **Ink saver** (outlined bars, no black fill) · **Big text**. A live preview of the chosen output sits under the choice.
+- **Bold on / off for every item** — every printed-label line, every scanned-page field and every section (also your own) has a **B** button. A section's B bolds / un-bolds all its fields at once. Names in the list show bold or normal as you choose. Labels printed before this version stay bold until you change them.
+- **Easier to use:** QR settings show one block at a time (🧾 Order label · 🛋 Readymade label · 👁 Scanned page) with **Show all / Hide all**; the print choices (output, size, copies) are in one card; the bottom bar is simpler (count · Select all · Clear · Preview · Printed · Image · Print); selected labels are highlighted.
+- **New functions:** **Copies** per label (1–50) · **Select all** / **Clear** · 👁 **Preview** before printing, with a Print button inside · 📋 **Copy link** and ↗ **Open page** on a label's detail sheet · unsaved-settings warning when leaving · on the scanned page: tap a phone number to call, tap a Telegram name to open it, **Copy link** and **Print page** buttons.
+- Files: `qrlabels.js`, `public/qrlabels.html`, `public/qrview.html`, cache version `?v=254` on all pages.
+
 ## v253 — Swipe between tabs on every page (All → Pending → … and back)
 - **On every page with tabs or filter chips, swipe left / right to go to the next / previous tab** — e.g. Orders view: All → Pending → Confirmed → Rejected → Follow-up, and back the other way. Also works in Customers, Stories, Products, Workshop, Reports, Delivery, Driver, Rating, Greeting and QR Labels. The content slides, a small label shows where you are going, and the active tab scrolls into view.
 - **At the first / last tab on Orders, Customers or Stories, the swipe continues to the next main page** (as in v248). On other pages it only stretches a little and springs back.
