@@ -1,5 +1,10 @@
 # AMBAR Furniture — Changelog
 
+## v250 — Quick → Orders (view only) · Readymade list shows readymade products only
+- **Quick menu has a new Orders button.** It opens a view-only list of all orders (search + Pending / Confirmed / Rejected / Follow-up filters). Tap an order to see its details: order card, product photo, customer, size, material, colour, handle, payment, delivery and comments. Nothing can be changed there. Shown to admins who have the Orders section (main admins always).
+- **Customer ID → Move → Readymade product** now lists only READYMADE products that are in stock. Order (and custom-order) products are no longer shown there, so they cannot be sent to the Sold Out group from this panel.
+- Files: `public/orderview.html` (new), `public/app.js`, `public/app.css`, `server.js` (page route), `workshop.js` (stock filter), cache version `?v=250` on all pages.
+
 ## v248 — Swipe between pages: Home · Orders · Customers · Stories (and back)
 - **Swipe left** to go to the next page, **swipe right** to go back: Home → Orders → Customers → Stories, and the same in reverse. The page follows your finger, slides out, and the next page slides in from the side. The bottom tab bar stays still. A small label at the edge shows where you are going.
 - Swipe past half a thumb-length, or flick quickly. A short swipe springs back. At Home (first) and Stories (last) the page only stretches a little.
