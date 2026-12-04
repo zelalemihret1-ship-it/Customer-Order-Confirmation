@@ -9,15 +9,17 @@
 :root{--bg:#f2f4f8;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:16px;text-align:center}
-header b{font-size:18px}header div{font-size:12px;opacity:.75;margin-top:2px}
-main{max-width:640px;margin:auto;padding:14px 14px 40px}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:0 8px 22px rgba(16,24,40,.07)}
+header{background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,#1d7a5f);color:#fff;padding:22px 16px 34px;text-align:center;border-radius:0 0 28px 28px;box-shadow:0 12px 30px rgba(8,30,22,.25)}
+header b{font-size:19px;letter-spacing:.18em;text-transform:uppercase}header div{font-size:12px;opacity:.75;margin-top:2px}
+main{max-width:640px;margin:-20px auto 0;padding:0 14px 40px;position:relative}
+.card{background:#fff;border:1px solid rgba(15,61,48,.07);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 34px rgba(16,24,40,.08)}
 .card h2{margin:0 0 10px;font-size:16px}
 .photo{display:block;width:100%;height:auto;border-radius:14px;background:#eef0f3;margin-bottom:12px}
 .big{font-size:26px;font-weight:900;letter-spacing:.3px;margin:0 0 4px;word-break:break-all}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:7px 10px;font-size:14.5px;margin:0}.kv dt{color:var(--muted);font-size:12.5px;font-weight:700}.kv dd{margin:0;font-weight:600;word-break:break-word}
-.txt{white-space:pre-wrap;line-height:1.6;font-size:15px}
+.txt{white-space:pre-wrap;line-height:1.6;font-size:15px}.txt.b,.kv dd.b{font-weight:900}
+.fl{list-style:none;margin:0;padding:0;display:grid;gap:10px}.fl li{display:flex;gap:11px;align-items:flex-start;font-size:15px;line-height:1.4}
+.fl li i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#e2f5ea;color:#17824c;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:none;margin-top:1px}.fl li span.b{font-weight:900}
 .err{background:#fde8e6;color:#b3261e;border-radius:14px;padding:14px;font-weight:600}
 </style>
 </head>
@@ -26,15 +28,17 @@ main{max-width:640px;margin:auto;padding:14px 14px 40px}
 <main id="m"><div class="card">Loading…</div></main>
 <script>
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd>'+eh(x[1])+'</dd>').join("")+'</dl>';
+const KV=r=>'<dl class="kv">'+r.filter(x=>x[1]!==""&&x[1]!=null).map(x=>'<dt>'+eh(x[0])+'</dt><dd'+(x[2]?' class="b"':'')+'>'+eh(x[1])+'</dd>').join("")+'</dl>';
+const feat=s=>{const it=(s.fields||[]).filter(f=>f.custom&&f.text);return it.length?'<div class="card"><h2>✨ Additional features</h2><ul class="fl">'+it.map(f=>'<li><i>✔</i><span'+(f.bold?' class="b"':'')+'>'+eh(f.text)+'</span></li>').join("")+'</ul></div>':"";};
 // v231: the sections, their order and which ones are visible are decided by the main admin (QR Labels → ⚙ QR settings). The server sends d.layout.
 const desc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div class="txt">'+eh(t)+'</div>':'<div style="color:#6b7680">No description written yet.</div>')+'</div>';
 const photo=u=>u?'<div class="card" style="padding:10px"><img class="photo" style="margin:0" src="'+eh(u)+'" alt="Product photo" onerror="this.parentNode.remove()"></div>':"";
-const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k]]); // rows in the order chosen by the admin
+const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!(f.custom&&f.bold)]); // rows in the order chosen by the admin
 function render(d){
   const p=d.product,cu=d.customer,o=d.order;let h="";
   for(const s of (d.layout||[])){
-    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div class="txt">'+eh(s.text)+'</div></div>';continue;}
+    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div class="txt'+(s.bold?' b':'')+'">'+eh(s.text)+'</div></div>';continue;}
+    if(s.k==="features"){h+=feat(s);continue;}
     if(s.k==="photo")h+=photo(d.photo);
     else if(s.k==="product"&&p){const big=(s.fields||[]).some(f=>f.k==="productId");h+='<div class="card">'+(big?'<p class="big">'+eh(p.productId)+'</p>':"")+KV(FV(s,p,"productId"))+'</div>';}
     else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer</h2>'+KV(FV(s,cu))+'</div>';
