@@ -828,6 +828,7 @@ app.get("/groups.html", sendPage("groups.html", "<!doctype html><meta charset=ut
 app.get("/callers.html", sendPage("callers.html", "<!doctype html><meta charset=utf-8><p>public/callers.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/reports.html", sendPage("reports.html", "<!doctype html><meta charset=utf-8><p>public/reports.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/workshop.html", sendPage("workshop.html", "<!doctype html><meta charset=utf-8><p>public/workshop.html is missing. Keep the public folder in the deploy.</p>"));
+app.get("/orderview.html", sendPage("orderview.html", "<!doctype html><meta charset=utf-8><p>public/orderview.html is missing. Keep the public folder in the deploy.</p>")); // v250: Quick → Orders (view only)
 app.get("/delivery.html", sendPage("delivery.html", "<!doctype html><meta charset=utf-8><p>public/delivery.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/driver.html", sendPage("driver.html", "<!doctype html><meta charset=utf-8><p>public/driver.html is missing. Keep the public folder in the deploy.</p>"));
 app.get("/qrlabels.html", sendPage("qrlabels.html", "<!doctype html><meta charset=utf-8><p>public/qrlabels.html is missing. Keep the public folder in the deploy.</p>"));
