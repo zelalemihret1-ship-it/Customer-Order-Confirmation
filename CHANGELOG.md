@@ -1,5 +1,13 @@
 # AMBAR Furniture — Changelog
 
+## v251 — QR settings: ✨ Additional features (many, bold) · modern look
+- **New ✨ Additional features card** at the top of QR Labels → ⚙ QR settings. **➕ Add feature** adds one; **📝 Add many at once** adds a whole list (one per line; duplicates are skipped). Up to 60. Each one can be shown / hidden, arranged ▲ ▼, edited ✎, deleted 🗑 and set to **B**old with one tap.
+- They show on the scanned page as a ✔ list (new section "✨ Additional features", can be hidden or moved like the other sections).
+- **Bold text option** for every field / section you add yourself on the scanned page. (Printed label lines are always bold.)
+- More of your own items: up to 40 fields per section (was 12) and 20 sections.
+- **Modern, friendlier design:** QR Labels page (rounded cards, pill tabs, switches instead of tick boxes, bottom-sheet editor, floating Save bar) and the public scanned page (green header, soft cards).
+- Files: `public/qrlabels.html`, `public/qrview.html`, `qrlabels.js`.
+
 ## v250 — Quick → Orders (view only) · Readymade list shows readymade products only
 - **Quick menu has a new Orders button.** It opens a view-only list of all orders (search + Pending / Confirmed / Rejected / Follow-up filters). Tap an order to see its details: order card, product photo, customer, size, material, colour, handle, payment, delivery and comments. Nothing can be changed there. Shown to admins who have the Orders section (main admins always).
 - **Customer ID → Move → Readymade product** now lists only READYMADE products that are in stock. Order (and custom-order) products are no longer shown there, so they cannot be sent to the Sold Out group from this panel.
