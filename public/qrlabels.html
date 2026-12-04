@@ -75,6 +75,60 @@ input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px
 .lbl{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 4px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:18px}.ov.on{display:flex}
 .ov .box{background:#fff;border-radius:18px;padding:14px;max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center}.ov img{max-width:100%;border:1px solid var(--line)}
+
+/* ── v251 modern look ── */
+:root{--r:20px}
+body{background:linear-gradient(180deg,#eaf1ee 0,var(--bg) 220px) no-repeat,var(--bg)}
+header{box-shadow:0 10px 30px rgba(8,30,22,.28)}header h1{font-size:19px;letter-spacing:-.2px}
+main{padding-top:16px}
+.card{border-radius:var(--r);border:1px solid rgba(15,61,48,.08);box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 34px rgba(16,24,40,.07)}
+.card h2{font-size:16px;letter-spacing:-.1px}
+.seg{background:#e3e9e6;border-radius:16px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{border:0;background:transparent;border-radius:12px;padding:11px 4px;color:#3d5a50;transition:all .18s ease}
+.seg button.on{background:#fff;color:var(--brand);box-shadow:0 4px 12px rgba(15,61,48,.16)}
+.btn{border-radius:13px;box-shadow:0 6px 16px rgba(15,61,48,.18);transition:transform .12s ease,box-shadow .12s ease}.btn:active{transform:scale(.97)}
+.btn.sec{box-shadow:none;background:#e9f0ed}
+input[type=text],textarea{border-radius:14px;transition:border-color .15s,box-shadow .15s}
+input[type=text]:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,96,75,.13)}
+#settings .shero{display:flex;gap:13px;align-items:center;border-radius:var(--r);padding:16px;margin-bottom:14px;color:#fff;background:linear-gradient(135deg,#0a2a20,#0f3d30 55%,#1d7a5f);box-shadow:0 14px 34px rgba(15,61,48,.3)}
+#settings .shero .ic{width:46px;height:46px;border-radius:15px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+#settings .shero b{display:block;font-size:17px;margin-bottom:2px}#settings .shero span{font-size:12.5px;line-height:1.5;opacity:.88}
+#settings .fcard{border:1.5px solid #f0d98a;background:linear-gradient(180deg,#fffaea,#fff 120px)}
+.fhd{display:flex;gap:12px;align-items:flex-start}.fhd h2{margin:0}.fhd .hint{margin:2px 0 0}
+.fic{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#f6d868,#e0a912);display:flex;align-items:center;justify-content:center;font-size:21px;flex:none;box-shadow:0 8px 16px rgba(224,169,18,.35)}
+.fhd .cnt{font-size:11.5px;font-weight:800;background:#fff1c9;color:#8a5a00;border-radius:999px;padding:4px 10px;flex:none}
+.flist{margin-top:10px;display:grid;gap:7px}
+.frow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #efe3b8;border-radius:14px;padding:8px 8px 8px 12px;animation:fIn .22s ease both}
+@keyframes fIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.frow .ft{flex:1;min-width:0;font-size:14px;line-height:1.35;word-break:break-word;font-weight:500}.frow .ft.b{font-weight:900}
+.frow.off .ft{opacity:.4;text-decoration:line-through}
+.fempty{margin-top:12px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8;border:1.5px dashed #e6d493;border-radius:14px;padding:16px 10px;background:#fffdf4}
+.fbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.fbtns .btn{flex:1;min-width:140px;padding:12px}
+.sb button.bb{font-weight:900;font-family:Georgia,serif}.sb button.bb.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.srow .sb button{border-radius:10px;width:34px;height:34px;transition:all .12s}.srow .sb button:active{transform:scale(.92)}
+.srow .sb button:disabled{opacity:.3}
+.subn{display:block;font-weight:600;font-size:11.5px;color:var(--muted);margin-top:1px}
+/* iOS-style switches for every tick in the settings */
+#settings input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:44px!important;height:26px!important;border-radius:99px;background:#cdd5db;position:relative;cursor:pointer;transition:background .18s;accent-color:initial;margin:0}
+#settings input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.28);transition:transform .18s}
+#settings input[type=checkbox]:checked{background:var(--brand2)}#settings input[type=checkbox]:checked::after{transform:translateX(18px)}
+.swl{display:flex;flex:none}
+.srow{padding:11px 0}.srow.sub{padding:8px 0 8px 10px}
+.sfields{border-radius:14px;background:#f4f8f6}
+#settings .sbar .n{min-width:0;flex:1 1 70px}#settings .sbar .btn{white-space:nowrap;padding:9px 11px}
+#settings .sbar{bottom:10px;border-radius:18px;border:1px solid rgba(15,61,48,.1);box-shadow:0 12px 34px rgba(16,24,40,.18);z-index:35}
+.bchk{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;background:#fbfcfd}
+.bchk input{-webkit-appearance:none;appearance:none;width:44px;height:26px;border-radius:99px;background:#cdd5db;position:relative;flex:none;margin:0;cursor:pointer;transition:background .18s}
+.bchk input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.28);transition:transform .18s}
+.bchk input:checked{background:var(--brand2)}.bchk input:checked::after{transform:translateX(18px)}
+.bchk span b{display:block;font-size:14px}.bchk small{color:var(--muted);font-size:12px;font-weight:600}
+.ov{align-items:flex-end;padding:0}.ov .box{border-radius:24px 24px 0 0;max-width:560px;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:sUp .22s ease both}
+@keyframes sUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+.kv dd.b{font-weight:900}
+.fv .fl,.fl{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.fl li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4}
+.fl li i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--okbg);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex:none;margin-top:1px}
+.fl li span.b{font-weight:900}
 @media print{
   body{background:#fff}header,main,.bar,.ov{display:none!important}
   #printArea{display:block}
@@ -329,14 +383,16 @@ $("btnImg").onclick=()=>{
 };
 
 // ── a scanned label: full information ──
-const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd>'+eh(r[1])+'</dd>').join("")+'</dl>';
+const KV=(rows)=>'<dl class="kv">'+rows.filter(r=>r[1]!==""&&r[1]!=null).map(r=>'<dt>'+eh(r[0])+'</dt><dd'+(r[2]?' class="b"':'')+'>'+eh(r[1])+'</dd>').join("")+'</dl>';
+const FEAT=s=>{const it=(s.fields||[]).filter(f=>f.custom&&f.text);return it.length?'<div class="card fv"><h2>✨ Additional features</h2><ul class="fl">'+it.map(f=>'<li><i>✔</i><span'+(f.bold?' class="b"':'')+'>'+eh(f.text)+'</span></li>').join("")+'</ul></div>':"";};
 const ST={stock:"✅ In stock",sold:"🔴 Sold out",workflow:"🛠 In the workshop"};
 const dsc=t=>'<div class="card"><h2>📝 Product description</h2>'+(t?'<div style="white-space:pre-wrap;line-height:1.6">'+eh(t)+'</div>':'<div class="hint">No description written yet.</div>')+'</div>';
-const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k]]);
+const FV=(sec,obj,skip)=>(sec.fields||[]).filter(f=>!(skip&&f.k===skip)).map(f=>[f.label,f.custom?f.text:(obj||{})[f.k],!!(f.custom&&f.bold)]);
 function viewHtml(d){ // same sections, same fields, same order as the public page people see after scanning
   const p=d.product,cu=d.customer,o=d.order;let h="";
   for(const s of (d.layout||[])){
-    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div style="white-space:pre-wrap;line-height:1.6">'+eh(s.text)+'</div></div>';continue;}
+    if(s.custom){h+='<div class="card">'+(s.label?'<h2>'+eh(s.label)+'</h2>':"")+'<div style="white-space:pre-wrap;line-height:1.6'+(s.bold?';font-weight:800':'')+'">'+eh(s.text)+'</div></div>';continue;}
+    if(s.k==="features"){h+=FEAT(s);continue;}
     if(s.k==="photo"){if(d.photo)h+='<div class="card" style="padding:10px"><img class="shot" style="margin:0" src="'+eh(d.photo)+'" alt="" onerror="this.parentNode.remove()"></div>';}
     else if(s.k==="product"&&p){const big=(s.fields||[]).some(f=>f.k==="productId");h+='<div class="card">'+(big?'<h2>🛋 Product '+eh(p.productId)+'</h2>':"")+KV(FV(s,p,"productId"))+'</div>';}
     else if(s.k==="customer"&&cu)h+='<div class="card"><h2>👤 Customer</h2>'+KV(FV(s,cu))+'</div>';
@@ -350,34 +406,45 @@ function showScan(d){
   let h=viewHtml(d)+'<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
   $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
 }
-// ── ⚙ QR settings: choose what the PRINTED label and the SCANNED page show · arrange (▲ ▼) · hide / show · add new lines and sections ──
+// ── ⚙ QR settings: choose what the PRINTED label and the SCANNED page show · arrange (▲ ▼) · hide / show · add your own lines, fields, sections and ✨ additional features ──
 let EDIT=null,CAT=null,DIRTY=false,SLOADED=false,RESET_ARM=false;
 const clone=o=>JSON.parse(JSON.stringify(o));
+const CAP={line:12,field:40,section:20,feature:60};
 const BLOCKS=[
   {id:"order",kind:"print",title:"🖨 Customer-order label",sub:"Lines printed on the label of a customer order (next to the QR).",path:s=>s.print.order,cat:c=>c.print.order,add:"➕ Add new line"},
   {id:"product",kind:"print",title:"🖨 Readymade product label",sub:"Lines printed on the label of a readymade product.",path:s=>s.print.product,cat:c=>c.print.product,add:"➕ Add new line"},
-  {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR (details). Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
+  {id:"view",kind:"view",title:"👁 Scanned page",sub:"Sections people see after scanning the QR. Hidden sections are not sent to the page at all. Anyone who has the QR can open this page, so show only what a customer may see.",path:s=>s.view,cat:c=>c.view,add:"➕ Add new section"}
 ];
 const sample=kind=>kind==="order"?(DATA.orders[0]||{kind:"order",customerName:"Customer name",customerId:"0001",orderId:"0001-01",productId:"SH4-E3",phone:"0900000000",productName:"Shoe shelf",size:"100 × 40 × 120",date:"2019/03/25",desc:"oak brown",link:"https://example.com/q/o_0001-01/abc"}):(DATA.readymade[0]||{kind:"product",productId:"SH4-E3",desc:"Shoe shelf · oak brown",link:"https://example.com/q/p_CH4/abc"});
 const OPEN=new Set(); // scanned-page sections that are opened to edit their fields
 const nameOf=(b,f)=>{const m=Object.fromEntries(b.cat(CAT).map(x=>[x[0],x[1]]));return f.custom?(f.label||(b.kind==="view"?"(no title)":"(text only)")):(m[f.k]||f.k);};
-const fieldsOf=f=>CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
-function ctrl(i,n,custom,sub){return '<span class="sb"><button type="button" data-a="up" aria-label="Move up"'+(i===0?" disabled":"")+'>▲</button><button type="button" data-a="dn" aria-label="Move down"'+(i===n-1?" disabled":"")+'>▼</button>'+(custom?'<button type="button" data-a="ed" aria-label="Edit">✎</button><button type="button" data-a="del" aria-label="Delete">🗑</button>':"")+'</span>';}
+const fieldsOf=f=>f.k!=="features"&&CAT&&CAT.fields&&CAT.fields[f.k]&&f.fields?f.fields:null;
+const featSec=()=>{const s=EDIT&&EDIT.view.find(x=>x.k==="features");if(s&&!s.fields)s.fields=[];return s;};
+// bold===undefined → no Bold button (printed label lines are always bold)
+function ctrl(i,n,custom,sub,bold){return '<span class="sb">'+(custom&&bold!==undefined?'<button type="button" data-a="bd" class="bb'+(bold?' on':'')+'" aria-label="Bold" aria-pressed="'+(bold?"true":"false")+'">B</button>':"")+'<button type="button" data-a="up" aria-label="Move up"'+(i===0?" disabled":"")+'>▲</button><button type="button" data-a="dn" aria-label="Move down"'+(i===n-1?" disabled":"")+'>▼</button>'+(custom?'<button type="button" data-a="ed" aria-label="Edit">✎</button><button type="button" data-a="del" aria-label="Delete">🗑</button>':"")+'</span>';}
 function drawSettings(){
   if(!EDIT||!CAT){return;}
-  let h='<p class="hint keep" style="margin:0 2px 10px">Tick = shown · untick = hidden · ▲ ▼ = arrange. On the <b>Scanned page</b>, tap a section name (Product details, Customer information, Order details) to open it and choose every field inside it. <b>➕</b> adds your own line, field or section. Press <b>💾 Save settings</b> when finished.</p>';
+  const fs=featSec(),fl=fs?fs.fields:[];
+  let h='<div class="shero"><div class="ic">⚙</div><div><b>QR settings</b><span>Design what the label prints and what people see after scanning. Tick = shown · ▲ ▼ = arrange · ➕ = add your own. Press <b>Save</b> when you are done.</span></div></div>';
+  if(fs){
+    h+='<div class="card fcard"><div class="fhd"><div class="fic">✨</div><div style="flex:1;min-width:0"><h2>Additional features</h2><p class="hint keep">Add as many features as you want — they show on the scanned page as a ✔ list.</p></div><span class="cnt">'+fl.length+'/'+CAP.feature+'</span></div>';
+    h+=fl.length?'<div class="flist">'+fl.map((x,n)=>'<div class="frow'+(x.on?"":" off")+'" data-n="'+n+'"><label class="swl"><input type="checkbox" data-a="fon" aria-label="Show"'+(x.on?" checked":"")+'></label><span class="ft'+(x.bold?" b":"")+'">'+eh(x.text)+'</span><span class="sb"><button type="button" data-a="fb" class="bb'+(x.bold?" on":"")+'" aria-label="Bold" aria-pressed="'+(x.bold?"true":"false")+'">B</button><button type="button" data-a="fup" aria-label="Move up"'+(n===0?" disabled":"")+'>▲</button><button type="button" data-a="fdn" aria-label="Move down"'+(n===fl.length-1?" disabled":"")+'>▼</button><button type="button" data-a="fed" aria-label="Edit">✎</button><button type="button" data-a="fdel" aria-label="Delete">🗑</button></span></div>').join("")+'</div>'
+      :'<div class="fempty">No features yet.<br>Try: <b>Soft-close drawers</b> · <b>Scratch-resistant finish</b> · <b>2-year warranty</b></div>';
+    h+='<div class="fbtns"><button class="btn sm" type="button" data-a="fadd"'+(fl.length>=CAP.feature?" disabled":"")+'>➕ Add feature</button><button class="btn sec sm" type="button" data-a="fmany"'+(fl.length>=CAP.feature?" disabled":"")+'>📝 Add many at once</button></div></div>';
+  }
   for(const b of BLOCKS){
     const list=b.path(EDIT);
     h+='<div class="card sblock" data-b="'+b.id+'"><h2>'+b.title+'</h2><p class="hint keep">'+b.sub+'</p>';
     list.forEach((f,i)=>{
-      const fl=b.kind==="view"?fieldsOf(f):null,nm=eh(nameOf(b,f)),open=fl&&OPEN.has(f.k);
-      h+='<div class="srow'+(f.on?"":" off")+'" data-i="'+i+'"><input type="checkbox" data-a="on" aria-label="Show"'+(f.on?" checked":"")+' style="width:22px;height:22px;flex:none;accent-color:var(--brand2)">'
-        +(fl?'<button type="button" class="nmb" data-a="xp">'+nm+' '+(open?"▾":"▸")+'<small>'+fl.filter(x=>x.on).length+' of '+fl.length+' fields shown · tap to '+(open?"close":"edit")+'</small></button>'
-            :'<label style="flex:1;min-width:0"><span style="font-weight:700;font-size:14px">'+nm+'</span>'+(f.custom?'<em class="tag">your own</em>':"")+'</label>')
-        +ctrl(i,list.length,f.custom)+'</div>';
+      const fl2=b.kind==="view"?fieldsOf(f):null,nm=eh(nameOf(b,f)),open=fl2&&OPEN.has(f.k);
+      const bd=b.kind==="view"?!!f.bold:undefined;
+      h+='<div class="srow'+(f.on?"":" off")+'" data-i="'+i+'"><input type="checkbox" data-a="on" aria-label="Show"'+(f.on?" checked":"")+'>'
+        +(fl2?'<button type="button" class="nmb" data-a="xp">'+nm+' '+(open?"▾":"▸")+'<small>'+fl2.filter(x=>x.on).length+' of '+fl2.length+' fields shown · tap to '+(open?"close":"edit")+'</small></button>'
+            :'<label style="flex:1;min-width:0"><span style="font-weight:700;font-size:14px">'+nm+'</span>'+(f.custom?'<em class="tag">your own</em>':"")+(f.k==="features"?'<small class="subn">'+(fs?fs.fields.filter(x=>x.on).length:0)+' feature(s) · edit them in the ✨ card above</small>':"")+'</label>')
+        +ctrl(i,list.length,f.custom,0,bd)+'</div>';
       if(open){
         const cat=Object.fromEntries(CAT.fields[f.k].map(x=>[x[0],x[1]]));
-        h+='<div class="sfields" data-s="'+i+'">'+fl.map((x,n)=>'<div class="srow sub'+(x.on?"":" off")+'" data-i="'+i+'" data-f="'+n+'"><label><input type="checkbox" data-a="on"'+(x.on?" checked":"")+'><span>'+eh(x.custom?(x.label||"(text only)"):(cat[x.k]||x.k))+'</span>'+(x.custom?'<em class="tag">your own</em>':"")+'</label>'+ctrl(n,fl.length,x.custom,1)+'</div>').join("")
+        h+='<div class="sfields" data-s="'+i+'">'+fl2.map((x,n)=>'<div class="srow sub'+(x.on?"":" off")+'" data-i="'+i+'" data-f="'+n+'"><label><input type="checkbox" data-a="on"'+(x.on?" checked":"")+'><span>'+eh(x.custom?(x.label||"(text only)"):(cat[x.k]||x.k))+'</span>'+(x.custom?'<em class="tag">your own</em>':"")+'</label>'+ctrl(n,fl2.length,x.custom,1,!!x.bold)+'</div>').join("")
           +'<button class="btn sec sm" type="button" data-a="addf" data-i="'+i+'" style="margin:8px 0 0 18px">➕ Add field to this section</button></div>';
       }
     });
@@ -386,7 +453,7 @@ function drawSettings(){
     h+='</div>';
   }
   h+='<div class="sbar"><span class="n" id="sSt">'+(DIRTY?"● Not saved yet":"✔ Saved")+'</span><button class="btn sec sm" type="button" id="sReset">'+(RESET_ARM?"Tap again to confirm":"↩ Default")+'</button><button class="btn sm" type="button" id="sSave"'+(DIRTY?"":" disabled")+'>💾 Save settings</button></div>';
-  $("settings").innerHTML=h;
+  const y=window.scrollY;$("settings").innerHTML=h;window.scrollTo(0,y);
 }
 async function openSettings(){
   if(SLOADED){drawSettings();return;}
@@ -396,21 +463,40 @@ async function openSettings(){
   catch(e){$("settings").innerHTML='<div class="card empty">Could not reach the server.</div>';}
 }
 const touch=()=>{DIRTY=true;RESET_ARM=false;drawSettings();};
-// add (item==null) or edit one of your own lines / fields / sections. list = the array it lives in, mode = "line" | "field" | "section"
+const newKey=()=>"c_"+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,"x").padEnd(6,"x");
+// add (item==null) or edit one of your own lines / fields / sections / features. list = the array it lives in, mode = "line" | "field" | "section" | "feature"
 function editForm(list,idx,mode){
-  const f=idx==null?{custom:true,on:true,label:"",text:""}:list[idx],multi=mode==="section";
-  $("ovBody").innerHTML='<div style="text-align:left"><b>'+(idx==null?"➕ New ":"✎ Edit ")+(mode==="section"?"section":mode==="field"?"field":"line")+'</b>'
-    +'<label class="lbl" for="fL">'+(multi?"Section title":mode==="field"?"Field name (e.g. Warranty)":"Small label (optional, e.g. Tel)")+'</label><input type="text" id="fL" maxlength="'+(multi?60:mode==="field"?40:20)+'" value="'+eh(f.label)+'">'
-    +'<label class="lbl" for="fT">'+(multi?"Text shown in this section":mode==="field"?"Value shown":"Text printed on the label")+'</label>'+(multi?'<textarea id="fT" rows="5" maxlength="2000"></textarea>':'<input type="text" id="fT" maxlength="'+(mode==="field"?300:60)+'" value="'+eh(f.text)+'">')
+  const f=idx==null?{custom:true,on:true,label:"",text:"",bold:mode==="feature"}:list[idx],multi=mode==="section",feat=mode==="feature",canBold=mode!=="line";
+  const nameTxt={section:"section",field:"field",line:"line",feature:"feature"}[mode];
+  $("ovBody").innerHTML='<div style="text-align:left"><b style="font-size:17px">'+(idx==null?"➕ New ":"✎ Edit ")+nameTxt+'</b>'
+    +(feat?'':'<label class="lbl" for="fL">'+(multi?"Section title":mode==="field"?"Field name (e.g. Warranty)":"Small label (optional, e.g. Tel)")+'</label><input type="text" id="fL" maxlength="'+(multi?60:mode==="field"?40:20)+'" value="'+eh(f.label)+'">')
+    +'<label class="lbl" for="fT">'+(multi?"Text shown in this section":feat?"Feature (e.g. Soft-close drawers)":mode==="field"?"Value shown":"Text printed on the label")+'</label>'+(multi?'<textarea id="fT" rows="5" maxlength="2000"></textarea>':'<input type="text" id="fT" maxlength="'+(mode==="line"?60:300)+'" value="'+eh(f.text)+'">')
+    +(canBold?'<label class="bchk"><input type="checkbox" id="fB"'+(f.bold?" checked":"")+'><span><b>Bold text</b><small>Show this text in heavy bold letters</small></span></label>':'<div class="hint keep" style="margin-top:8px">Printed label text is always bold.</div>')
     +'<div id="fM" class="hint keep"></div><button class="btn" type="button" id="fS" style="width:100%;margin-top:6px">✔ OK</button></div>';
   if(multi)$("fT").value=f.text||"";
-  $("ov").classList.add("on");
-  $("fS").onclick=()=>{const label=$("fL").value.trim(),text=$("fT").value.trim();
+  $("ov").classList.add("on");setTimeout(()=>{try{$("fT").focus();}catch(e){}},60);
+  $("fS").onclick=()=>{const label=feat?"":$("fL").value.trim(),text=$("fT").value.trim(),bold=canBold?$("fB").checked:false;
     if(!text){$("fM").textContent="Write the text first.";return;}
-    if(idx==null){if(list.filter(x=>x.custom).length>=12){$("fM").textContent="You can add up to 12 of your own.";return;}
-      list.push({k:"c_"+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,"x").padEnd(6,"x"),custom:true,on:true,label,text});}
-    else{f.label=label;f.text=text;}
+    if(idx==null){const cap=CAP[mode];if(list.filter(x=>x.custom).length>=cap){$("fM").textContent="You can add up to "+cap+" of your own here.";return;}
+      list.push({k:newKey(),custom:true,on:true,bold,label,text});}
+    else{f.label=label;f.text=text;f.bold=bold;}
     $("ov").classList.remove("on");touch();};
+}
+// ✨ add many features at once: one per line
+function manyForm(){
+  const fs=featSec();if(!fs)return;const left=CAP.feature-fs.fields.length;
+  $("ovBody").innerHTML='<div style="text-align:left"><b style="font-size:17px">📝 Add many features</b>'
+    +'<label class="lbl" for="fT">One feature on each line</label><textarea id="fT" rows="8" placeholder="Soft-close drawers&#10;Scratch-resistant finish&#10;Adjustable shelves&#10;2-year warranty"></textarea>'
+    +'<label class="bchk"><input type="checkbox" id="fB" checked><span><b>Bold text</b><small>Show all of them in bold</small></span></label>'
+    +'<div id="fM" class="hint keep">You can add '+left+' more.</div><button class="btn" type="button" id="fS" style="width:100%;margin-top:6px">✔ Add them</button></div>';
+  $("ov").classList.add("on");setTimeout(()=>{try{$("fT").focus();}catch(e){}},60);
+  $("fS").onclick=()=>{
+    const have=new Set(fs.fields.map(x=>(x.text||"").toLowerCase())),seen=new Set(),bold=$("fB").checked;
+    const lines=$("fT").value.split(/\r?\n/).map(x=>x.replace(/^[\s•·\-–—*✔✓✅▪●]+/,"").trim().slice(0,300)).filter(x=>{const k=x.toLowerCase();if(!x||have.has(k)||seen.has(k))return false;seen.add(k);return true;});
+    if(!lines.length){$("fM").textContent="Write at least one new feature.";return;}
+    lines.slice(0,left).forEach(t=>fs.fields.push({k:newKey(),custom:true,on:true,bold,label:"",text:t}));
+    $("ov").classList.remove("on");touch();
+    say("✅ "+Math.min(lines.length,left)+" feature"+(Math.min(lines.length,left)===1?"":"s")+" added"+(lines.length>left?" ("+(lines.length-left)+" did not fit)":"")+". Press Save to keep them.","ok");};
 }
 $("settings").addEventListener("click",async e=>{
   const bt=e.target.closest("button");if(!bt)return;
@@ -423,6 +509,18 @@ $("settings").addEventListener("click",async e=>{
     try{const d=await (await fetch("/api/qr/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reset:true})})).json();
       if(d.ok){EDIT=clone(d.settings);SET=clone(d.settings);DIRTY=false;RESET_ARM=false;drawSettings();say("↩ Back to the default settings.","ok");}else say(d.error||"Could not reset.");}catch(err){say("Could not reach the server.");}
     return;}
+  // ✨ additional features card
+  const fa=bt.dataset.a;
+  if(fa==="fadd"){const fs=featSec();if(fs)editForm(fs.fields,null,"feature");return;}
+  if(fa==="fmany"){manyForm();return;}
+  if(/^f(b|up|dn|ed|del)$/.test(fa||"")){
+    const fs=featSec(),row=bt.closest(".frow");if(!fs||!row)return;const n=+row.dataset.n,L=fs.fields;
+    if(fa==="fb"){L[n].bold=!L[n].bold;touch();}
+    else if(fa==="fup"&&n>0){[L[n-1],L[n]]=[L[n],L[n-1]];touch();}
+    else if(fa==="fdn"&&n<L.length-1){[L[n+1],L[n]]=[L[n],L[n+1]];touch();}
+    else if(fa==="fed")editForm(L,n,"feature");
+    else if(fa==="fdel"){L.splice(n,1);touch();}
+    return;}
   const blk=e.target.closest(".sblock"),b=blk&&BLOCKS.find(x=>x.id===blk.dataset.b);if(!b)return;
   const a=bt.dataset.a,top=b.path(EDIT);
   if(a==="add"){editForm(top,null,b.kind==="view"?"section":"line");return;}
@@ -430,12 +528,15 @@ $("settings").addEventListener("click",async e=>{
   const row=bt.closest(".srow");if(!row)return;
   const i=+row.dataset.i,fi=row.dataset.f!==undefined?+row.dataset.f:null,list=fi==null?top:top[i].fields,n=fi==null?i:fi;
   if(a==="xp"){const k=top[i].k;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);drawSettings();return;}
+  if(a==="bd"){list[n].bold=!list[n].bold;touch();return;}
   if(a==="up"&&n>0){[list[n-1],list[n]]=[list[n],list[n-1]];touch();}
   else if(a==="dn"&&n<list.length-1){[list[n+1],list[n]]=[list[n],list[n+1]];touch();}
   else if(a==="ed")editForm(list,n,fi==null?(b.kind==="view"?"section":"line"):"field");
   else if(a==="del"){list.splice(n,1);touch();}
 });
-$("settings").addEventListener("change",e=>{const cb=e.target;if(cb.dataset.a!=="on")return;const blk=cb.closest(".sblock"),row=cb.closest(".srow"),b=BLOCKS.find(x=>x.id===blk.dataset.b),top=b.path(EDIT),i=+row.dataset.i;
+$("settings").addEventListener("change",e=>{const cb=e.target;
+  if(cb.dataset.a==="fon"){const fs=featSec(),row=cb.closest(".frow");if(fs&&row){fs.fields[+row.dataset.n].on=cb.checked;touch();}return;}
+  if(cb.dataset.a!=="on")return;const blk=cb.closest(".sblock"),row=cb.closest(".srow"),b=BLOCKS.find(x=>x.id===blk.dataset.b),top=b.path(EDIT),i=+row.dataset.i;
   (row.dataset.f!==undefined?top[i].fields[+row.dataset.f]:top[i]).on=cb.checked;touch();});
 
 async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));if(r.status===403||r.status===401)d.ok=false;return d;}
