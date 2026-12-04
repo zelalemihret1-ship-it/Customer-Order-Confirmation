@@ -1,8 +1,9 @@
 # AMBAR Furniture — Changelog
 
-## v255 — Customers: 🧾 Order button on every customer card
-- **Customers → 📋 Customers:** every customer card now has a **🧾 Order** button. It opens the order page with that customer already chosen (Customer ID, name, phone, location, @username and the automatic Order ID are filled). Tapping the rest of the card still opens the customer's details, where the same **🧾 Order** button is also shown (renamed from "Make order").
-- Files: `public/callers.html`.
+## v255 — Customers: 👁 View order (order cards) in the customer details
+- Tap a customer → in the details, if the customer **already has an order**, the order button shows **👁 View order** (with the number of orders). Tap it to see the customer's **order cards** (card picture, product, status, order ID, size, colour, date). **← Back** returns to the details; **➕ New order** makes another one.
+- A customer with no order yet still shows **🧾 Make order**.
+- New route `GET /api/callers/:id/orders` (same access as Customers). Files: `public/callers.html`, `server.js`.
 
 ## v254 — QR Labels: 5 print outputs · Bold choice everywhere · cleaner look
 - **Removed** the ✨ Additional features card and the QR settings description texts (the green intro and the grey hints). Old saved features are dropped automatically.
