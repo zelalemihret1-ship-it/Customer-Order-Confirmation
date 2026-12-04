@@ -556,7 +556,7 @@ function register(app, ctx) {
   router.get("/customer/:id", (req, res) => {
     const c = customerById(req.params.id); if (!c) return res.json({ ok: false, error: "Customer not found." });
     const orders = orderList(req.actor).filter(o => { const oc = customerOfOrder(o); return oc ? String(oc.id) === String(c.id) : String(o.customerId || "") === String(c.id); }).slice(0, 60).map(compactOrder);
-    res.json({ ok: true, customer: { id: c.id, name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 120) }, group: groupName(groupOf(req.actor)), soldGroup: groupName(soldGroupOf(req.actor)), orders, stock: stockList().filter(p => p.status === "stock").map(compactProduct) });
+    res.json({ ok: true, customer: { id: c.id, name: clip(c.name, 60), phone: clip(c.phone, 30), location: clip(c.location, 120) }, group: groupName(groupOf(req.actor)), soldGroup: groupName(soldGroupOf(req.actor)), orders, stock: stockList().filter(p => p.status === "stock" && !/CUS|ORD/i.test(String(p.orderType || ""))).map(compactProduct) }); // v250: Readymade tab = READYMADE products only (order products never listed)
   });
 
   // v201: the Telegram groups are chosen by the main admin and used for all admins
