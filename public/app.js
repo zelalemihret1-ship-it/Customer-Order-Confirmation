@@ -88,15 +88,17 @@
       sheet:'<svg viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M4.5 9.5h15M4.5 14.5h15M10 9.5v11"/></svg>',
       qr:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5v-.01M20.5 14v.01"/></svg>',
       tg:'<svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l6 2.3 2.3 6.2 3.2-4.2 4.6 3.4z"/><path d="m9 12.8 11-8.6"/></svg>',
+      ord:'<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg>',
       del:'<svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3 3.2V16h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>'
     };
     var ITEMS={
       sheet:{label:"Google Sheet",cls:"g",run:openSheet},
       qr:{label:"QR Labels",cls:"q",run:function(){nav("/qrlabels.html");}},
       tg:{label:"Connect Telegram",cls:"t",run:function(){nav("/orders.html?open=connect");}},
-      del:{label:"Delivery",cls:"d",run:function(){nav("/delivery.html");}}
+      del:{label:"Delivery",cls:"d",run:function(){nav("/delivery.html");}},
+      ord:{label:"Orders",cls:"o",run:function(){nav("/orderview.html");}} // v250: view-only list of orders → tap one to see its details
     };
-    var can={sheet:false,qr:false,tg:false,del:false},isOpen=false,bg=null,els=[];
+    var can={sheet:false,qr:false,tg:false,del:false,ord:false},isOpen=false,bg=null,els=[];
     function nav(u){go(u.indexOf("#")>-1?u:u+location.hash);}
     function openSheet(){
       var open=function(u){try{if(W&&W.openLink){W.openLink(u);return;}}catch(e){}window.open(u,"_blank","noopener");};
@@ -106,12 +108,12 @@
         else window.AppToast("The Google Sheet is not connected yet. Please ask the main admin.");
       }).catch(function(){window.AppToast("Could not reach the server. Try again.");});
     }
-    function keys(){return ["sheet","tg","del","qr"].filter(function(k){return can[k];});}
+    function keys(){return ["sheet","ord","tg","del","qr"].filter(function(k){return can[k];});}
     function paint(){slot.hidden=!keys().length;if(slot.hidden&&isOpen)close();var setH=document.documentElement.style;setH.setProperty("--amb-tabs-h",bar.offsetHeight+"px");}
     function build(cx,cy){
       kill();
       bg=document.createElement("div");bg.id="ambDialBg";bg.addEventListener("click",close);document.body.appendChild(bg);
-      var ks=keys(),pos={1:[[0,-96]],2:[[-92,-92],[92,-92]],3:[[-98,-72],[0,-124],[98,-72]],4:[[-128,-72],[-44,-134],[44,-134],[128,-72]]}[ks.length]||[];
+      var ks=keys(),pos={1:[[0,-96]],2:[[-92,-92],[92,-92]],3:[[-98,-72],[0,-124],[98,-72]],4:[[-128,-72],[-44,-134],[44,-134],[128,-72]],5:[[-130,-75],[-75,-132],[0,-152],[75,-132],[130,-75]]}[ks.length]||[];
       // v249: Google Sheet · (Connect Telegram, only until the admin's account is connected) · Delivery · QR Labels — fanned out from the Quick button
       var order=ks;
       els=order.map(function(k,i){
@@ -154,6 +156,7 @@
       can.sheet=ok&&(full||have.indexOf("sheet")>-1);
       can.qr=ok&&full;
       can.del=ok&&(full||have.indexOf("driver")>-1);
+      can.ord=ok&&(full||have.indexOf("orders")>-1);
       paint();
       try{sessionStorage.setItem("ambDial",JSON.stringify(can));}catch(e){}
       if(!ok)return;
