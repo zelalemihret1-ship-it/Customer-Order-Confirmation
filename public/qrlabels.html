@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=250">
+<link rel="stylesheet" href="/app.css?v=253">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -172,7 +172,7 @@ input[type=text]:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 
 <div id="printArea"></div>
 
 <script src="/qrcode.js?v=212"></script>
-<script src="/app.js?v=250"></script>
+<script src="/app.js?v=253"></script>
 <script>
 const $=id=>document.getElementById(id);
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
