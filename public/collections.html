@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=257">
+<link rel="stylesheet" href="/app.css?v=258">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -56,37 +56,23 @@ textarea{resize:vertical;min-height:70px}
 .prog{height:9px;background:#e8ebf0;border-radius:99px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;transition:width .3s}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 5px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:2px 0 10px}
-@media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
-.tile{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/5;cursor:pointer;background:linear-gradient(160deg,#e4ebe8,#cfdad5);box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s;isolation:isolate}
-.tile:active{transform:scale(.97)}
-.tile img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,30,22,.05) 35%,rgba(8,30,22,.82))}
-.tile.empty0{background:#f6f8f9;border:1.5px dashed #b9c4c9;box-shadow:none}.tile.empty0::after{display:none}
-.tile.empty0 .ph0{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa8ae}
-.tile.empty0 .ph0 svg{width:46px;height:46px}
-.tile .info{position:absolute;left:0;right:0;bottom:0;padding:12px 13px 13px;color:#fff}
-.tile.empty0 .info{color:var(--ink)}
-.tile .info b{display:block;font-size:15px;font-weight:800;line-height:1.2;word-break:break-word;letter-spacing:.1px}
-.tile .info .c{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25)}
-.tile.empty0 .info .c{background:#eaeff1;border-color:#dde4e7;color:var(--muted)}
-.tile .pick{position:absolute;top:10px;left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(15,30,25,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff;padding:0;cursor:pointer;font-family:inherit;z-index:2}
-.tile .pick svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
-.tile.on .pick{background:var(--brand2);border-color:#fff}.tile.on .pick svg{opacity:1}
-.tile.on{box-shadow:0 0 0 3px var(--gold),var(--shadow)}
-.tile .sl{position:absolute;top:10px;right:10px;background:var(--gold);color:#3a2a00;border-radius:999px;font-size:11px;font-weight:800;padding:4px 9px;z-index:2}
-.tile.empty0 .pick{display:none}
-.addb{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 4px 12px rgba(15,61,48,.3);cursor:pointer;font-family:inherit;white-space:nowrap}
-.addb svg{width:17px;height:17px}
-header .addb{margin-left:auto;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);box-shadow:none;padding:8px 13px}
-.colH{display:flex;align-items:center;gap:8px;margin:2px 0 12px;flex-wrap:wrap}.colH b{flex:1;font-size:17px;min-width:120px}
-.tools{display:flex;gap:8px;margin:0 0 12px}
-.tools .btn{flex:1}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.fchips::-webkit-scrollbar{display:none}
+.fc{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-weight:700;font-size:12px;color:var(--brand);cursor:pointer;font-family:inherit;white-space:nowrap}
+.fc.on{background:var(--brand);border-color:var(--brand);color:#fff}.fc i{font-style:normal;opacity:.6;margin-left:4px;font-weight:600}
+.tools{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.tools .cnt{font-size:12px;color:var(--muted);font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xs{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:999px;padding:6px 11px;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;line-height:1}
+.xs svg{width:14px;height:14px}
+.xs.sec{background:#edf0f4;color:var(--brand)}
+.xs.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.ph .tg{position:absolute;left:5px;bottom:5px;max-width:calc(100% - 10px);background:rgba(10,30,22,.72);color:#fff;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.ph .nt+.tg{display:none}
+#otherBox{display:none}#otherBox.show{display:block}
 </style>
 
 </head>
 <body>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Select many · send to customers</div></div><button class="addb" id="hAdd" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>Add photos</button></div></header>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Select photos · send them all at once</div></div></div></header>
 <main>
   <div class="msg" id="msg"></div>
 
@@ -107,6 +93,7 @@ header .addb{margin-left:auto;background:rgba(255,255,255,.16);border:1px solid 
   <p class="hint">Pick one or many photos. They are added to the collection chosen below.</p>
   <label class="l" for="addType">Product type</label>
   <select id="addType"></select>
+  <div id="otherBox"><label class="l" for="addOther">Product name</label><input type="text" id="addOther" maxlength="40" placeholder="e.g. Bookshelf"></div>
   <label class="l" for="addNote">Note for these photos (optional — e.g. model and size)</label>
   <input type="text" id="addNote" maxlength="120" placeholder="e.g. SH12-E3 · 120 × 30 cm">
   <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
@@ -141,7 +128,7 @@ header .addb{margin-left:auto;background:rgba(255,255,255,.16);border:1px solid 
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:40,sendCustomers:60},sel:new Set(),tab:"",customers:null,picked:new Set(),busy:false};
+const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",customers:null,picked:new Set(),busy:false};
 function say(t,k){const m=$("msg");m.className="msg"+(t?" "+(k||"ok"):"");m.textContent=t||"";if(t)window.scrollTo({top:0,behavior:"smooth"});}
 async function api(u,body){
   const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -163,41 +150,29 @@ async function load(){
   if(!S.account.connected)say("⚠️ Your own Telegram account is not connected, so photos cannot be sent yet. Connect it first (Quick → Connect Telegram). You can still add and arrange photos. Photos are never sent by the bot.","warn");
   paint();return true;
 }
-const ICON={"Shoe Shelf":"👟","Console Table":"🪞","Chest Drawer":"🗄️","Center Table":"🛋️","TV Stand":"📺","Dining Table":"🍽️","Coffee Table":"☕","Wardrobe":"🚪","Bed":"🛏️","Sofa":"🛋️","Cabinet":"🗄️","Mirror":"🪞","Other":"🪑"};
 const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
-const IMG0='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 17"/></svg>';
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
+function shown(){return S.tab?S.photos.filter(p=>p.ptype===S.tab):S.photos;}
 function paint(){
-  const g=byType();
-  if(S.tab&&!g.has(S.tab))S.tab="";
-  if(!S.tab){
-    $("list").innerHTML='<div class="tiles">'+[...g.entries()].map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,full=l.length&&n===l.length;
-      return '<div class="tile'+(l.length?"":" empty0")+(full?" on":"")+'" data-t="'+esc(t)+'" role="button">'
-        +(l.length?'<img class="cv" loading="lazy" alt="" src="'+url(l[0].id)+'">':'<div class="ph0">'+IMG0+'</div>')
-        +'<button class="pick" data-pick="'+esc(t)+'" type="button" aria-label="Select all '+esc(t)+' photos">'+CHK+'</button>'
-        +(n&&!full?'<span class="sl">'+n+' selected</span>':"")
-        +'<div class="info"><b>'+esc(t)+'</b><span class="c">'+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
-      +(S.photos.length?'<div class="hint" style="text-align:center">Tap the circle on a card to select the whole collection · tap the card to open it.</div>':'<div class="hint" style="text-align:center">Press <b>Add photos</b> at the top to fill your collections.</div>');
-  }else{
-    const l=g.get(S.tab),all=l.length&&l.every(p=>S.sel.has(p.id));
-    $("list").innerHTML='<div class="colH"><button class="btn sec sm" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
-      +'<div class="tools"><button class="btn sec sm" data-all="'+esc(S.tab)+'" type="button">'+(all?"Unselect all":"Select all")+'</button><button class="btn sm" data-add="'+esc(S.tab)+'" type="button">'+CAM+' Add photos</button></div>'
-      +(l.length?'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':"")+'</div>').join("")+'</div>'
-      :'<div class="card empty">No photos in this collection yet.<br>Press <b>Add photos</b> to add some.</div>');
-  }
+  const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length)S.tab="";
+  const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
+  const chips='<button class="fc'+(S.tab?"":" on")+'" data-f="" type="button">All<i>'+S.photos.length+'</i></button>'+[...g.entries()].filter(([t,x])=>x.length).map(([t,x])=>'<button class="fc'+(S.tab===t?" on":"")+'" data-f="'+esc(t)+'" type="button">'+esc(t)+'<i>'+x.length+'</i></button>').join("");
+  $("list").innerHTML='<div class="fchips">'+chips+'</div>'
+    +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span>'
+    +(l.length?'<button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>':"")
+    +'<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button></div>'
+    +(l.length?'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':(S.tab?"":'<span class="tg">'+esc(p.ptype)+'</span>'))+'</div>').join("")+'</div>'
+      :'<div class="card empty">No photos yet.<br>Press <b>Add photos</b> to add some.</div>');
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
-function openAdd(t){if(t)$("addType").value=t;$("upProg").hidden=true;$("addOv").classList.add("show");}
-$("hAdd").onclick=()=>openAdd(S.tab||"");
+function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);}
+$("addType").onchange=otherCheck;
+function openAdd(){if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;otherCheck();$("upProg").hidden=true;$("addOv").classList.add("show");}
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
 $("list").onclick=e=>{
-  const ad=e.target.closest("[data-add]");if(ad){e.stopPropagation();openAdd(ad.dataset.add);return;}
-  const pk=e.target.closest("[data-pick]");
-  if(pk){e.stopPropagation();const l=S.photos.filter(p=>p.ptype===pk.dataset.pick);if(!l.length)return;const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
-  if(e.target.closest("[data-back]")){S.tab="";paint();window.scrollTo(0,0);return;}
-  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;paint();window.scrollTo(0,0);return;}
-  const all=e.target.closest("[data-all]");
-  if(all){const l=S.photos.filter(p=>p.ptype===all.dataset.all);const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
+  if(e.target.closest("[data-add]")){e.stopPropagation();openAdd();return;}
+  const f=e.target.closest("[data-f]");if(f){S.tab=f.dataset.f;paint();return;}
+  if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   const ed=e.target.closest("[data-ed]");
   if(ed){e.stopPropagation();editNote(ed.dataset.ed);return;}
   const ph=e.target.closest(".ph");if(!ph)return;
@@ -217,7 +192,9 @@ $("addBtn").onclick=()=>$("addFile").click();
 $("addFile").onchange=async e=>{
   const files=[...e.target.files];e.target.value="";if(!files.length||S.busy)return;
   S.busy=true;$("addBtn").disabled=true;$("upProg").hidden=false;say("");
-  const ptype=$("addType").value,note=$("addNote").value.trim();let ok=0,bad=[];
+  let ptype=$("addType").value;const note=$("addNote").value.trim();let ok=0,bad=[];
+  if(ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm){S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say("Type the product name first (under Other).","bad");}
+    const m=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase());ptype=m||nm.slice(0,40);}
   for(let i=0;i<files.length;i++){
     $("upTxt").textContent="Adding photo "+(i+1)+" of "+files.length+"…";$("upBar").style.width=Math.round(i/files.length*100)+"%";
     try{const j=await api("/api/collections/photos",{ptype,note,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
@@ -225,7 +202,7 @@ $("addFile").onchange=async e=>{
   }
   $("upBar").style.width="100%";setTimeout(()=>{$("upProg").hidden=true;},600);
   S.busy=false;$("addBtn").disabled=false;
-  if(ok)$("addNote").value="";
+  if(ok){$("addNote").value="";$("addOther").value="";}
   $("addOv").classList.remove("show");S.tab=ptype;await load();
   say((ok?"✅ "+ok+" photo"+(ok>1?"s":"")+" added to "+ptype+".":"")+(bad.length?(ok?"\n":"")+"⚠️ "+bad.length+" not added: "+[...new Set(bad)].join(" · "):""),bad.length?"warn":"ok");
 };
@@ -242,8 +219,10 @@ function editNote(id){
 }
 $("bMove").onclick=()=>{
   const ids=[...S.sel];if(!ids.length)return;
-  openEd("Move "+ids.length+" photo"+(ids.length>1?"s":"")+" to…",'<select id="edType">'+S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select>',"Move",async()=>{
-    const j=await api("/api/collections/update",{ids,ptype:$("edType").value});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab="";await load();say("✅ Moved.");});
+  openEd("Move "+ids.length+" photo"+(ids.length>1?"s":"")+" to…",'<select id="edType">'+S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select><input type="text" id="edOther" maxlength="40" placeholder="Product name" style="display:none;margin-top:8px">',"Move",async()=>{
+    let pt=$("edType").value;if(pt==="Other"){const nm=$("edOther").value.replace(/\s+/g," ").trim();if(!nm)return say("Type the product name first (under Other).","bad");pt=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase())||nm.slice(0,40);}
+    const j=await api("/api/collections/update",{ids,ptype:pt});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab=pt;await load();say("✅ Moved to "+pt+".");});
+  $("edType").onchange=()=>{$("edOther").style.display=$("edType").value==="Other"?"block":"none";};
 };
 $("bDel").onclick=()=>{
   const ids=[...S.sel];if(!ids.length)return;
