@@ -1,3 +1,17 @@
+## v271 — Photo Collections visible to EVERY admin
+- The Collections button lived inside the **Products** tile, so an admin without Products access never saw it. Home now has its own **🖼 Photo Collections** row that every admin sees (no section switch needed). The small symbol button on the Products tile stays too.
+- Access: every admin can open, browse, select and send; creating / adding / editing / deleting stays main-admin only (view-only admins cannot send).
+- File: `public/home.html`.
+
+## v270 — New collection: choose the product type
+- **＋ New collection** (page and Administration → Collections) now opens a list of **product types** (Shoe Shelf, Console Table, Chest Drawer …) that do not have a collection yet — pick one and Create. **Other…** lets you type a new type. The collection starts empty.
+- Files: `public/collections.html`, `collections.js`.
+
+## v269 — Collections: symbol button · category opens (no select on the category)
+- **Home → Products tile:** the Collections button is now a round **symbol-only** button (green with a gold ring, photo-stack icon), 32 px with a 46 px touch area so it is easy to tap.
+- **Photo Collections page:** tapping a category (e.g. Shoe Shelf) simply **opens it**; you choose your selection inside (product circles · Select all). The select-circle and › on the category tile from v268 are removed.
+- Files: `public/home.html`, `public/collections.html`.
+
 ## v268 — Collections: small Home button · tap = select the collection · create empty collections
 - **Home → Products tile:** the 🖼 Collections button is now much smaller.
 - **Photo Collections page:** tapping a collection now only **selects / unselects the whole collection** (it no longer opens the products). A small **›** on the tile opens its products.
