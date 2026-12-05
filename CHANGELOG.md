@@ -1,3 +1,9 @@
+## v257 — Photo Collections redesign
+- Collections list: each product type is a modern cover-photo card (first photo), no + signs.
+- Multi-select: tap the circle on a card to select a whole collection, or select photos inside; mix several collections and send.
+- "Add photos" button (header and inside a collection) replaces the black +.
+- Home: the Collections button on the Products tile is now a modern pill.
+
 # AMBAR Furniture — Changelog
 
 ## v256c — Photo Collections opens from a black dot on the Home "Products" tile
