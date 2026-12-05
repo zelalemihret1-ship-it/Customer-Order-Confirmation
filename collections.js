@@ -12,7 +12,7 @@ const path = require("path");
 
 const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
 const MAX_PHOTOS = 600;      // photos kept in all collections
-const MAX_SEND_PHOTOS = 40;  // photos in one send
+const MAX_SEND_PHOTOS = 100;  // photos in one send
 const MAX_SEND_CUSTOMERS = 60;
 const ALBUM = 10;            // Telegram: up to 10 photos in one album
 const GAP_MS = 2500;         // pause between customers so Telegram does not rate-limit the account
