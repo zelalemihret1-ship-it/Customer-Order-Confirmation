@@ -112,8 +112,17 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
   <label class="l" for="addType">Product type</label>
   <select id="addType"></select>
   <div id="otherBox"><label class="l" for="addOther">Product name</label><input type="text" id="addOther" maxlength="40" placeholder="e.g. Bookshelf"></div>
-  <label class="l" for="addNote" id="addNoteL">Product name (optional — e.g. SH12-E3 · 120 × 30 cm)</label>
-  <input type="text" id="addNote" maxlength="120" placeholder="e.g. SH12-E3 · 120 × 30 cm">
+  <label class="l" for="addNote" id="addNoteL">Product</label>
+  <input type="text" id="addNote" maxlength="120" placeholder="e.g. Shoe shelf SH12-E3">
+  <div id="detBox">
+    <label class="l" for="addCls">Class</label>
+    <select id="addCls"></select>
+    <label class="l" for="addStyle">Style</label><input type="text" id="addStyle" maxlength="60" placeholder="e.g. Modern · Classic">
+    <label class="l" for="addSize">Size</label><input type="text" id="addSize" maxlength="80" placeholder="e.g. 120 × 35 × 180 cm">
+    <label class="l" for="addCap">Capacity</label><input type="text" id="addCap" maxlength="80" placeholder="e.g. 12 pairs of shoes · seats 6">
+    <label class="l" for="addFeat">Feature</label><input type="text" id="addFeat" maxlength="160" placeholder="e.g. Oak board with HDF back · wooden handle">
+    <label class="l" for="addPrice">Price (Birr)</label><input type="text" id="addPrice" maxlength="30" inputmode="decimal" placeholder="e.g. 18000">
+  </div>
   <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
   <div class="two" style="margin-top:14px"><button class="btn sec" id="addNo" type="button">Cancel</button><button class="btn" id="addBtn" type="button">📷 Choose photos…</button></div>
   <input type="file" id="addFile" accept="image/*" multiple hidden>
@@ -126,6 +135,8 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
   <div class="strip" id="sendStrip"></div>
   <label class="l" for="cap" style="margin-top:0">Message with the photos (optional)</label>
   <textarea id="cap" maxlength="700" placeholder="e.g. Hello! Here are our new shoe shelves 👟"></textarea>
+  <div class="hint" id="sendDet" style="margin:10px 0 0"></div>
+  <label style="display:flex;align-items:center;gap:10px;margin:8px 0 0;font-size:14px;font-weight:700;cursor:pointer"><input type="checkbox" id="incPrice" style="width:22px;height:22px;accent-color:#17604b;flex:none"> 💰 Include the price in the message</label>
   <label class="l" for="unames">Send to — type @username or Customer ID</label>
   <textarea id="unames" style="min-height:56px" placeholder="@username or Customer ID, e.g. @sara_k 0012 (space, comma or new line between)"></textarea>
   <button class="btn sec sm" id="cToggle" type="button" style="margin-top:10px;width:100%">🪪 Customer ID</button>
@@ -162,8 +173,9 @@ const byType=()=>{const m=new Map();for(const t of S.ptypes)m.set(t,[]);for(cons
 async function load(){
   const j=await api("/api/collections");
   if(!j.ok){say(j.error||"Could not open.","bad");return false;}
-  S.canEdit=j.canEdit===true;S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
+  S.canEdit=j.canEdit===true;S.classes=j.classes||S.classes||[];S.products=j.products||{};S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
   for(const id of [...S.sel])if(!S.photos.some(p=>p.id===id))S.sel.delete(id);
+  $("addCls").innerHTML='<option value="">Choose the class…</option>'+S.classes.map((c,i)=>'<option value="'+esc(c)+'">'+(i+1)+' · '+esc(c)+'</option>').join("");
   const cur=$("addType").value;
   $("addType").innerHTML=S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("");
   $("addType").value=cur&&S.ptypes.includes(cur)?cur:S.ptypes[0];
@@ -176,6 +188,12 @@ const STK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 const gk=p=>p.gid||p.id;
 function groups(t){const m=new Map();for(const p of S.photos)if(p.ptype===t){const k=gk(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p);}
   for(const [k,l] of m){const i=l.findIndex(p=>p.cover);if(i>0)l.unshift(l.splice(i,1)[0]);}return m;}
+const DET=[["Product",null],["Class","cls"],["Style","style"],["Size","size"],["Capacity","capacity"],["Feature","feature"],["Price","price"]];
+const priceTxt=v=>/^[\d.,\s]+$/.test(String(v||""))?String(v).trim()+" Birr":String(v||"").trim();
+const detOf=k=>S.products&&S.products[k]||{};
+function detHtml(l){const k=gk(l[0]),d=detOf(k),nm=gname(l);
+  const rows=[["Product",nm],["Class",d.cls],["Style",d.style],["Size",d.size],["Capacity",d.capacity],["Feature",d.feature],["Price",d.price?priceTxt(d.price):""]].filter(r=>r[1]);
+  return rows.length?'<div class="card" style="padding:10px 14px;margin-bottom:10px">'+rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #eef0f3;font-size:13.5px"><span style="color:var(--muted);font-weight:700;flex:none">'+r[0]+'</span><b style="text-align:right;word-break:break-word">'+esc(r[1])+'</b></div>').join("")+'</div>':'';}
 const gname=l=>(l.find(p=>p.note)||{}).note||"";
 function shown(){if(!S.tab)return [];const g=groups(S.tab);return S.gid?(g.get(S.gid)||[]):S.photos.filter(p=>p.ptype===S.tab);}
 function paint(){
@@ -193,12 +211,12 @@ function paint(){
     $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
       +'<div class="tools"><span class="cnt">'+gs.length+' product'+(gs.length===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
       +'<div class="tiles">'+gs.map(([k,x],i)=>{const n=x.filter(p=>S.sel.has(p.id)).length,full=n===x.length;
-        return '<div class="tile hasS'+(full?" on":"")+'" data-g="'+esc(k)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(x[0].id)+'"><button class="pick" data-pg="'+esc(k)+'" type="button" aria-label="Select this product">'+CHK+'</button>'+(x.length>1?'<span class="stack">'+STK+'</span>':'')+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(gname(x)||("Product "+(i+1)))+'</b><span class="c">'+x.length+' photo'+(x.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
+        return '<div class="tile hasS'+(full?" on":"")+'" data-g="'+esc(k)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(x[0].id)+'"><button class="pick" data-pg="'+esc(k)+'" type="button" aria-label="Select this product">'+CHK+'</button>'+(x.length>1?'<span class="stack">'+STK+'</span>':'')+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(gname(x)||("Product "+(i+1)))+'</b><span class="c">'+x.length+' photo'+(x.length===1?"":"s")+(detOf(k).cls?' · '+esc(detOf(k).cls):'')+'</span></div></div>';}).join("")+'</div>'
       +'<div class="hint" style="text-align:center">Tap the circle to select a whole product · tap the photo to see all its photos.</div>';
   }else{
     const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
-    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b>'+(S.canEdit?'<button class="xs sec" data-ren="1" type="button">✎ Rename</button>':'')+'</div>'
-      +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
+    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b>'+(S.canEdit?'<button class="xs sec" data-ren="1" type="button">✎ Edit details</button>':'')+'</div>'
+      +detHtml(l)+'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
       +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span>'+(S.canEdit?'<button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button><button class="cvb'+(p.id===l[0].id?" on":"")+'" data-cov="'+p.id+'" type="button">'+(p.id===l[0].id?"★ Cover":"☆ Set cover")+'</button>':'')+'</div>').join("")+'</div>';
   }
   $("bMove").hidden=!S.canEdit;$("bDel").hidden=!S.canEdit;
@@ -208,7 +226,7 @@ function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classLi
 $("addType").onchange=otherCheck;
 function openAdd(){const inP=!!S.gid;
   if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;
-  $("addType").disabled=inP;$("addNote").style.display=inP?"none":"";$("addNoteL").style.display=inP?"none":"";$("otherBox").style.display=inP?"none":"";
+  $("addType").disabled=inP;$("addNote").style.display=inP?"none":"";$("addNoteL").style.display=inP?"none":"";$("detBox").style.display=inP?"none":"";$("otherBox").style.display=inP?"none":"";
   $("addHint").textContent=inP?"These photos are added to this product.":"Choose several photos — they become ONE product (one cover photo that opens to show all of them).";
   otherCheck();$("upProg").hidden=true;$("addOv").classList.add("show");}
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
@@ -220,9 +238,17 @@ $("list").onclick=e=>{
   const tg=e.target.closest("[data-g]");if(tg){S.gid=tg.dataset.g;paint();window.scrollTo(0,0);return;}
   const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;S.gid="";paint();window.scrollTo(0,0);return;}
   if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
-  if(e.target.closest("[data-ren]")){const l=shown(),ids=l.map(p=>p.id);
-    openEd("Rename product",'<input type="text" id="edNote" maxlength="120" value="'+esc(gname(l))+'" placeholder="e.g. SH12-E3 · 120 × 30 cm">',"Save",async()=>{
-      const j=await api("/api/collections/update",{ids,note:$("edNote").value});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");await load();});return;}
+  if(e.target.closest("[data-ren]")){const l=shown(),k=gk(l[0]),d=detOf(k);
+    openEd("Edit product details",'<label class="l">Product</label><input type="text" id="edP" maxlength="120" value="'+esc(gname(l))+'">'+
+      '<label class="l">Class</label><select id="edC">'+S.classes.map((c,i)=>'<option value="'+esc(c)+'"'+(d.cls===c?" selected":"")+'>'+(i+1)+' · '+esc(c)+'</option>').join("")+'</select>'+
+      '<label class="l">Style</label><input type="text" id="edSt" maxlength="60" value="'+esc(d.style||"")+'">'+
+      '<label class="l">Size</label><input type="text" id="edSz" maxlength="80" value="'+esc(d.size||"")+'">'+
+      '<label class="l">Capacity</label><input type="text" id="edCp" maxlength="80" value="'+esc(d.capacity||"")+'">'+
+      '<label class="l">Feature</label><input type="text" id="edFt" maxlength="160" value="'+esc(d.feature||"")+'">'+
+      '<label class="l">Price (Birr)</label><input type="text" id="edPr" maxlength="30" inputmode="decimal" value="'+esc(d.price||"")+'">',"Save",async()=>{
+      const j=await api("/api/collections/product",{gid:k,product:$("edP").value,cls:$("edC").value,style:$("edSt").value,size:$("edSz").value,capacity:$("edCp").value,feature:$("edFt").value,price:$("edPr").value});
+      if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Product details saved.");});
+    if(!d.cls)$("edC").selectedIndex=-1;return;}
   const cv=e.target.closest("[data-cov]");
   if(cv){e.stopPropagation();(async()=>{const j=await api("/api/collections/update",{ids:[cv.dataset.cov],cover:true});if(!j.ok)return say(j.error,"bad");await load();say("★ Cover photo set.");})();return;}
   const ed=e.target.closest("[data-ed]");
@@ -247,16 +273,20 @@ $("addFile").onchange=async e=>{
   const inP=!!S.gid;let ptype=inP?S.tab:$("addType").value;let note=$("addNote").value.trim();let ok=0,bad=[];
   const gid=inP?S.gid:[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
   if(inP)note=gname(shown());
+  const fail=t=>{S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say(t,"bad");};
+  const details=inP?undefined:{cls:$("addCls").value,style:$("addStyle").value.trim(),size:$("addSize").value.trim(),capacity:$("addCap").value.trim(),feature:$("addFeat").value.trim(),price:$("addPrice").value.trim()};
+  if(!inP&&!note)return fail("Write the product name first.");
+  if(!inP&&!details.cls)return fail("Choose the class first.");
   if(!inP&&ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm){S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say("Type the product name first (under Other).","bad");}
     const m=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase());ptype=m||nm.slice(0,40);}
   for(let i=0;i<files.length;i++){
     $("upTxt").textContent="Adding photo "+(i+1)+" of "+files.length+"…";$("upBar").style.width=Math.round(i/files.length*100)+"%";
-    try{const j=await api("/api/collections/photos",{ptype,note,gid,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
+    try{const j=await api("/api/collections/photos",{ptype,note,gid,details,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
     catch(err){bad.push(err.message);}
   }
   $("upBar").style.width="100%";setTimeout(()=>{$("upProg").hidden=true;},600);
   S.busy=false;$("addBtn").disabled=false;
-  if(ok){$("addNote").value="";$("addOther").value="";}
+  if(ok){for(const id of ["addNote","addOther","addStyle","addSize","addCap","addFeat","addPrice"])$(id).value="";$("addCls").value="";}
   $("addOv").classList.remove("show");S.tab=ptype;S.gid=inP?gid:"";await load();
   say((ok?"✅ "+ok+" photo"+(ok>1?"s":"")+" added to "+ptype+".":"")+(bad.length?(ok?"\n":"")+"⚠️ "+bad.length+" not added: "+[...new Set(bad)].join(" · "):""),bad.length?"warn":"ok");
 };
@@ -305,6 +335,10 @@ $("bSend").onclick=async()=>{
   $("sendStrip").innerHTML=ids.map(id=>'<img alt="" src="'+url(id)+'">').join("");
   const types=[...new Set(ids.map(id=>(S.photos.find(p=>p.id===id)||{}).ptype))];
   $("sendSub").textContent=ids.length+" photo"+(ids.length>1?"s":"")+" · "+types.join(", ")+" · sent as albums of up to 10, from your own Telegram account.";
+  const ks=[...new Set(ids.map(id=>{const p=S.photos.find(x=>x.id===id);return p?gk(p):"";}).filter(Boolean))];
+  const withP=ks.filter(k=>detOf(k).price).length,noCls=ks.filter(k=>!detOf(k).cls).length;
+  $("sendDet").textContent=ks.length+" product"+(ks.length===1?"":"s")+" · Product, Class, Style, Size, Capacity and Feature are sent with the photos. Price is set for "+withP+" of "+ks.length+(noCls?" · ⚠️ "+noCls+" without details (open the product → Edit details)":"")+".";
+  $("incPrice").checked=false;
   $("sendOv").classList.add("show");
   $("cbox").hidden=true;cLabel();
 };
@@ -328,7 +362,7 @@ $("sGo").onclick=async()=>{
   if(!cids.size&&!names.length)return say("Type a @username or Customer ID, or press Customer ID and select customers.","bad");
   if(cids.size+names.length>S.limits.sendCustomers)return say("Select at most "+S.limits.sendCustomers+" customers for one send.","bad");
   S.busy=true;$("sGo").disabled=true;say("");
-  const j=await api("/api/collections/send",{ids,customerIds:[...cids],usernames:names,caption:$("cap").value.trim()});
+  const j=await api("/api/collections/send",{ids,customerIds:[...cids],usernames:names,caption:$("cap").value.trim(),includePrice:$("incPrice").checked});
   if(!j.ok){S.busy=false;$("sGo").disabled=false;return say(j.error,"bad");}
   $("res").hidden=false;poll(j.job.id);
 };
