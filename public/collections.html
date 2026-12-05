@@ -87,11 +87,95 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 .ph .nt+.tg{display:none}
 .tile.emp{background:linear-gradient(160deg,#1d4a3c,#0f3d30)}
 #otherBox{display:none}#otherBox.show{display:block}
+
+/* ───── v278 · professional redesign (visual layer only — all behaviour unchanged) ───── */
+:root{--bg:#f5f3ee;--card:#fff;--ink:#17231f;--muted:#6f7a74;--line:#e7e4dc;--brand:#0f3d30;--brand2:#1a6a53;--gold:#c9a24a;--goldbg:#f6ecd3;--radius:20px;
+ --shadow:0 1px 2px rgba(23,35,31,.05),0 8px 24px -6px rgba(23,35,31,.12);--shadow-lg:0 2px 4px rgba(23,35,31,.06),0 18px 40px -10px rgba(15,61,48,.28);--ease:cubic-bezier(.2,.8,.2,1)}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);letter-spacing:-.005em;
+ background-image:radial-gradient(900px 340px at 50% -120px,rgba(26,106,83,.10),transparent 70%);background-repeat:no-repeat}
+header{background:linear-gradient(150deg,#082a20 0%,#0f3d30 55%,#17604b 120%);padding:calc(14px + env(safe-area-inset-top,0px)) 16px 16px;box-shadow:0 10px 30px -12px rgba(8,30,22,.55);border-bottom:1px solid rgba(255,255,255,.06)}
+header .in{gap:14px}
+header a.back{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);padding:8px 14px 8px 11px;font-size:13px;font-weight:600;transition:background .2s}
+header a.back:active{background:rgba(255,255,255,.2)}
+header .ttl{display:flex;align-items:center;gap:11px;min-width:0}
+header .logo{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#e4c570,#b88f33);color:#2b2008;box-shadow:0 4px 12px -2px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+header .logo svg{width:20px;height:20px}
+header h1{font-size:18px;font-weight:750;letter-spacing:-.02em}
+header .sub{font-size:12px;opacity:.72;font-weight:500;margin-top:3px}
+main{padding:18px 16px 140px}
+.card{border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow)}
+.hint{color:var(--muted)}
+.msg{border-radius:14px;font-weight:550;box-shadow:0 1px 2px rgba(23,35,31,.05)}
+/* buttons */
+.btn{border-radius:14px;padding:12px 18px;font-weight:650;font-size:14.5px;letter-spacing:-.005em;box-shadow:0 6px 16px -6px rgba(15,61,48,.55),inset 0 1px 0 rgba(255,255,255,.14);transition:transform .15s var(--ease),box-shadow .2s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:#eeece5;color:var(--brand);box-shadow:none}.btn.bad{background:var(--badbg);color:var(--bad);box-shadow:none}
+.btn.sm{padding:9px 13px;border-radius:12px}
+.xs{padding:8px 13px;font-size:12.5px;font-weight:650;transition:transform .15s var(--ease),background .2s}.xs:active{transform:scale(.95)}
+.xs.sec{background:#fff;border:1px solid var(--line);color:var(--brand);box-shadow:0 1px 2px rgba(23,35,31,.05)}
+.xs.pri{box-shadow:0 6px 14px -6px rgba(15,61,48,.6)}
+/* toolbar over lists */
+.tools{margin:0 0 14px;gap:8px}
+.tools .cnt{font-size:12.5px;font-weight:600;color:var(--muted)}
+.colH{margin:0 0 14px;gap:10px}.colH b{font-size:20px;font-weight:750;letter-spacing:-.02em}
+/* collection tiles */
+.tiles{gap:14px;padding:2px 0 14px}
+.tile{border-radius:22px;aspect-ratio:4/5;box-shadow:var(--shadow);transition:transform .25s var(--ease),box-shadow .25s}
+.tile:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}.tile:active{transform:scale(.97)}
+.tile::after{background:linear-gradient(180deg,rgba(8,30,22,0) 38%,rgba(8,30,22,.55) 70%,rgba(8,30,22,.9))}
+.tile .info{padding:14px 15px 15px}
+.tile .info b{font-size:16px;font-weight:750;letter-spacing:-.015em}
+.tile .info .c{margin-top:7px;font-size:11.5px;font-weight:600;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22)}
+.tile .sl{background:var(--gold);color:#2b2008;font-weight:750;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.tile.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--gold),var(--shadow-lg)}
+.tile .pick{width:30px;height:30px;border-width:2px;transition:background .2s,transform .2s var(--ease)}.tile .pick:active{transform:scale(.9)}
+.tile.emp{background:linear-gradient(155deg,#1d4f40,#0b3126)}
+.tile.emp::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 25%,rgba(255,255,255,.12),transparent 55%);z-index:-1}
+/* photo grid */
+.grid{gap:10px}
+.ph{border-radius:16px;border:0;box-shadow:var(--shadow);transition:transform .2s var(--ease),box-shadow .2s}
+.ph:active{transform:scale(.97)}
+.ph.sel{box-shadow:0 0 0 3px #fff,0 0 0 5.5px var(--brand2),var(--shadow)}.ph.sel img{opacity:.88}
+.ph .ck{width:26px;height:26px;background:rgba(15,30,25,.35);border:2px solid #fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ph.sel .ck{background:var(--brand2)}
+/* details card inside a product */
+.card[style*="padding:10px 14px"]{padding:6px 18px!important;border-radius:18px}
+/* selection bar → floating pill */
+.bar{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));border:1px solid rgba(255,255,255,.7);border-radius:22px;padding:10px 12px;background:rgba(255,255,255,.88);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 44px -12px rgba(15,61,48,.45),0 2px 6px rgba(23,35,31,.08);animation:rise .3s var(--ease)}
+.bar .in{flex-wrap:nowrap;gap:7px}.bar .n{font-weight:700;font-size:13.5px;white-space:nowrap}
+.bar .btn{white-space:nowrap}
+@keyframes rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+/* sheets */
+.ov{background:rgba(9,22,17,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.ov.show .sheet{animation:sheetUp .34s var(--ease)}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet{border-radius:28px 28px 0 0;padding:10px 20px calc(22px + env(safe-area-inset-bottom,0px));box-shadow:0 -20px 50px rgba(0,0,0,.2)}
+.sheet::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:#dedbd2;margin:0 auto 14px}
+.sheet h3{font-size:20px;font-weight:750;letter-spacing:-.02em;margin:0 0 6px}
+label.l{font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px}
+textarea,input[type=text],select{border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;font-size:15.5px;background:#fbfaf7;transition:border-color .2s,box-shadow .2s,background .2s}
+textarea:focus,input[type=text]:focus,select:focus{border-color:var(--brand2);background:#fff;box-shadow:0 0 0 4px rgba(26,106,83,.14)}
+select{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236f7a74' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.two{gap:10px;margin-top:18px!important}.two .btn{padding:14px}
+.strip img{border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.crow{padding:12px 4px;border-radius:12px}.crow .t{font-weight:700}
+.pill{font-weight:700}
+.prog{height:8px;background:#ebe8e0}
+/* empty state */
+.empty{padding:38px 18px;font-size:14px;color:var(--muted)}
+.card.empty{background:#fff;border:1.5px dashed #d8d4c8;box-shadow:none}
+.card.empty::before{content:"";display:block;width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:var(--goldbg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a07d2a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3'/%3E%3Ccircle cx='9' cy='11' r='1.8'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E") center/28px no-repeat}
+.card.empty b{color:var(--ink)}
+.bar .in{gap:6px}.bar .n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bar .btn{padding:10px 12px;font-size:13.5px;flex:none}.bar .btn.sm{padding:10px 12px}
+.tools{flex-wrap:wrap}.tools .cnt+.xs{margin-left:auto}.tools .cnt{flex:1 1 100%;order:-1;margin:0 2px 2px;white-space:normal}
+header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header .ttl>div{min-width:0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
 </head>
 <body>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Select photos · send them all at once</div></div></div></header>
+<header><div class="in"><a class="back" href="/home.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Home</a><div class="ttl"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4.5 7.5v10a3 3 0 0 0 3 3h10"/></svg></span><div><h1>Photo Collections</h1><div class="sub">Select products · send to customers</div></div></div></div></header>
 <main>
   <div class="msg" id="msg"></div>
 
@@ -112,16 +196,14 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
   <p class="hint" id="addHint">Choose several photos — they become ONE product (one cover photo that opens to show all of them).</p>
   <label class="l" for="addType">Product type</label>
   <select id="addType"></select>
-  <div id="otherBox"><label class="l" for="addOther">Product name</label><input type="text" id="addOther" maxlength="40" placeholder="e.g. Bookshelf"></div>
-  <label class="l" for="addNote" id="addNoteL">Product</label>
-  <input type="text" id="addNote" maxlength="120" placeholder="e.g. Shoe shelf SH12-E3">
+  <div id="otherBox"><label class="l" for="addOther">Product type name</label><input type="text" id="addOther" maxlength="40" placeholder="e.g. Bookshelf"></div>
   <div id="detBox">
     <label class="l" for="addCls">Class</label>
     <select id="addCls"></select>
-    <label class="l" for="addStyle">Style</label><input type="text" id="addStyle" maxlength="60" placeholder="e.g. Modern · Classic">
-    <label class="l" for="addSize">Size</label><input type="text" id="addSize" maxlength="80" placeholder="e.g. 120 × 35 × 180 cm">
-    <label class="l" for="addCap">Capacity</label><input type="text" id="addCap" maxlength="80" placeholder="e.g. 12 pairs of shoes · seats 6">
-    <label class="l" for="addFeat">Feature</label><input type="text" id="addFeat" maxlength="160" placeholder="e.g. Oak board with HDF back · wooden handle">
+    <label class="l" for="addStyle" id="lStyle">Style</label><input type="text" id="addStyle" maxlength="60" placeholder="e.g. Modern · Classic">
+    <label class="l" for="addSize" id="lSize">Size</label><input type="text" id="addSize" maxlength="80" placeholder="e.g. 120 × 35 × 180 cm">
+    <label class="l" for="addCap" id="lCap">Capacity</label><input type="text" id="addCap" maxlength="80" placeholder="e.g. 12 pairs of shoes · seats 6">
+    <label class="l" for="addFeat" id="lFeat">Feature</label><input type="text" id="addFeat" maxlength="160" placeholder="e.g. Oak board with HDF back · wooden handle">
     <label class="l" for="addPrice">Price (Birr)</label><input type="text" id="addPrice" maxlength="30" inputmode="decimal" placeholder="e.g. 18000">
   </div>
   <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
@@ -160,7 +242,7 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={custom:[],photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",gid:"",customers:null,picked:new Set(),busy:false};
+const S={typeFields:{},custom:[],photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",gid:"",customers:null,picked:new Set(),busy:false};
 function say(t,k){const m=$("msg");m.className="msg"+(t?" "+(k||"ok"):"");m.textContent=t||"";if(t)window.scrollTo({top:0,behavior:"smooth"});}
 async function api(u,body){
   const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -177,9 +259,10 @@ async function load(){
   S.canEdit=j.canEdit===true;S.classes=j.classes||S.classes||[];S.products=j.products||{};S.photos=j.photos;S.ptypes=j.ptypes;S.custom=j.custom||[];S.account=j.account||{};S.limits=j.limits||S.limits;
   for(const id of [...S.sel])if(!S.photos.some(p=>p.id===id))S.sel.delete(id);
   $("addCls").innerHTML='<option value="">Choose the class…</option>'+S.classes.map((c,i)=>'<option value="'+esc(c)+'">'+(i+1)+' · '+esc(c)+'</option>').join("");
+  S.typeFields=j.typeFields||S.typeFields;
   const cur=$("addType").value;
   $("addType").innerHTML=S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("");
-  $("addType").value=cur&&S.ptypes.includes(cur)?cur:S.ptypes[0];
+  $("addType").value=cur&&S.ptypes.includes(cur)?cur:S.ptypes[0];applyFields();
   if(!S.account.connected)say("⚠️ Your own Telegram account is not connected, so photos cannot be sent yet. Connect it first (Quick → Connect Telegram). Photos are never sent by the bot.","warn");
   paint();return true;
 }
@@ -189,11 +272,14 @@ const STK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 const gk=p=>p.gid||p.id;
 function groups(t){const m=new Map();for(const p of S.photos)if(p.ptype===t){const k=gk(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p);}
   for(const [k,l] of m){const i=l.findIndex(p=>p.cover);if(i>0)l.unshift(l.splice(i,1)[0]);}return m;}
+const FL=t=>S.typeFields[t]||S.typeFields._||{style:["Style",""],size:["Size",""],capacity:["Capacity",""],feature:["Feature",""]};
+function applyFields(){const t=$("addType").value==="Other"?"_":$("addType").value,f=FL(t);
+  for(const [k,lid,iid] of [["style","lStyle","addStyle"],["size","lSize","addSize"],["capacity","lCap","addCap"],["feature","lFeat","addFeat"]]){$(lid).textContent=f[k][0];$(iid).placeholder=f[k][1];}}
 const DET=[["Product",null],["Class","cls"],["Style","style"],["Size","size"],["Capacity","capacity"],["Feature","feature"],["Price","price"]];
 const priceTxt=v=>/^[\d.,\s]+$/.test(String(v||""))?String(v).trim()+" Birr":String(v||"").trim();
 const detOf=k=>S.products&&S.products[k]||{};
 function detHtml(l){const k=gk(l[0]),d=detOf(k),nm=gname(l);
-  const rows=[["Product",nm],["Class",d.cls],["Style",d.style],["Size",d.size],["Capacity",d.capacity],["Feature",d.feature],["Price",d.price?priceTxt(d.price):""]].filter(r=>r[1]);
+  const f=FL(l[0].ptype),rows=[["Product",nm],["Class",d.cls],[f.style[0],d.style],[f.size[0],d.size],[f.capacity[0],d.capacity],[f.feature[0],d.feature],["Price",d.price?priceTxt(d.price):""]].filter(r=>r[1]);
   return rows.length?'<div class="card" style="padding:10px 14px;margin-bottom:10px">'+rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid #eef0f3;font-size:13.5px"><span style="color:var(--muted);font-weight:700;flex:none">'+r[0]+'</span><b style="text-align:right;word-break:break-word">'+esc(r[1])+'</b></div>').join("")+'</div>':'';}
 const gname=l=>(l.find(p=>p.note)||{}).note||"";
 function shown(){if(!S.tab)return [];const g=groups(S.tab);return S.gid?(g.get(S.gid)||[]):S.photos.filter(p=>p.ptype===S.tab);}
@@ -224,11 +310,11 @@ function paint(){
   $("bMove").hidden=!S.canEdit;$("bDel").hidden=!S.canEdit;
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
-function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);}
+function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);applyFields();}
 $("addType").onchange=otherCheck;
 function openAdd(){const inP=!!S.gid;
   if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;
-  $("addType").disabled=inP;$("addNote").style.display=inP?"none":"";$("addNoteL").style.display=inP?"none":"";$("detBox").style.display=inP?"none":"";$("otherBox").style.display=inP?"none":"";
+  $("addType").disabled=inP;$("detBox").style.display=inP?"none":"";$("otherBox").style.display=inP?"none":"";
   $("addHint").textContent=inP?"These photos are added to this product.":"Choose several photos — they become ONE product (one cover photo that opens to show all of them).";
   otherCheck();$("upProg").hidden=true;$("addOv").classList.add("show");}
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
@@ -245,10 +331,10 @@ $("list").onclick=e=>{
   if(e.target.closest("[data-ren]")){const l=shown(),k=gk(l[0]),d=detOf(k);
     openEd("Edit product details",'<label class="l">Product</label><input type="text" id="edP" maxlength="120" value="'+esc(gname(l))+'">'+
       '<label class="l">Class</label><select id="edC">'+S.classes.map((c,i)=>'<option value="'+esc(c)+'"'+(d.cls===c?" selected":"")+'>'+(i+1)+' · '+esc(c)+'</option>').join("")+'</select>'+
-      '<label class="l">Style</label><input type="text" id="edSt" maxlength="60" value="'+esc(d.style||"")+'">'+
-      '<label class="l">Size</label><input type="text" id="edSz" maxlength="80" value="'+esc(d.size||"")+'">'+
-      '<label class="l">Capacity</label><input type="text" id="edCp" maxlength="80" value="'+esc(d.capacity||"")+'">'+
-      '<label class="l">Feature</label><input type="text" id="edFt" maxlength="160" value="'+esc(d.feature||"")+'">'+
+      '<label class="l">'+esc(FL(l[0].ptype).style[0])+'</label><input type="text" id="edSt" maxlength="60" value="'+esc(d.style||"")+'">'+
+      '<label class="l">'+esc(FL(l[0].ptype).size[0])+'</label><input type="text" id="edSz" maxlength="80" value="'+esc(d.size||"")+'">'+
+      '<label class="l">'+esc(FL(l[0].ptype).capacity[0])+'</label><input type="text" id="edCp" maxlength="80" value="'+esc(d.capacity||"")+'">'+
+      '<label class="l">'+esc(FL(l[0].ptype).feature[0])+'</label><input type="text" id="edFt" maxlength="160" value="'+esc(d.feature||"")+'">'+
       '<label class="l">Price (Birr)</label><input type="text" id="edPr" maxlength="30" inputmode="decimal" value="'+esc(d.price||"")+'">',"Save",async()=>{
       const j=await api("/api/collections/product",{gid:k,product:$("edP").value,cls:$("edC").value,style:$("edSt").value,size:$("edSz").value,capacity:$("edCp").value,feature:$("edFt").value,price:$("edPr").value});
       if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Product details saved.");});
@@ -262,7 +348,7 @@ $("list").onclick=e=>{
 };
 function newCol(){
   const have=new Set([...S.photos.map(p=>p.ptype),...S.custom]),free=S.ptypes.filter(t=>t!=="Other"&&!have.has(t));
-  openEd("New collection",'<p class="hint">Choose the type of product for this collection. It starts empty — you can add products later.</p><label class="l" style="margin-top:0">Product type</label><select id="ncType">'+free.map(t=>'<option>'+esc(t)+'</option>').join("")+'<option value="__other">Other…</option></select><input type="text" id="ncName" maxlength="40" placeholder="Type the product type, e.g. Bookshelf" style="display:'+(free.length?"none":"block")+';margin-top:8px">',"Create",async()=>{
+  openEd("New collection",'<p class="hint">Choose the product type for this collection. It starts empty — you can add products later.</p><label class="l" style="margin-top:0">Product type</label><select id="ncType">'+free.map(t=>'<option>'+esc(t)+'</option>').join("")+'<option value="__other">Other…</option></select><input type="text" id="ncName" maxlength="40" placeholder="Type the product type, e.g. Bookshelf" style="display:'+(free.length?"none":"block")+';margin-top:8px">',"Create",async()=>{
     let name=$("ncType").value;if(name==="__other")name=$("ncName").value;
     const j=await api("/api/collections/create",{name});if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Collection “"+j.name+"” created.");});
   const sel=$("ncType");if(!free.length)sel.value="__other";
@@ -281,15 +367,16 @@ $("addBtn").onclick=()=>$("addFile").click();
 $("addFile").onchange=async e=>{
   const files=[...e.target.files];e.target.value="";if(!files.length||S.busy)return;
   S.busy=true;$("addBtn").disabled=true;$("upProg").hidden=false;say("");
-  const inP=!!S.gid;let ptype=inP?S.tab:$("addType").value;let note=$("addNote").value.trim();let ok=0,bad=[];
+  const inP=!!S.gid;let ptype=inP?S.tab:$("addType").value,note="";let ok=0,bad=[];
   const gid=inP?S.gid:[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
   if(inP)note=gname(shown());
   const fail=t=>{S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say(t,"bad");};
   const details=inP?undefined:{cls:$("addCls").value,style:$("addStyle").value.trim(),size:$("addSize").value.trim(),capacity:$("addCap").value.trim(),feature:$("addFeat").value.trim(),price:$("addPrice").value.trim()};
-  if(!inP&&!note)return fail("Write the product name first.");
-  if(!inP&&!details.cls)return fail("Choose the class first.");
-  if(!inP&&ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm){S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say("Type the product name first (under Other).","bad");}
-    const m=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase());ptype=m||nm.slice(0,40);}
+  if(!inP){ // v277: no separate Product box — the product type IS the product (its name); the fill places below follow the type
+    if(ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm)return fail("Type the product type name first (under Other).");
+      const m=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase());ptype=m||nm.slice(0,40);}
+    note=ptype;
+    if(!details.cls)return fail("Choose the class first.");}
   for(let i=0;i<files.length;i++){
     $("upTxt").textContent="Adding photo "+(i+1)+" of "+files.length+"…";$("upBar").style.width=Math.round(i/files.length*100)+"%";
     try{const j=await api("/api/collections/photos",{ptype,note,gid,details,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
@@ -297,7 +384,7 @@ $("addFile").onchange=async e=>{
   }
   $("upBar").style.width="100%";setTimeout(()=>{$("upProg").hidden=true;},600);
   S.busy=false;$("addBtn").disabled=false;
-  if(ok){for(const id of ["addNote","addOther","addStyle","addSize","addCap","addFeat","addPrice"])$(id).value="";$("addCls").value="";}
+  if(ok){for(const id of ["addOther","addStyle","addSize","addCap","addFeat","addPrice"])$(id).value="";$("addCls").value="";}
   $("addOv").classList.remove("show");S.tab=ptype;S.gid=inP?gid:"";await load();
   say((ok?"✅ "+ok+" photo"+(ok>1?"s":"")+" added to "+ptype+".":"")+(bad.length?(ok?"\n":"")+"⚠️ "+bad.length+" not added: "+[...new Set(bad)].join(" · "):""),bad.length?"warn":"ok");
 };
