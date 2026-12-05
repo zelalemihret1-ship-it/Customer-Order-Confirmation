@@ -24,6 +24,7 @@ The app has two sides. Keep them apart — the monthly routine in section 4 only
 | First Greeting | `/greeting.html` | Automatic first message to new private chats (main admin switch). |
 | Customer Rating | `/rating.html` | Rating link sent after delivery; reviews list. |
 | Weekly Story | `/stories.html` | Plan 7 photos / videos, one posted per day (videos are converted with ffmpeg). |
+| 🖼 Photo Collections (v256) | `/collections.html` | **Main admins only.** Add many photos per product type (Shoe Shelf, Dining Table …), select several, pick several Telegram customers and send them as albums — always from the admin's own Telegram account, never the bot. |
 | Reports | `/reports.html` | **View only** (except Month end, section 4): Workflow · Stock · Stock view · Material, with the Google Sheet backup. |
 | Workshop | `/workshop.html` | Send Standard, Custom and order products to the workshop Telegram group; Sold Out group; restock. |
 | Material | `/material.html` | Cut · Add · Edit materials with main-admin confirmation. |
@@ -233,6 +234,7 @@ workshop.js          Workshop module   → /api/workshop, /api/stock
 material.js          Material module   → /api/material
 reports.js           Reports, stock, materials → /api/reports
 greetings.js ratings.js stories.js storyvideo.js   Greeting / Rating / Weekly Story
+collections.js       Photo Collections → /api/collections (main admin only)
 public/              Pages (home, index=orders, callers, workshop, material, reports,
                      greeting, rating, stories, setup) + app.js / app.css
 google-sheet-script.gs, reports-sheet-script.gs     Apps Scripts
@@ -249,6 +251,7 @@ All `/api/*` routes need an identified Telegram admin (`requireAccess`); the sec
 | `/api/material/*` | Material (`/state`, `/cut`, `/add`, `/edit`, `/decide`, `/confirm-group`, `/rights`, …) | section switch |
 | `/api/reports/*` | Reports (view-only) | section switch |
 | `/api/stock` | Stock view | section switch |
+| `/api/collections/*` | Photo Collections (`/customers`, `/photos`, `/update`, `/delete`, `/send`, `/send/:id`, `/photo/:id.jpg`) | main admins (original + assigned) |
 | `/api/month/preview`, `/api/month/close` | Month end · Start from ZERO | main admins (original + assigned) |
 | `/api/setup/*` | Admin management | original main admin only |
 | `/api/notify-groups/*` | Assigned order / rating groups | original main admin only |
