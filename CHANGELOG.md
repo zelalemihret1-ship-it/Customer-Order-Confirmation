@@ -1,3 +1,8 @@
+## v275 — Paid in full: workshop ORDER REMINDER, nothing to the customer · Collections use the Products selection
+- **💰 Customer paid in full:** the bot **no longer sends any message to the customer** (the “Thank you sincerely for completing the full payment…” text is removed). Instead the **workshop group** gets a short **🔔 ORDER REMINDER · PAID IN FULL** (order ID, product, measurement, material / color / handle, dates). It is a plain reminder — not the standard product post: no new product, no buttons, no Workflow change. Sent once per order; the admin sees whether it was delivered.
+- **Photo Collections → Add photos:** the **Product type** and typed **Product name** fields are removed. You choose the **Product** from the Products (Standard) list; its product type is used automatically. “Other…” stays as a fallback when a product is not in the list. **＋ New collection** also chooses from the Products list. Class is still required and is sent with every product.
+- Files: `server.js`, `workshop.js`, `public/collections.html`.
+
 ## v274 — Payment details on the line below
 - The “(remaining 28000 + delivery fee 2500)” part is now on its own line under “💵 Payment: …”.
 - File: `driver.js`.
