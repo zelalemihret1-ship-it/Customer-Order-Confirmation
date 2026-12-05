@@ -1,3 +1,10 @@
+## v267 — Collections: product details + Class · Driver: extra Schedule (buy material / sorting / other)
+- **Photo Collections — every product now has:** Product · **Class** · Style · Size · Capacity · Feature · Price. They are typed in the **Add photos** sheet (Product and Class are required; the class is chosen there) and can be changed later with **✎ Edit details** inside a product (main admins only). The details are shown at the top of the product.
+- **Class classification:** 1 · Luxury · 2 · Premium · 3 · High quality · 4 · Budget · 5 · Cheap / Affordable. The class shows on the product card.
+- **Sending:** the message under the photos lists, for each product, Product / Class / Style / Size / Capacity / Feature. **Price is sent only when “💰 Include the price in the message” is ticked** in the Send sheet. A long message is sent as normal text right after the photos (a photo caption holds only 1024 characters).
+- **Driver → 📋 Schedule tab:** another schedule for the driver — **Material Purchase · Sorting & Arrangement · Other Task** — with Description, Date, **Departure time (ETD)**, **Arrival time (ETA)**, **Pickup point** and **Destination**. Save only, or send to the driver group; the post gets a **✅ Done** button (the driver or the app closes it). Saved schedules can be edited, sent again or removed.
+- Files: `collections.js`, `public/collections.html`, `driver.js`, `public/driver.html`.
+
 ## v266 — Driver-group message: one "Advance payment" amount, no product specs
 - The PRICE & PAYMENT part of the Telegram post now shows ONE line: **💵 Advance payment = remaining balance + delivery fee** (e.g. “10500 Birr (balance 10000 + delivery fee 500)”, or “1000 Birr (delivery fee)” when the product is fully paid). Product price, advance paid, remaining balance and the total line are no longer sent.
 - Removed from the post: Measurement, Material, Color, Handle.
