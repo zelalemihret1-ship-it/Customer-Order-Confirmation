@@ -18,6 +18,14 @@ const ALBUM = 10;            // Telegram: up to 10 photos in one album
 const GAP_MS = 2500;         // pause between customers so Telegram does not rate-limit the account
 const MAX_BYTES = 3 * 1024 * 1024; // per photo (the page shrinks every photo in the phone first)
 const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+// v267: every product (a group of photos) carries: Product (its name) · Class · Style · Size · Capacity · Feature · Price
+const CLASSES = ["Luxury", "Premium", "High quality", "Budget", "Cheap / Affordable"]; // 1 … 5
+const cleanDetails = d => {
+  d = d && typeof d === "object" ? d : {};
+  const cls = CLASSES.find(c => c === String(d.cls || "")) || "";
+  return { cls, style: clip(d.style, 60), size: clip(d.size, 80), capacity: clip(d.capacity, 80), feature: clip(d.feature, 160), price: clip(d.price, 30) };
+};
+const fmtPrice = v => /^[\d.,\s]+$/.test(String(v || "")) ? String(v).trim() + " Birr" : String(v || "").trim();
 const isMain = a => a?.role === "owner" || a?.role === "open";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -27,13 +35,13 @@ function register(app, ctx) {
   const PHOTO_DIR = path.join(baseDir, "collection-photos");
   const photoFile = id => path.join(PHOTO_DIR, id + ".jpg");
   const okId = id => /^[a-f0-9]{24}$/.test(String(id || ""));
-  let db = { photos: [], log: [] };
+  let db = { photos: [], products: {}, log: [] };
 
   async function load() {
     let d = null;
     if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "photo_collections").maybeSingle(); if (data?.value && Array.isArray(data.value.photos)) d = data.value; } catch {} }
     if (!d) { try { const f = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); if (f && Array.isArray(f.photos)) d = f; } catch {} }
-    if (d) db = { photos: d.photos.filter(p => okId(p.id)), log: Array.isArray(d.log) ? d.log : [] };
+    if (d) db = { photos: d.photos.filter(p => okId(p.id)), products: d.products && typeof d.products === "object" && !Array.isArray(d.products) ? d.products : {}, log: Array.isArray(d.log) ? d.log : [] };
   }
   async function save() {
     db.log = db.log.slice(-200);
@@ -81,7 +89,7 @@ function register(app, ctx) {
   app.get("/api/collections", guard, (req, res) => {
     const acc = typeof accountFor === "function" ? accountFor(req.actor) : null;
     const used = [...new Set(db.photos.map(p => p.ptype))];
-    res.json({ ok: true, canEdit: isMain(req.actor), ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
+    res.json({ ok: true, canEdit: isMain(req.actor), classes: CLASSES, products: db.products, ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
   });
 
   // the customers that can receive photos (they need a @username or a phone number so the admin's account can find them on Telegram)
@@ -101,7 +109,9 @@ function register(app, ctx) {
       const id = await savePhoto(b.image);
       const gid = /^[a-f0-9]{8,24}$/.test(String(b.gid || "")) ? String(b.gid) : id; // v261: photos with the same gid are ONE product
       const p = { id, gid, ptype, note: clip(b.note, 120), at: stamp(), by: clip(req.actor.name, 60) };
-      db.photos.push(p); await save();
+      db.photos.push(p);
+      if (b.details && typeof b.details === "object") db.products[gid] = cleanDetails(b.details); // v267: the product's details (typed once in the Add sheet)
+      await save();
       res.json({ ok: true, photo: view(p) });
     } catch (e) { res.json({ ok: false, error: e.message || "Could not save the photo." }); }
   });
@@ -124,11 +134,24 @@ function register(app, ctx) {
     await save(); res.json({ ok: true, changed: n });
   });
 
+  // v267: edit ALL details of one product (name + class + style + size + capacity + feature + price)
+  app.post("/api/collections/product", editGuard, async (req, res) => {
+    const b = req.body || {}, gid = String(b.gid || "");
+    const list = db.photos.filter(p => (p.gid || p.id) === gid);
+    if (!list.length) return res.json({ ok: false, error: "Product not found." });
+    const name = clip(b.product, 120); if (!name) return res.json({ ok: false, error: "Write the product name." });
+    const d = cleanDetails(b); if (!d.cls) return res.json({ ok: false, error: "Choose the class." });
+    for (const p of list) p.note = name;
+    db.products[gid] = d; await save(); res.json({ ok: true, changed: list.length });
+  });
+
   app.post("/api/collections/delete", editGuard, async (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String);
     const gone = db.photos.filter(p => ids.includes(p.id));
     if (!gone.length) return res.json({ ok: false, error: "Nothing to delete." });
-    db.photos = db.photos.filter(p => !ids.includes(p.id)); await save();
+    db.photos = db.photos.filter(p => !ids.includes(p.id));
+    const alive = new Set(db.photos.map(p => p.gid || p.id)); for (const k of Object.keys(db.products)) if (!alive.has(k)) delete db.products[k]; // a product with no photo left loses its details
+    await save();
     for (const p of gone) await dropPhoto(p.id);
     res.json({ ok: true, deleted: gone.length });
   });
@@ -164,29 +187,36 @@ function register(app, ctx) {
     }
     throw last || new Error("Customer not found on Telegram.");
   }
-  const captionFor = (shared, items) => {
-    const lines = []; if (shared) lines.push(shared);
-    const notes = [...new Set(items.map(p => p.note).filter(Boolean))]; // one line per product, not per photo
-    if (notes.length) lines.push((shared ? "\n" : "") + notes.map(n => "• " + n).join("\n"));
-    return lines.join("\n").slice(0, 1000);
+  // v267: the message = optional shared text + one block per PRODUCT: Product · Class · Style · Size · Capacity · Feature · Price (price only when "Include price" is on)
+  const textFor = (shared, items, includePrice) => {
+    const blocks = [], seen = new Set();
+    for (const p of items) {
+      const k = p.gid || p.id; if (seen.has(k)) continue; seen.add(k);
+      const name = (db.photos.find(x => (x.gid || x.id) === k && x.note) || {}).note || "", d = db.products[k] || {};
+      const lines = [name ? "Product: " + name : "", d.cls ? "Class: " + d.cls : "", d.style ? "Style: " + d.style : "", d.size ? "Size: " + d.size : "", d.capacity ? "Capacity: " + d.capacity : "", d.feature ? "Feature: " + d.feature : "", includePrice && d.price ? "Price: " + fmtPrice(d.price) : ""].filter(Boolean);
+      if (lines.length) blocks.push(lines.join("\n"));
+    }
+    return [shared, blocks.join("\n\n")].filter(Boolean).join("\n\n");
   };
-  async function sendPhotos(account, entity, files, shared, items) {
+  async function sendPhotos(account, entity, files, text) {
     const { CustomFile } = require("telegram/client/uploads");
+    const inCaption = text.length <= 1000; // a photo caption holds up to 1024 characters; a longer message follows the photos as normal text
     for (let i = 0; i < files.length; i += ALBUM) {
-      const chunk = files.slice(i, i + ALBUM), meta = items.slice(i, i + ALBUM);
+      const chunk = files.slice(i, i + ALBUM);
       const file = chunk.map((buf, k) => new CustomFile(`photo-${i + k + 1}.jpg`, buf.length, "", buf));
-      const caption = i === 0 ? captionFor(shared, items) : "";
+      const caption = i === 0 && inCaption ? text : "";
       await account.client.sendFile(entity, { file: file.length === 1 ? file[0] : file, caption, forceDocument: false });
       if (i + ALBUM < files.length) await sleep(1200);
     }
+    if (!inCaption) for (let i = 0; i < text.length; i += 3900) { await sleep(800); await account.client.sendMessage(entity, { message: text.slice(i, i + 3900) }); }
   }
-  async function runJob(job, account, items, buffers, custs, shared) {
+  async function runJob(job, account, items, buffers, custs, shared, includePrice) {
     try {
       for (const c of custs) {
         const r = { customerId: c.id, name: c.name, ok: false, error: "" };
         try {
           const entity = await findEntity(account, c);
-          await sendPhotos(account, entity, buffers, shared, items);
+          await sendPhotos(account, entity, buffers, textFor(shared, items, includePrice));
           r.ok = true;
         } catch (e) {
           r.error = friendly(e);
@@ -230,7 +260,7 @@ function register(app, ctx) {
       if (custs.length > MAX_SEND_CUSTOMERS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_CUSTOMERS} customers for one send.` });
       const job = { id: crypto.randomBytes(6).toString("hex"), by: clip(req.actor.name, 60) || "main admin", total: custs.length, done: 0, photos: items.length, results: [], finished: false };
       jobs.set(job.id, job);
-      runJob(job, account, items, buffers, custs, clip(b.caption, 700)); // runs in the background; the page polls GET /api/collections/send/:id
+      runJob(job, account, items, buffers, custs, clip(b.caption, 700), b.includePrice === true); // runs in the background; the page polls GET /api/collections/send/:id
       res.json({ ok: true, job: jobView(job) });
     } catch (e) { res.json({ ok: false, error: e.message || "Could not start the send." }); }
   });
