@@ -1,0 +1,229 @@
+// ── PHOTO COLLECTIONS v256 — Home → 🖼 Photo Collections (module + page: /collections.html) — MAIN ADMIN ONLY ──────────────────────────────────
+// WHAT IT DOES
+//   • The main admin adds SEVERAL photos at once. Every photo belongs to a PRODUCT TYPE:  Shoe Shelf with Shoe Shelf, Dining Table with Dining Table …
+//     So each product type is its own collection (a photo can carry a short note, e.g. the model and size).
+//   • The admin SELECTS (one, several, a whole product type, or photos from different types) and picks the Telegram CUSTOMERS to send them to (also several).
+//   • Photos go to every chosen customer as an ALBUM (10 per album, in order), with an optional message.
+// SENDING: always from the admin's OWN connected Telegram account (user session) — NEVER by the bot.
+// ACCESS : main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home row.
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
+const MAX_PHOTOS = 600;      // photos kept in all collections
+const MAX_SEND_PHOTOS = 40;  // photos in one send
+const MAX_SEND_CUSTOMERS = 60;
+const ALBUM = 10;            // Telegram: up to 10 photos in one album
+const GAP_MS = 2500;         // pause between customers so Telegram does not rate-limit the account
+const MAX_BYTES = 3 * 1024 * 1024; // per photo (the page shrinks every photo in the phone first)
+const clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+const isMain = a => a?.role === "owner" || a?.role === "open";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function register(app, ctx) {
+  const { requireAccess, accountFor, resolveUser, getCallers, supabase, baseDir } = ctx;
+  const DB_FILE = path.join(baseDir, "photo-collections.json");
+  const PHOTO_DIR = path.join(baseDir, "collection-photos");
+  const photoFile = id => path.join(PHOTO_DIR, id + ".jpg");
+  const okId = id => /^[a-f0-9]{24}$/.test(String(id || ""));
+  let db = { photos: [], log: [] };
+
+  async function load() {
+    let d = null;
+    if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "photo_collections").maybeSingle(); if (data?.value && Array.isArray(data.value.photos)) d = data.value; } catch {} }
+    if (!d) { try { const f = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); if (f && Array.isArray(f.photos)) d = f; } catch {} }
+    if (d) db = { photos: d.photos.filter(p => okId(p.id)), log: Array.isArray(d.log) ? d.log : [] };
+  }
+  async function save() {
+    db.log = db.log.slice(-200);
+    try { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "photo_collections", value: db, updated_at: new Date().toISOString() }); } catch (e) { console.warn("Photo collections backup failed:", e.message); } }
+  }
+  const ready = load().catch(e => console.warn("Photo collections load failed:", e.message));
+
+  async function photoBuf(id) {
+    if (!okId(id)) return null;
+    try { return fs.readFileSync(photoFile(id)); } catch {}
+    if (supabase) {
+      try {
+        const { data } = await supabase.from("app_settings").select("value").eq("key", "cphoto_" + id).maybeSingle();
+        if (data?.value?.b64) { const b = Buffer.from(data.value.b64, "base64"); try { fs.mkdirSync(PHOTO_DIR, { recursive: true }); fs.writeFileSync(photoFile(id), b); } catch {} return b; }
+      } catch {}
+    }
+    return null;
+  }
+  async function savePhoto(dataUrl) {
+    const m = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+    if (!m) throw new Error("The photo could not be read. Choose it again.");
+    const buf = Buffer.from(m[1], "base64");
+    if (buf.length < 200) throw new Error("The photo is empty. Choose it again.");
+    if (buf.length > MAX_BYTES) throw new Error("The photo is too big (max 3 MB after shrinking).");
+    const id = crypto.randomBytes(12).toString("hex");
+    fs.mkdirSync(PHOTO_DIR, { recursive: true });
+    fs.writeFileSync(photoFile(id), buf);
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "cphoto_" + id, value: { b64: m[1] }, updated_at: new Date().toISOString() }); } catch (e) { console.warn("Collection photo backup failed:", e.message); } }
+    return id;
+  }
+  async function dropPhoto(id) {
+    try { fs.unlinkSync(photoFile(id)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").delete().eq("key", "cphoto_" + id); } catch {} }
+  }
+
+  // ── access: main admins only ──
+  const main = (req, res, next) => isMain(req.actor) ? next() : res.status(403).json({ ok: false, error: "🔒 Photo Collections is only for the main admin." });
+  const guard = [requireAccess, main, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }];
+  const view = p => ({ id: p.id, ptype: p.ptype, note: p.note || "", at: p.at || "" });
+  const stamp = () => new Date().toISOString();
+
+  // the page: all photos, grouped by the page itself; plus the product types and the admin's Telegram account state
+  app.get("/api/collections", guard, (req, res) => {
+    const acc = typeof accountFor === "function" ? accountFor(req.actor) : null;
+    const used = [...new Set(db.photos.map(p => p.ptype))];
+    res.json({ ok: true, ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
+  });
+
+  // the customers that can receive photos (they need a @username or a phone number so the admin's account can find them on Telegram)
+  app.get("/api/collections/customers", guard, (req, res) => {
+    const list = (getCallers().list || []).map(c => ({ id: c.id, name: clip(c.name, 80) || "Customer", username: clip(c.username, 40), phone: clip(c.phone, 30), status: clip(c.customerStatus, 30) }))
+      .map(c => ({ ...c, reach: !!(c.username || c.phone.replace(/\D/g, "").length >= 8) }));
+    res.json({ ok: true, customers: list });
+  });
+
+  // one photo at a time (the page shrinks it first and uploads several in a row)
+  app.post("/api/collections/photos", guard, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const ptype = clip(b.ptype, 40);
+      if (!ptype) return res.json({ ok: false, error: "Choose the product type first." });
+      if (db.photos.length >= MAX_PHOTOS) return res.json({ ok: false, error: `The collections are full (${MAX_PHOTOS} photos). Delete some photos first.` });
+      const id = await savePhoto(b.image);
+      const p = { id, ptype, note: clip(b.note, 120), at: stamp(), by: clip(req.actor.name, 60) };
+      db.photos.push(p); await save();
+      res.json({ ok: true, photo: view(p) });
+    } catch (e) { res.json({ ok: false, error: e.message || "Could not save the photo." }); }
+  });
+
+  // edit: change the note of one photo, or MOVE one / several photos to another product type
+  app.post("/api/collections/update", guard, async (req, res) => {
+    const b = req.body || {}, ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);
+    const ptype = b.ptype !== undefined ? clip(b.ptype, 40) : null;
+    if (ptype === "") return res.json({ ok: false, error: "Choose the product type." });
+    let n = 0;
+    for (const p of db.photos) if (ids.includes(p.id)) { if (ptype !== null) p.ptype = ptype; if (b.note !== undefined) p.note = clip(b.note, 120); n++; }
+    if (!n) return res.json({ ok: false, error: "Photo not found." });
+    await save(); res.json({ ok: true, changed: n });
+  });
+
+  app.post("/api/collections/delete", guard, async (req, res) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String);
+    const gone = db.photos.filter(p => ids.includes(p.id));
+    if (!gone.length) return res.json({ ok: false, error: "Nothing to delete." });
+    db.photos = db.photos.filter(p => !ids.includes(p.id)); await save();
+    for (const p of gone) await dropPhoto(p.id);
+    res.json({ ok: true, deleted: gone.length });
+  });
+
+  // the picture itself (24-hex random id, same as the report photos — it is used inside <img> tags, which cannot carry the login header)
+  app.get("/api/collections/photo/:id.jpg", async (req, res) => {
+    const buf = await photoBuf(String(req.params.id || ""));
+    if (!buf) return res.status(404).end();
+    res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" });
+    res.end(buf);
+  });
+
+  // ── SEND: the chosen photos → every chosen customer, from the admin's OWN Telegram account ──
+  const jobs = new Map(); // id → { id, by, total, done, results, finished, startedAt }
+  const activeJob = () => [...jobs.values()].find(j => !j.finished) || null;
+  const jobView = j => j && ({ id: j.id, total: j.total, done: j.done, finished: !!j.finished, photos: j.photos, ok: j.results.filter(r => r.ok).length, failed: j.results.filter(r => !r.ok).length, results: j.results });
+  const activeJobView = () => { const j = activeJob(); return j ? jobView(j) : null; };
+
+  function friendly(e) {
+    const m = String(e?.errorMessage || e?.message || e || "");
+    if (/FLOOD_WAIT|PEER_FLOOD|SLOWMODE/i.test(m)) return "Telegram asked to slow down (too many messages). Wait a while and send to fewer customers at a time.";
+    if (/USER_PRIVACY|PRIVACY/i.test(m)) return "This customer's privacy settings do not allow messages from you.";
+    if (/not on Telegram|USERNAME_NOT_OCCUPIED|No user has|Cannot find any entity|Could not find the input entity/i.test(m)) return "Customer not found on Telegram. Check the @username or phone number in Customer ID.";
+    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram login expired. Connect your Telegram account again.";
+    return m.slice(0, 220) || "Could not send.";
+  }
+  async function findEntity(account, cust) {
+    const base = { telegramUsername: cust.username, phone: cust.phone, customerName: cust.name };
+    let last;
+    for (const rec of [base, cust.additionalPhone ? { ...base, telegramUsername: "", phone: cust.additionalPhone } : null]) {
+      if (!rec) continue;
+      try { return await resolveUser(account.client, rec); } catch (e) { last = e; }
+    }
+    throw last || new Error("Customer not found on Telegram.");
+  }
+  const captionFor = (shared, items) => {
+    const lines = []; if (shared) lines.push(shared);
+    const notes = items.map(p => p.note).filter(Boolean);
+    if (notes.length) lines.push((shared ? "\n" : "") + notes.map(n => "• " + n).join("\n"));
+    return lines.join("\n").slice(0, 1000);
+  };
+  async function sendPhotos(account, entity, files, shared, items) {
+    const { CustomFile } = require("telegram/client/uploads");
+    for (let i = 0; i < files.length; i += ALBUM) {
+      const chunk = files.slice(i, i + ALBUM), meta = items.slice(i, i + ALBUM);
+      const file = chunk.map((buf, k) => new CustomFile(`photo-${i + k + 1}.jpg`, buf.length, "", buf));
+      const caption = i === 0 ? captionFor(shared, items) : "";
+      await account.client.sendFile(entity, { file: file.length === 1 ? file[0] : file, caption, forceDocument: false });
+      if (i + ALBUM < files.length) await sleep(1200);
+    }
+  }
+  async function runJob(job, account, items, buffers, custs, shared) {
+    try {
+      for (const c of custs) {
+        const r = { customerId: c.id, name: c.name, ok: false, error: "" };
+        try {
+          const entity = await findEntity(account, c);
+          await sendPhotos(account, entity, buffers, shared, items);
+          r.ok = true;
+        } catch (e) {
+          r.error = friendly(e);
+          if (/slow down|login expired/i.test(r.error)) { job.results.push(r); job.done++; for (const rest of custs.slice(job.done)) { job.results.push({ customerId: rest.id, name: rest.name, ok: false, error: "Not sent — " + r.error }); job.done++; } break; }
+        }
+        job.results.push(r); job.done++;
+        if (job.done < custs.length) await sleep(GAP_MS + Math.random() * 1500);
+      }
+    } catch (e) { console.warn("Photo collection send crashed:", e.message); }
+    job.finished = true;
+    db.log.push({ at: stamp(), by: job.by, photos: job.photos, ok: job.results.filter(r => r.ok).length, failed: job.results.filter(r => !r.ok).length });
+    await save();
+    setTimeout(() => jobs.delete(job.id), 60 * 60 * 1000).unref?.();
+  }
+
+  app.post("/api/collections/send", guard, async (req, res) => {
+    try {
+      if (activeJob()) return res.json({ ok: false, error: "A send is still running. Wait until it finishes." });
+      const b = req.body || {};
+      const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))];
+      const cids = [...new Set((Array.isArray(b.customerIds) ? b.customerIds : []).map(String))];
+      if (!ids.length) return res.json({ ok: false, error: "Select at least one photo." });
+      if (!cids.length) return res.json({ ok: false, error: "Select at least one customer." });
+      if (ids.length > MAX_SEND_PHOTOS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_PHOTOS} photos for one send.` });
+      if (cids.length > MAX_SEND_CUSTOMERS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_CUSTOMERS} customers for one send.` });
+      const account = typeof accountFor === "function" ? accountFor(req.actor) : null;
+      if (!account?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Connect it first (Quick → Connect Telegram). Photos are never sent by the bot." });
+      const byId = new Map(db.photos.map(p => [p.id, p]));
+      const items = ids.map(id => byId.get(id)).filter(Boolean);
+      if (!items.length) return res.json({ ok: false, error: "The selected photos no longer exist." });
+      const buffers = [];
+      for (const p of items) { const buf = await photoBuf(p.id); if (!buf) return res.json({ ok: false, error: "One of the photos could not be loaded. Remove it and add it again." }); buffers.push(buf); }
+      const all = new Map((getCallers().list || []).map(c => [String(c.id), c]));
+      const custs = cids.map(id => all.get(id)).filter(Boolean).map(c => ({ id: c.id, name: clip(c.name, 80) || "Customer", username: clip(c.username, 40), phone: clip(c.phone, 30), additionalPhone: clip(c.additionalPhone, 30) }));
+      if (!custs.length) return res.json({ ok: false, error: "The selected customers were not found." });
+      const job = { id: crypto.randomBytes(6).toString("hex"), by: clip(req.actor.name, 60) || "main admin", total: custs.length, done: 0, photos: items.length, results: [], finished: false };
+      jobs.set(job.id, job);
+      runJob(job, account, items, buffers, custs, clip(b.caption, 700)); // runs in the background; the page polls GET /api/collections/send/:id
+      res.json({ ok: true, job: jobView(job) });
+    } catch (e) { res.json({ ok: false, error: e.message || "Could not start the send." }); }
+  });
+  app.get("/api/collections/send/:id", guard, (req, res) => {
+    const j = jobs.get(String(req.params.id || ""));
+    res.json(j ? { ok: true, job: jobView(j) } : { ok: false, error: "This send is no longer listed." });
+  });
+
+  return { count: () => db.photos.length };
+}
+module.exports = { register };
