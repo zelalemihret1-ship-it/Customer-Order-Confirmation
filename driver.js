@@ -251,19 +251,15 @@ function register(app, ctx) {
   function driverCaption(b, note, by, max) {
     const c = b.customer, line = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
     const due = Math.round(((b.balance > 0 ? b.balance : 0) + (b.fee > 0 ? b.fee : 0)) * 100) / 100; // v263: remaining balance + delivery fee = what the driver collects
-    const hasPay = b.total > 0 || b.balance > 0 || b.paid || b.fee > 0;
+    const hasPay = b.total > 0 || b.balance > 0 || b.paid || b.fee > 0; // v266: the post shows only ONE amount: remaining balance + delivery fee, named "Advance payment"
     const dep = clip(b.departTime || b.deliveryTime, 8), arr = clip(b.arriveTime, 8), from = clip(b.fromPlace, 70), to = clip(b.toPlace, 70);
     const hasWhen = !!(b.deliveryDate || dep || arr || from || to);
     return capLines([
       "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(b.category), "",
-      "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false, "Measurement: " + esc(b.desc || "—"),
-      line("🧱", "Material", b.material), line("🎨", "Color", b.color), line("🔧", "Handle", b.handle),
+      "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false,
       "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
       hasPay ? "" : false, hasPay ? "<b>PRICE &amp; PAYMENT</b>" : false,
-      b.total > 0 ? "🏷 Product price: " + esc(String(b.total)) + " Birr" : false, b.advance > 0 ? "💵 Advance paid: " + esc(String(b.advance)) + " Birr" : false,
-      b.balance > 0 ? "💰 Remaining balance: " + esc(String(b.balance)) + " Birr" : (b.paid ? (b.fee > 0 ? "✅ Product paid in full" : "✅ Paid in full — nothing to collect") : false),
-      b.fee > 0 ? "🚚 Delivery fee: " + esc(String(b.fee)) + " Birr" : false,
-      due > 0 ? "💳 <b>Total to collect on delivery: " + esc(String(due)) + " Birr</b>" + (b.balance > 0 && b.fee > 0 ? " (balance + delivery fee)" : "") : false,
+      due > 0 ? "💵 <b>Advance payment: " + esc(String(due)) + " Birr</b>" + (b.fee > 0 ? (b.balance > 0 ? " (balance " + esc(String(b.balance)) + " + delivery fee " + esc(String(b.fee)) + ")" : " (delivery fee)") : " (remaining balance)") : (hasPay ? "✅ Paid in full — nothing to collect" : false),
       hasWhen ? "" : false, hasWhen ? "<b>DELIVERY SCHEDULE</b>" : false,
       b.deliveryDate ? "📅 Date: " + esc(b.deliveryDate) + (b.dayName ? " · <b>" + esc(b.dayName) + "</b>" : "") : false,
       dep ? "🕒 Departure: <b>" + esc(dep) + "</b>" + (arr ? " · Arrival (ETA): <b>" + esc(arr) + "</b>" : "") : false,
@@ -413,7 +409,10 @@ function register(app, ctx) {
     if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
     const w = cleanWhen({ date: req.body?.deliveryDate, time: req.body?.deliveryTime, arrive: req.body?.arriveTime, from: req.body?.fromPlace, to: req.body?.toPlace }); if (!w) return res.json({ ...view(req.actor), ok: false, error: "Choose the delivery date and the delivery time." });
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
-    if (it) { it.whenDate = w.date; it.whenTime = w.time; it.whenArrive = w.arrive; it.whenFrom = w.from; it.whenTo = w.to; } else db.items[p.id] = { sig: sigOf(p), state: "planned", whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to, key: keyOf(req.actor) };
+    const has = k => req.body?.[k] !== undefined; // a quick save of only the date or one time keeps the other saved values
+    const keep = it || db.items[p.id] && db.items[p.id].sig === sigOf(p) && db.items[p.id] || {};
+    const fld = { whenDate: w.date, whenTime: w.time, whenArrive: has("arriveTime") ? w.arrive : keep.whenArrive || "", whenFrom: has("fromPlace") ? w.from : keep.whenFrom || "", whenTo: has("toPlace") ? w.to : keep.whenTo || "" };
+    if (it) Object.assign(it, fld); else db.items[p.id] = { sig: sigOf(p), state: "planned", ...fld, key: keyOf(req.actor) };
     persist();
     res.json({ ...view(req.actor), ok: true, message: `📅 ${labelOf(p)} scheduled for ${w.shown} · departs ${w.time}${w.arrive ? ", arrives " + w.arrive : ""}.` + (it?.state === "sent" ? " The driver group still shows the old time — press ↻ Send again to update it." : "") });
   });
