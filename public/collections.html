@@ -162,12 +162,12 @@ const byType=()=>{const m=new Map();for(const t of S.ptypes)m.set(t,[]);for(cons
 async function load(){
   const j=await api("/api/collections");
   if(!j.ok){say(j.error||"Could not open.","bad");return false;}
-  S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
+  S.canEdit=j.canEdit===true;S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
   for(const id of [...S.sel])if(!S.photos.some(p=>p.id===id))S.sel.delete(id);
   const cur=$("addType").value;
   $("addType").innerHTML=S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("");
   $("addType").value=cur&&S.ptypes.includes(cur)?cur:S.ptypes[0];
-  if(!S.account.connected)say("⚠️ Your own Telegram account is not connected, so photos cannot be sent yet. Connect it first (Quick → Connect Telegram). You can still add and arrange photos. Photos are never sent by the bot.","warn");
+  if(!S.account.connected)say("⚠️ Your own Telegram account is not connected, so photos cannot be sent yet. Connect it first (Quick → Connect Telegram). Photos are never sent by the bot.","warn");
   paint();return true;
 }
 const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
@@ -181,13 +181,13 @@ function shown(){if(!S.tab)return [];const g=groups(S.tab);return S.gid?(g.get(S
 function paint(){
   const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length){S.tab="";S.gid="";}
   if(S.tab&&S.gid&&!(groups(S.tab).get(S.gid)||[]).length)S.gid="";
-  const addBtn='<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>';
+  const addBtn=S.canEdit?'<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>':'';
   if(!S.tab){
     const cols=[...g.entries()].filter(([t,l])=>l.length);
     $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+addBtn+'</div>'
       +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,gg=groups(t),pc=gg.size,c0=[...gg.values()][0][0];
         return '<div class="tile" data-t="'+esc(t)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(c0.id)+'">'+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
-        :'<div class="card empty">No photos yet.<br>Press <b>Add photos</b> to create your first collection.</div>');
+        :'<div class="card empty">No photos yet.'+(S.canEdit?'<br>Press <b>Add photos</b> to create your first collection.':'<br>The main admin has not added any collection yet.')+'</div>');
   }else if(!S.gid){
     const gs=[...groups(S.tab).entries()],l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
     $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
@@ -197,10 +197,11 @@ function paint(){
       +'<div class="hint" style="text-align:center">Tap the circle to select a whole product · tap the photo to see all its photos.</div>';
   }else{
     const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
-    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b><button class="xs sec" data-ren="1" type="button">✎ Rename</button></div>'
+    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b>'+(S.canEdit?'<button class="xs sec" data-ren="1" type="button">✎ Rename</button>':'')+'</div>'
       +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
-      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button><button class="cvb'+(p.id===l[0].id?" on":"")+'" data-cov="'+p.id+'" type="button">'+(p.id===l[0].id?"★ Cover":"☆ Set cover")+'</button></div>').join("")+'</div>';
+      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span>'+(S.canEdit?'<button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button><button class="cvb'+(p.id===l[0].id?" on":"")+'" data-cov="'+p.id+'" type="button">'+(p.id===l[0].id?"★ Cover":"☆ Set cover")+'</button>':'')+'</div>').join("")+'</div>';
   }
+  $("bMove").hidden=!S.canEdit;$("bDel").hidden=!S.canEdit;
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
 function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);}
