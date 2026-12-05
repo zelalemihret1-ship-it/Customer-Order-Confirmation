@@ -1,3 +1,7 @@
+## v260 — Photo Collections: Send sheet
+- The customer list is no longer shown directly: a **Customer ID** button opens it only when pressed.
+- Without it, just type @usernames in the box and send. The same box now also accepts Customer IDs (e.g. 0012), mixed with usernames.
+
 ## v259 — Photo Collections: one cover photo per collection
 - Each collection is ONE cover photo card that holds several photos (stack icon + photo count). Tap it to open and see all its photos.
 - Inside: select several photos, small Select all / Add photos buttons. Selection is kept when you go back, so photos from different collections can be sent together.
