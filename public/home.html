@@ -284,6 +284,7 @@ button.tile{appearance:none}
     <a class="row" data-perm="greeting" href="/greeting.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-chat"/></svg><div><b>👋 First Greeting</b><span class="d">Automatic first message to new customers</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
     <a class="row" data-perm="rating" href="/rating.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-star"/></svg><div><b>Customer Rating</b><span class="d">Rating link sent after delivery</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
     <a class="row" data-perm="stories" href="/stories.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-cam"/></svg><div><b>Weekly Story</b><span class="d">7 photos or videos, one posted per day</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
+    <a class="row hide" id="colRow" href="/collections.html"><svg class="d3 " viewBox="0 0 64 64"><use href="#d-cam"/></svg><div><b>🖼 Photo Collections</b><span class="d">Photos by product type · select many · send to customers</span></div><div class="chev"><svg class="i"><use href="#i-chev"/></svg></div></a>
   </div>
 
   <div class="pair">
@@ -455,6 +456,7 @@ setInterval(()=>{if($("stFull").classList.contains("on"))pullStock();},45000);
        if(m.settings===true){document.querySelectorAll(".own").forEach(function(e){e.classList.remove("hide");});window.__newCheck&&window.__newCheck();} // v192: admin settings = the original main admin only (not assigned main admins, not view-only admins)
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
+      const cr=$("colRow");if(cr)cr.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v256: Photo Collections = main admin only
       const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v212: QR Labels = main admin only (original + assigned main admins)
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
       // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
