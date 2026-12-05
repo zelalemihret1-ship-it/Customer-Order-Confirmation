@@ -1,5 +1,14 @@
 # AMBAR Furniture — Changelog
 
+## v256 — 🖼 Photo Collections (main admin only): photos by product type → select many → send to Telegram customers
+- **New Home row "🖼 Photo Collections"** (main admins only; everyone else gets 403 and does not see the row). Page: `/collections.html`.
+- **Add several photos at once** — choose the product type (Shoe Shelf, Dining Table, Sofa …) and pick many photos in one go. Each photo is shrunk in the phone first. An optional note (e.g. model and size) can be added to a batch or edited per photo (✎). Photos are grouped **by product type**: Shoe Shelf with Shoe Shelf, Dining Table with Dining Table. Type chips filter the view (All · Shoe Shelf · Dining Table …).
+- **Multiple selection:** tap photos to select them (across types too), or **Select all** for a whole product type. Bottom bar: **Clear · Move** (to another product type) **· 🗑 Delete · 📤 Send**.
+- **Send to Telegram customers:** the Send sheet shows the chosen photos, an optional message, and a searchable customer list with **multi-select** (Select all shown / Clear). Customers need a @username or phone in Customer ID. Photos go as **albums of up to 10**, one customer after another with a short pause (Telegram flood protection); the page shows live progress and a ✅ / ❌ result for every customer.
+- **Sent from the admin's OWN Telegram account (user session) — never by the bot.** If the account is not connected, nothing is sent and the page says so.
+- Limits: 600 photos stored, 40 photos and 60 customers per send. Photos are stored on the server and backed up to Supabase when connected.
+- Files: `collections.js` (new), `public/collections.html` (new), `server.js` (page route + module), `public/home.html` (row).
+
 ## v255 — Customers: 👁 View order (order cards) in the customer details
 - Tap a customer → in the details, if the customer **already has an order**, the order button shows **👁 View order** (with the number of orders). Tap it to see the customer's **order cards** (card picture, product, status, order ID, size, colour, date). **← Back** returns to the details; **➕ New order** makes another one.
 - A customer with no order yet still shows **🧾 Make order**.
