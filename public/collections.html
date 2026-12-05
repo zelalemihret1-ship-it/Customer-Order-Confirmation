@@ -85,6 +85,8 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 .xs.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
 .ph .tg{position:absolute;left:5px;bottom:5px;max-width:calc(100% - 10px);background:rgba(10,30,22,.72);color:#fff;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .ph .nt+.tg{display:none}
+.tile .opn{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(15,30,25,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-size:20px;line-height:1;padding:0 0 2px 2px;cursor:pointer;z-index:2;font-family:inherit}
+.tile.emp{background:linear-gradient(160deg,#1d4a3c,#0f3d30)}
 #otherBox{display:none}#otherBox.show{display:block}
 </style>
 
@@ -159,7 +161,7 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",gid:"",customers:null,picked:new Set(),busy:false};
+const S={custom:[],photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",gid:"",customers:null,picked:new Set(),busy:false};
 function say(t,k){const m=$("msg");m.className="msg"+(t?" "+(k||"ok"):"");m.textContent=t||"";if(t)window.scrollTo({top:0,behavior:"smooth"});}
 async function api(u,body){
   const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -173,7 +175,7 @@ const byType=()=>{const m=new Map();for(const t of S.ptypes)m.set(t,[]);for(cons
 async function load(){
   const j=await api("/api/collections");
   if(!j.ok){say(j.error||"Could not open.","bad");return false;}
-  S.canEdit=j.canEdit===true;S.classes=j.classes||S.classes||[];S.products=j.products||{};S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
+  S.canEdit=j.canEdit===true;S.classes=j.classes||S.classes||[];S.products=j.products||{};S.photos=j.photos;S.ptypes=j.ptypes;S.custom=j.custom||[];S.account=j.account||{};S.limits=j.limits||S.limits;
   for(const id of [...S.sel])if(!S.photos.some(p=>p.id===id))S.sel.delete(id);
   $("addCls").innerHTML='<option value="">Choose the class…</option>'+S.classes.map((c,i)=>'<option value="'+esc(c)+'">'+(i+1)+' · '+esc(c)+'</option>').join("");
   const cur=$("addType").value;
@@ -197,22 +199,24 @@ function detHtml(l){const k=gk(l[0]),d=detOf(k),nm=gname(l);
 const gname=l=>(l.find(p=>p.note)||{}).note||"";
 function shown(){if(!S.tab)return [];const g=groups(S.tab);return S.gid?(g.get(S.gid)||[]):S.photos.filter(p=>p.ptype===S.tab);}
 function paint(){
-  const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length){S.tab="";S.gid="";}
+  const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length&&!S.custom.includes(S.tab)){S.tab="";S.gid="";}
   if(S.tab&&S.gid&&!(groups(S.tab).get(S.gid)||[]).length)S.gid="";
-  const addBtn=S.canEdit?'<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>':'';
+  const addBtn=S.canEdit?'<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>':'',newBtn=S.canEdit?'<button class="xs sec" data-newcol="1" type="button">＋ New collection</button>':'';
   if(!S.tab){
-    const cols=[...g.entries()].filter(([t,l])=>l.length);
-    $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+addBtn+'</div>'
-      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,gg=groups(t),pc=gg.size,c0=[...gg.values()][0][0];
-        return '<div class="tile" data-t="'+esc(t)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(c0.id)+'">'+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
-        :'<div class="card empty">No photos yet.'+(S.canEdit?'<br>Press <b>Add photos</b> to create your first collection.':'<br>The main admin has not added any collection yet.')+'</div>');
+    const cols=[...g.entries()].filter(([t,l])=>l.length||S.custom.includes(t));
+    $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+newBtn+addBtn+'</div>'
+      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,full=l.length>0&&n===l.length,gg=groups(t),pc=gg.size,c0=l.length?[...gg.values()][0][0]:null;
+        return '<div class="tile hasS'+(full?" on":"")+(c0?"":" emp")+'" data-t="'+esc(t)+'" role="button">'+(c0?'<img class="cv" loading="lazy" alt="" src="'+url(c0.id)+'">':'')+'<span class="pick" aria-hidden="true">'+CHK+'</span><button class="opn" data-open="'+esc(t)+'" type="button" aria-label="Open '+esc(t)+'">›</button>'+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+(pc?pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s"):'Empty · no products yet')+'</span></div></div>';}).join("")+'</div>'
+        +'<div class="hint" style="text-align:center">Tap a collection to select it · tap › to open its products.</div>'
+        :'<div class="card empty">No collections yet.'+(S.canEdit?'<br>Press <b>＋ New collection</b> or <b>Add photos</b> to start.':'<br>The main admin has not added any collection yet.')+'</div>');
   }else if(!S.gid){
     const gs=[...groups(S.tab).entries()],l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
     $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
       +'<div class="tools"><span class="cnt">'+gs.length+' product'+(gs.length===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
+      +(gs.length?'':'<div class="card empty">This collection has no products yet.'+(S.canEdit?'<br>Press <b>Add photos</b> to add the first product, or remove the collection.':'')+(S.canEdit?'<br><button class="btn bad sm" data-rmcol="1" type="button" style="margin-top:12px">🗑 Remove collection</button>':'')+'</div>')
       +'<div class="tiles">'+gs.map(([k,x],i)=>{const n=x.filter(p=>S.sel.has(p.id)).length,full=n===x.length;
         return '<div class="tile hasS'+(full?" on":"")+'" data-g="'+esc(k)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(x[0].id)+'"><button class="pick" data-pg="'+esc(k)+'" type="button" aria-label="Select this product">'+CHK+'</button>'+(x.length>1?'<span class="stack">'+STK+'</span>':'')+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(gname(x)||("Product "+(i+1)))+'</b><span class="c">'+x.length+' photo'+(x.length===1?"":"s")+(detOf(k).cls?' · '+esc(detOf(k).cls):'')+'</span></div></div>';}).join("")+'</div>'
-      +'<div class="hint" style="text-align:center">Tap the circle to select a whole product · tap the photo to see all its photos.</div>';
+      +(gs.length?'<div class="hint" style="text-align:center">Tap the circle to select a whole product · tap the photo to see all its photos.</div>':'');
   }else{
     const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
     $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b>'+(S.canEdit?'<button class="xs sec" data-ren="1" type="button">✎ Edit details</button>':'')+'</div>'
@@ -232,11 +236,14 @@ function openAdd(){const inP=!!S.gid;
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
 $("list").onclick=e=>{
   if(e.target.closest("[data-add]")){e.stopPropagation();openAdd();return;}
+  if(e.target.closest("[data-newcol]")){e.stopPropagation();newCol();return;}
+  if(e.target.closest("[data-rmcol]")){const t=S.tab;openEd("Remove “"+t+"”?",'<p class="hint">The empty collection is removed.</p>',"🗑 Remove",async()=>{const j=await api("/api/collections/remove",{name:t});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab="";S.gid="";await load();say("🗑 Collection removed.");});return;}
   if(e.target.closest("[data-back]")){if(S.gid)S.gid="";else S.tab="";paint();window.scrollTo(0,0);return;}
   const pg=e.target.closest("[data-pg]");
   if(pg){e.stopPropagation();const l=groups(S.tab).get(pg.dataset.pg)||[],every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   const tg=e.target.closest("[data-g]");if(tg){S.gid=tg.dataset.g;paint();window.scrollTo(0,0);return;}
-  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;S.gid="";paint();window.scrollTo(0,0);return;}
+  const op=e.target.closest("[data-open]");if(op){e.stopPropagation();S.tab=op.dataset.open;S.gid="";paint();window.scrollTo(0,0);return;}
+  const tl=e.target.closest(".tile");if(tl){const l=S.photos.filter(p=>p.ptype===tl.dataset.t);if(!l.length){say("This collection is empty — tap › to open it and add products.","warn");return;}say("");const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   if(e.target.closest("[data-ren]")){const l=shown(),k=gk(l[0]),d=detOf(k);
     openEd("Edit product details",'<label class="l">Product</label><input type="text" id="edP" maxlength="120" value="'+esc(gname(l))+'">'+
@@ -256,6 +263,8 @@ $("list").onclick=e=>{
   const ph=e.target.closest(".ph");if(!ph)return;
   const id=ph.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);paint();
 };
+function newCol(){openEd("New collection",'<p class="hint">Create a collection without any product. You can add products to it later.</p><input type="text" id="ncName" maxlength="40" placeholder="e.g. Bookshelf">',"Create",async()=>{
+  const j=await api("/api/collections/create",{name:$("ncName").value});if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Collection “"+j.name+"” created.");});setTimeout(()=>{const i=$("ncName");i&&i.focus();},60);}
 $("bClear").onclick=()=>{S.sel.clear();paint();};
 
 // ── add photos: every photo is shrunk in the phone first, then uploaded one by one ──
@@ -380,7 +389,7 @@ async function poll(id){
 }
 document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&!S.busy)o.classList.remove("show");}));
 document.querySelector("a.back").addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href="/home.html"+location.hash;}});
-load();
+load().then(ok=>{if(ok&&S.canEdit&&/[?&]manage=1/.test(location.search))newCol();});
 </script>
 <script src="/emoji.js?v=197" defer></script>
 </body>
