@@ -1,3 +1,8 @@
+## v263 — Delivery: price section + schedule with Departure / Arrival / Pickup / Drop-off
+- **Send to delivery → 💰 Price & collection:** shows Product price, Advance paid, Remaining balance, Delivery fee and **Total to collect** (remaining balance + delivery fee). The driver-group message now has the same *PRICE & PAYMENT* section with the delivery fee and the total to collect on delivery.
+- **Delivery schedule (date & time):** besides the date there are now **Departure time (ETD)**, **Arrival time (ETA)**, **Pickup point (origin)** and **Drop-off destination** (destination starts as the customer's location). Arrival must be later than departure. All of it is saved with ‘Save date & time only’, sent in the driver-group message (*DELIVERY SCHEDULE*), and shown on the card and in the product details.
+- Files: `driver.js`, `public/delivery.html`.
+
 ## v262 — Photo Collections: choose the cover photo
 - Inside a product every photo has a **☆ Set cover** button; the chosen photo (★ Cover) becomes the product's cover and shows first. The collection card uses its first product's cover.
 
