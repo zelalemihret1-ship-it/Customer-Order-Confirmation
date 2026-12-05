@@ -1,3 +1,9 @@
+## v261 — Photo Collections: one product = several photos
+- Collection (e.g. Shoe Shelf) → shows PRODUCTS; each product is ONE cover photo that holds several photos (stack icon + count). Tap it to see all its photos; tap its circle to select them all.
+- Adding photos: everything chosen in one go becomes one product (optional product name). Inside a product, Add photos adds more to the same product; ✎ Rename renames it.
+- Sending: selected photos from any products go together; the message lists each product name once.
+- Files: `public/collections.html`, `collections.js` (photos now carry a product group id; older photos each stay their own product).
+
 ## v260 — Photo Collections: Send sheet
 - The customer list is no longer shown directly: a **Customer ID** button opens it only when pressed.
 - Without it, just type @usernames in the box and send. The same box now also accepts Customer IDs (e.g. 0012), mixed with usernames.
