@@ -59,6 +59,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .tabs{display:flex;gap:6px}.tabs button{flex:1;border:0;border-radius:12px;padding:11px 4px;font-weight:800;font-size:13px;background:#eef0f3;color:var(--ink);cursor:pointer;font-family:inherit}.tabs button.on{background:var(--brand);color:#fff}
 .dr{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.dr span{color:var(--muted);font-weight:700;flex:none}.dr b{text-align:right;word-break:break-word}.dsec{margin:14px 0 2px;font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.5px}.dph{display:block;width:100%;max-height:230px;object-fit:contain;background:#eef0f3;border-radius:14px;margin:6px 0 4px}
 </style>
+<style>.tabs button{font-size:12px!important;padding:10px 2px!important}.tkd{white-space:pre-wrap}</style>
 </head>
 <body>
 <div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
@@ -121,8 +122,12 @@ function render(){
   $("grSum").textContent="· Driver "+(S.group?"✓":"✗")+" · Delivered "+(S.deliveredGroup?"✓":"✗");
   const c=S.counts||{};let h='';
   const nD=c.delivered!=null?c.delivered:(S.delivered||[]).length;
-  h+='<div class="card" style="padding:8px"><div class="tabs">'+[["ready","⏳ Waiting",c.ready||0],["sent","🚚 On the way",c.onTheWay||0],["done","✅ Delivered",nD]].map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(TAB===t[0]?"on":"")+'">'+t[1]+' '+t[2]+'</button>').join("")+'</div></div>';
-  if(TAB==="done"){
+  h+='<div class="card" style="padding:8px"><div class="tabs">'+[["ready","⏳ Waiting",c.ready||0],["sent","🚚 On the way",c.onTheWay||0],["done","✅ Delivered",nD],["tasks","📋 Schedule",c.tasks||0]].map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(TAB===t[0]?"on":"")+'">'+t[1]+' '+t[2]+'</button>').join("")+'</div></div>';
+  if(TAB==="tasks"){
+    const T=S.tasks||[],CANS=(S.can||{}).send!==false;
+    h+='<div class="card">'+(CANS?'<button class="btn block" data-tnew="1" type="button">➕ New schedule</button>':'')+'<div class="hint keep" style="margin-top:8px">Another schedule for the driver — buy a material, sorting / arrangement or any other task — with the description, departure time, arrival time, pickup point and destination.</div></div>';
+    h+=T.length?'<div class="card"><h2>📋 Schedules <span class="pill">'+T.length+'</span></h2>'+T.map(taskCard).join("")+'</div>':'<div class="card"><div class="empty"><b>No schedule yet.</b><br>Press ➕ New schedule to send the driver for a material, sorting or another task.</div></div>';
+  }else if(TAB==="done"){
     const L=S.delivered||[];
     h+=L.length?'<div class="card"><h2>✅ Delivered <span class="pill">'+nD+'</span></h2>'+L.map(doneRow).join("")+'</div>':'<div class="card"><div class="empty"><b>No delivered product yet.</b><br>Products you (or the driver) mark ✅ Delivered appear here, each one separately.</div></div>';
   }else{
@@ -270,7 +275,50 @@ function deliverySheet(p){
    '<div class="opt" data-dt="Express">⚡ By Ambar Delivery · Express</div><div class="opt" data-dt="Economy">🚚 By Ambar Delivery · Economy</div><div class="opt" data-dt="SELF">🏠 Self Pick Up (not in the Driver section)</div>');
   $("sheet").querySelectorAll("[data-dt]").forEach(el=>el.onclick=async()=>{const v=el.dataset.dt;close();take(await api("/api/driver/delivery",{id:p.id,type:v==="SELF"?"Self Pick Up":"By Ambar Delivery",service:v==="SELF"?"Economy":v}));});
 }
+// ── 📋 extra schedules: buy material · sorting · other ──
+const tkIcon=k=>k==="Material Purchase"?"🛒":k==="Sorting & Arrangement"?"🗂":"📋";
+function taskCard(t){
+  const done=t.state==="done",sent=t.state==="sent",CANS=(S.can||{}).send!==false;
+  const pill=done?'<span class="pill ok">✅ Done</span>':sent?'<span class="pill blue">🚚 Sent</span>':'<span class="pill wait">📝 Saved</span>';
+  let a="";
+  if(CANS){a=done?'<button class="btn sm sec" data-tdel="'+esc(t.id)+'" type="button">🗑</button>':
+    (sent?'<button class="btn sm gold" data-tdone="'+esc(t.id)+'" type="button">✅ Done</button>':'')+'<button class="btn sm'+(sent?' sec':'')+'" data-tsend="'+esc(t.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send')+'</button><button class="btn sm sec" data-tedit="'+esc(t.id)+'" type="button">✏️ Edit</button><button class="btn sm sec" data-tdel="'+esc(t.id)+'" type="button">🗑</button>';}
+  return '<div class="it" style="align-items:flex-start"><div class="th">'+tkIcon(t.kind)+'</div><div class="mid"><div class="t">'+esc(t.kind)+' '+pill+'</div><div class="m"><span class="tkd">'+esc(t.desc)+'</span><br>📅 '+esc(ethTxt(t.date))+' · 🕒 '+esc(fmt12(t.time))+(t.arrive?' → 🏁 '+esc(fmt12(t.arrive)):'')+'<br>📍 '+esc(t.from)+' → 🏁 '+esc(t.to)+(sent?'<br>Sent '+esc(t.sentAt)+(t.sentBy?' · '+esc(t.sentBy):''):'')+(done?'<br>Done '+esc(t.doneAt)+(t.doneBy?' · '+esc(t.doneBy):''):'')+'</div></div><div class="rt">'+a+'</div></div>';
+}
+const taskBody=t=>({id:t.id,kind:t.kind,deliveryDate:t.date,deliveryTime:t.time,arriveTime:t.arrive,fromPlace:t.from,toPlace:t.to,desc:t.desc});
+function taskSheet(t){
+  const kinds=S.taskKinds||["Material Purchase","Sorting & Arrangement","Other Task"];
+  open('<div class="hd"><b>📋 '+(t?"Edit schedule":"New schedule")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<label>Schedule type</label><select id="tkKind">'+kinds.map(k=>'<option value="'+esc(k)+'"'+(t&&t.kind===k?' selected':'')+'>'+tkIcon(k)+' '+esc(k)+'</option>').join("")+'</select>'+
+   '<label>📝 Description</label><textarea id="tkDesc" maxlength="600" placeholder="What the driver has to do, e.g. Buy 20 sheets of 18 mm MDF and 4 boxes of screws; get the receipt.">'+esc(t?t.desc:"")+'</textarea>'+
+   '<div class="dsec">🗓 SCHEDULE</div>'+
+   '<button type="button" class="opt" id="tkDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Date</small><b id="tkDateTxt" style="display:block"></b></span><span>📅</span></button>'+
+   '<button type="button" class="opt" id="tkDepBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="tkDepTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="tkDep" value="'+esc(t?t.time:ethNow().time)+'">'+
+   '<button type="button" class="opt" id="tkArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="tkArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="tkArr" value="'+esc(t?t.arrive:"")+'">'+
+   '<label>📍 Pickup point (origin)</label><input type="text" id="tkFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(t?t.from:"AMBAR Furniture")+'">'+
+   '<label>🏁 Destination</label><input type="text" id="tkTo" maxlength="120" placeholder="e.g. Merkato — MDF supplier" value="'+esc(t?t.to:"")+'">'+
+   '<div class="btns"><button class="btn block" id="tkGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="tkSave" type="button">💾 Save only</button></div>'+(S.group?'':'<div class="hint keep">Choose the driver group first (Telegram groups).</div>'));
+  let dd=t?t.date:ethNow().date;
+  const showD=()=>{$("tkDateTxt").textContent=ethTxt(dd)+"  ·  "+gTxt(dd);};showD();
+  const showT=()=>{$("tkDepTxt").textContent=fmt12($("tkDep").value)||"Select time";$("tkArrTxt").textContent=fmt12($("tkArr").value)||"Select time";};showT();
+  $("tkDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  $("tkDepBtn").onclick=()=>timePicker($("tkDep").value,v=>{$("tkDep").value=v;showT();});
+  $("tkArrBtn").onclick=()=>timePicker($("tkArr").value||$("tkDep").value,v=>{$("tkArr").value=v;showT();});
+  const val=()=>{const o={id:t?t.id:undefined,kind:$("tkKind").value,desc:$("tkDesc").value.trim(),deliveryDate:dd,deliveryTime:$("tkDep").value,arriveTime:$("tkArr").value,fromPlace:$("tkFrom").value.trim(),toPlace:$("tkTo").value.trim()};
+    if(!o.desc)return{err:"Write the description (what the driver has to do)."};if(!o.deliveryDate)return{err:"Choose the date."};if(!o.deliveryTime)return{err:"Choose the departure time."};if(!o.arriveTime)return{err:"Choose the arrival time (ETA)."};
+    if(o.arriveTime<=o.deliveryTime)return{err:"The arrival time must be later than the departure time."};if(!o.fromPlace)return{err:"Write the pickup point (origin)."};if(!o.toPlace)return{err:"Write the destination."};return o;};
+  const go=async send=>{if(BUSY)return;const o=val();if(o.err){fm(o.err,"bad");return;}BUSY=true;$("tkGo").disabled=true;$("tkSave").disabled=true;const d=await api("/api/driver/task",{...o,send});BUSY=false;close();take(d);};
+  $("tkGo").onclick=()=>go(true);$("tkSave").onclick=()=>go(false);
+}
 $("out").addEventListener("click",e=>{
+  const tn=e.target.closest("[data-tnew]");if(tn){taskSheet(null);return;}
+  const tk=e.target.closest("[data-tedit],[data-tsend],[data-tdone],[data-tdel]");
+  if(tk){const id=tk.dataset.tedit||tk.dataset.tsend||tk.dataset.tdone||tk.dataset.tdel,t=(S.tasks||[]).find(x=>x.id===id);if(!t)return;
+    if(tk.dataset.tedit)taskSheet(t);
+    else if(tk.dataset.tsend){if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task",{...taskBody(t),send:true}).then(d=>{BUSY=false;take(d);});}
+    else if(tk.dataset.tdone){if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task/done",{id}).then(d=>{BUSY=false;take(d);});}
+    else{if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task/delete",{id}).then(d=>{BUSY=false;take(d);});}
+    return;}
   const tb=e.target.closest("[data-tab]");if(tb){TAB=tb.dataset.tab;render();return;}
   const pd=e.target.closest("[data-pd]"),pt=e.target.closest("[data-pt]"),pa=e.target.closest("[data-pa]");
   if(pd||pt||pa){const el=pd||pt||pa,p=find(el.dataset.pd||el.dataset.pt||el.dataset.pa);if(!p)return;
