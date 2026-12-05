@@ -200,7 +200,7 @@ function register(app, ctx) {
       const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))];
       const cids = [...new Set((Array.isArray(b.customerIds) ? b.customerIds : []).map(String))];
       if (!ids.length) return res.json({ ok: false, error: "Select at least one photo." });
-      if (!cids.length) return res.json({ ok: false, error: "Select at least one customer." });
+      if (!cids.length && !(Array.isArray(b.usernames) && b.usernames.length)) return res.json({ ok: false, error: "Select at least one customer or type a @username." });
       if (ids.length > MAX_SEND_PHOTOS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_PHOTOS} photos for one send.` });
       if (cids.length > MAX_SEND_CUSTOMERS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_CUSTOMERS} customers for one send.` });
       const account = typeof accountFor === "function" ? accountFor(req.actor) : null;
@@ -212,7 +212,13 @@ function register(app, ctx) {
       for (const p of items) { const buf = await photoBuf(p.id); if (!buf) return res.json({ ok: false, error: "One of the photos could not be loaded. Remove it and add it again." }); buffers.push(buf); }
       const all = new Map((getCallers().list || []).map(c => [String(c.id), c]));
       const custs = cids.map(id => all.get(id)).filter(Boolean).map(c => ({ id: c.id, name: clip(c.name, 80) || "Customer", username: clip(c.username, 40), phone: clip(c.phone, 30), additionalPhone: clip(c.additionalPhone, 30) }));
+      // v256b: people who are NOT in Customer ID can be added by @username only (no phone lookup for them)
+      const have = new Set(custs.map(c => c.username.replace(/^@/, "").toLowerCase()).filter(Boolean));
+      const extra = [...new Set((Array.isArray(b.usernames) ? b.usernames : []).map(u => String(u || "").trim().replace(/^@/, "").replace(/^https?:\/\/t\.me\//i, "")))]
+        .filter(u => /^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(u) && !have.has(u.toLowerCase()));
+      for (const u of extra) custs.push({ id: "@" + u, name: "@" + u, username: "@" + u, phone: "", additionalPhone: "" });
       if (!custs.length) return res.json({ ok: false, error: "The selected customers were not found." });
+      if (custs.length > MAX_SEND_CUSTOMERS) return res.json({ ok: false, error: `Select at most ${MAX_SEND_CUSTOMERS} customers for one send.` });
       const job = { id: crypto.randomBytes(6).toString("hex"), by: clip(req.actor.name, 60) || "main admin", total: custs.length, done: 0, photos: items.length, results: [], finished: false };
       jobs.set(job.id, job);
       runJob(job, account, items, buffers, custs, clip(b.caption, 700)); // runs in the background; the page polls GET /api/collections/send/:id
