@@ -1,3 +1,6 @@
+## v262 — Photo Collections: choose the cover photo
+- Inside a product every photo has a **☆ Set cover** button; the chosen photo (★ Cover) becomes the product's cover and shows first. The collection card uses its first product's cover.
+
 ## v261 — Photo Collections: one product = several photos
 - Collection (e.g. Shoe Shelf) → shows PRODUCTS; each product is ONE cover photo that holds several photos (stack icon + count). Tap it to see all its photos; tap its circle to select them all.
 - Adding photos: everything chosen in one go becomes one product (optional product name). Inside a product, Add photos adds more to the same product; ✎ Rename renames it.
