@@ -1,3 +1,24 @@
+## v279 — Collections: professional customer message with a Class badge
+- The message sent under the photos is now a styled card: **✦ AMBAR FURNITURE ✦** header · your own text · one block per product · closing line.
+- **Class badge:** 👑 CLASS 1 · LUXURY ▰▰▰▰▰ Finest finish · 💎 CLASS 2 · PREMIUM ▰▰▰▰▱ Superior quality · 🏅 CLASS 3 · HIGH QUALITY ▰▰▰▱▱ Built to last · 🪙 CLASS 4 · BUDGET ▰▰▱▱▱ Smart value · 🏷 CLASS 5 · AFFORDABLE ▰▱▱▱▱ Great price.
+- Icon lines (🎨 Style · 📐 Size · 📦 Capacity · ✨ Feature · 💰 Price) with the labels of the product type; price shown as “18,000 Birr” and only when “Include the price” is ticked.
+- Long messages are split between products (never in the middle of a block). Still sent from the admin's own Telegram account, never by the bot.
+- File: `collections.js`.
+
+## v278 — Photo Collections: professional, modern redesign
+- New look only — no change to how it works. Warm ivory background, deep-green header with a gold logo badge, larger rounded collection tiles with soft shadows and a clear count chip, white outlined action buttons, gold selection ring, floating glass **selection bar** (Clear · Move · 🗑 · Send), bottom sheets with a grab handle and slide-up motion, clean uppercase field labels, custom dropdown arrow, focus glow on inputs, a friendly empty state, and reduced-motion support.
+- File: `public/collections.html`.
+
+## v277 — Collections: Product box removed · each product type has its own fill places
+- **Add photos:** the typed **Product** box is removed. You choose the **Product type** only; the product is named after its type (this replaces the v275 product-list picker).
+- **Own fill places per type:** Shoe Shelf (capacity in pairs, doors), Console Table (drawers / shelves), Chest Drawer (number of drawers), Center Table (shape), TV Stand (TV size, storage), Dining Table (table size, seats, top / legs / chairs), Coffee Table, Wardrobe (doors / sections, inside), Bed (bed size, bed type, headboard), Sofa (seats, fabric / frame), Cabinet, Mirror. The labels and examples change as soon as the type changes; other types use the general fields.
+- The same labels show in the product details, in ✎ Edit details, and in the message sent to customers (e.g. “Seats: 6 seats”).
+- Files: `collections.js`, `public/collections.html`.
+
+## v276 — Workshop / Finishing post: customer orders say ORDER (not STANDARD)
+- A customer order sent to the workshop now shows **🛠 WORKSHOP · ORDER** (and **🎨 FINISHING · ORDER** in the finishing group) instead of STANDARD. Standard and Custom catalog products keep their labels.
+- File: `workshop.js`.
+
 ## v275 — Paid in full: workshop ORDER REMINDER, nothing to the customer · Collections use the Products selection
 - **💰 Customer paid in full:** the bot **no longer sends any message to the customer** (the “Thank you sincerely for completing the full payment…” text is removed). Instead the **workshop group** gets a short **🔔 ORDER REMINDER · PAID IN FULL** (order ID, product, measurement, material / color / handle, dates). It is a plain reminder — not the standard product post: no new product, no buttons, no Workflow change. Sent once per order; the admin sees whether it was delivered.
 - **Photo Collections → Add photos:** the **Product type** and typed **Product name** fields are removed. You choose the **Product** from the Products (Standard) list; its product type is used automatically. “Other…” stays as a fallback when a product is not in the list. **＋ New collection** also chooses from the Products list. Class is still required and is sent with every product.
