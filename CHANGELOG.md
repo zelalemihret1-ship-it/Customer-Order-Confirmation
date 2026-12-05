@@ -1,3 +1,19 @@
+## v266 — Driver-group message: one "Advance payment" amount, no product specs
+- The PRICE & PAYMENT part of the Telegram post now shows ONE line: **💵 Advance payment = remaining balance + delivery fee** (e.g. “10500 Birr (balance 10000 + delivery fee 500)”, or “1000 Birr (delivery fee)” when the product is fully paid). Product price, advance paid, remaining balance and the total line are no longer sent.
+- Removed from the post: Measurement, Material, Color, Handle.
+- File: `driver.js`.
+
+## v265 — Driver section: same price section + schedule as Delivery
+- **Driver page → Send to driver:** 💰 *Price & collection* (product price, advance, remaining balance, delivery fee, **Total to collect** = balance + delivery fee) and a *Delivery schedule* with date, **Departure time (ETD)**, **Arrival time (ETA)**, **Pickup point (origin)** and **Drop-off destination**. Arrival must be later than departure.
+- Each product row now has quick buttons **📅 date · 🕒 Departs · 🏁 Arrives**, and shows the pickup → drop-off line; the product details show the same fields plus Total to collect.
+- A quick save of only the date or one time no longer erases a saved arrival time, pickup point or drop-off destination.
+- Files: `public/driver.html`, `driver.js`.
+
+## v264 — Photo Collections: every admin can see it · only main admins add / edit / delete
+- The 🖼 Photo Collections dot on the Home **Products** tile and the page itself now open for **every admin** (also view-only admins): they can browse collections and products, open photos, select them and use Send.
+- **Add photos, ✎ Rename, ☆ Set cover, ✎ photo note, Move and 🗑 Delete** are shown and accepted for **main admins only**. For other admins those buttons are hidden, and the server refuses the same actions (403) even if called directly. View-only admins can never send (their writes are refused as everywhere else).
+- Files: `collections.js`, `public/collections.html`, `public/home.html`.
+
 ## v263 — Delivery: price section + schedule with Departure / Arrival / Pickup / Drop-off
 - **Send to delivery → 💰 Price & collection:** shows Product price, Advance paid, Remaining balance, Delivery fee and **Total to collect** (remaining balance + delivery fee). The driver-group message now has the same *PRICE & PAYMENT* section with the delivery fee and the total to collect on delivery.
 - **Delivery schedule (date & time):** besides the date there are now **Departure time (ETD)**, **Arrival time (ETA)**, **Pickup point (origin)** and **Drop-off destination** (destination starts as the customer's location). Arrival must be later than departure. All of it is saved with ‘Save date & time only’, sent in the driver-group message (*DELIVERY SCHEDULE*), and shown on the card and in the product details.
