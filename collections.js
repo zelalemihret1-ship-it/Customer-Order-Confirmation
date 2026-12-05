@@ -5,7 +5,7 @@
 //   • The admin SELECTS (one, several, a whole product type, or photos from different types) and picks the Telegram CUSTOMERS to send them to (also several).
 //   • Photos go to every chosen customer as an ALBUM (10 per album, in order), with an optional message.
 // SENDING: always from the admin's OWN connected Telegram account (user session) — NEVER by the bot.
-// ACCESS : main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home row.
+// ACCESS : v263 — EVERY admin can open and look at the collections (and select / send photos). Adding, editing (rename, cover, move) and deleting photos = main admins only (original + assigned main admins); the server answers 403 to everyone else.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -71,8 +71,9 @@ function register(app, ctx) {
   }
 
   // ── access: main admins only ──
-  const main = (req, res, next) => isMain(req.actor) ? next() : res.status(403).json({ ok: false, error: "🔒 Photo Collections is only for the main admin." });
-  const guard = [requireAccess, main, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }];
+  const main = (req, res, next) => isMain(req.actor) ? next() : res.status(403).json({ ok: false, error: "🔒 Only the main admin can add, edit or delete photos in Photo Collections." });
+  const guard = [requireAccess, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }]; // every admin (view-only admins can only read: requireAccess refuses their writes)
+  const editGuard = [requireAccess, main, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }]; // add · edit · delete
   const view = p => ({ id: p.id, gid: p.gid || "", cover: !!p.cover, ptype: p.ptype, note: p.note || "", at: p.at || "" });
   const stamp = () => new Date().toISOString();
 
@@ -80,7 +81,7 @@ function register(app, ctx) {
   app.get("/api/collections", guard, (req, res) => {
     const acc = typeof accountFor === "function" ? accountFor(req.actor) : null;
     const used = [...new Set(db.photos.map(p => p.ptype))];
-    res.json({ ok: true, ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
+    res.json({ ok: true, canEdit: isMain(req.actor), ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
   });
 
   // the customers that can receive photos (they need a @username or a phone number so the admin's account can find them on Telegram)
@@ -91,7 +92,7 @@ function register(app, ctx) {
   });
 
   // one photo at a time (the page shrinks it first and uploads several in a row)
-  app.post("/api/collections/photos", guard, async (req, res) => {
+  app.post("/api/collections/photos", editGuard, async (req, res) => {
     try {
       const b = req.body || {};
       const ptype = clip(b.ptype, 40);
@@ -106,7 +107,7 @@ function register(app, ctx) {
   });
 
   // edit: change the note of one photo, or MOVE one / several photos to another product type
-  app.post("/api/collections/update", guard, async (req, res) => {
+  app.post("/api/collections/update", editGuard, async (req, res) => {
     const b = req.body || {}, ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);
     const ptype = b.ptype !== undefined ? clip(b.ptype, 40) : null;
     if (ptype === "") return res.json({ ok: false, error: "Choose the product type." });
@@ -123,7 +124,7 @@ function register(app, ctx) {
     await save(); res.json({ ok: true, changed: n });
   });
 
-  app.post("/api/collections/delete", guard, async (req, res) => {
+  app.post("/api/collections/delete", editGuard, async (req, res) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String);
     const gone = db.photos.filter(p => ids.includes(p.id));
     if (!gone.length) return res.json({ ok: false, error: "Nothing to delete." });
