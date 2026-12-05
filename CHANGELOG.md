@@ -1,3 +1,9 @@
+## v268 — Collections: small Home button · tap = select the collection · create empty collections
+- **Home → Products tile:** the 🖼 Collections button is now much smaller.
+- **Photo Collections page:** tapping a collection now only **selects / unselects the whole collection** (it no longer opens the products). A small **›** on the tile opens its products.
+- **Create a collection without any product:** Home → **Administration → Collections** (or **＋ New collection** on the page). An empty collection can get products later with Add photos, or be removed (🗑 Remove collection). Main admins only, like all edits.
+- Files: `public/home.html`, `public/collections.html`, `collections.js`.
+
 ## v267 — Collections: product details + Class · Driver: extra Schedule (buy material / sorting / other)
 - **Photo Collections — every product now has:** Product · **Class** · Style · Size · Capacity · Feature · Price. They are typed in the **Add photos** sheet (Product and Class are required; the class is chosen there) and can be changed later with **✎ Edit details** inside a product (main admins only). The details are shown at the top of the product.
 - **Class classification:** 1 · Luxury · 2 · Premium · 3 · High quality · 4 · Budget · 5 · Cheap / Affordable. The class shows on the product card.
