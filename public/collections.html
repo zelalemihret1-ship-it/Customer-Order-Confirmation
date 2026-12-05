@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en" data-notabs>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d30">
+<title>Ambar Furniture — Photo Collections</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
+(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
+</script>
+<link rel="stylesheet" href="/app.css?v=254">
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px;box-shadow:0 6px 24px rgba(8,30,22,.25)}
+header .in{max-width:820px;margin:auto;display:flex;align-items:center;gap:12px}
+header a.back{color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;white-space:nowrap}
+header h1{margin:0;font-size:18px;line-height:1.15}header .sub{font-size:11.5px;opacity:.7;margin-top:2px}
+main{max-width:820px;margin:auto;padding:14px 14px 130px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 8px;font-size:15.5px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:2px 0 8px}
+.msg{display:none;border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:12px;line-height:1.5;border:1px solid transparent;white-space:pre-wrap}
+.msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
+.btn.sec{background:#edf0f4;color:var(--brand)}.btn.bad{background:var(--badbg);color:var(--bad)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn:disabled{opacity:.45}
+textarea,input[type=text],select{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
+textarea{resize:vertical;min-height:70px}
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit;white-space:nowrap}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}.chip i{font-style:normal;opacity:.65;margin-left:5px;font-weight:600}
+.secH{display:flex;align-items:center;gap:8px;margin:16px 2px 8px}.secH b{font-size:15px;flex:1}.secH span{font-size:12px;color:var(--muted);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(4,1fr)}}
+.ph{position:relative;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#e9edf2;cursor:pointer;border:3px solid transparent;box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.sel{border-color:var(--brand2)}.ph.sel img{opacity:.82}
+.ph .ck{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.88);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.ph.sel .ck{background:var(--brand2)}
+.ph .nt{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:11px;font-weight:700;padding:14px 6px 5px;line-height:1.25;overflow:hidden;max-height:3.4em}
+.ph .ed{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:13px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3);padding:0}
+.empty{text-align:center;color:var(--muted);padding:26px 8px;font-size:13.5px;line-height:1.6}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(16,24,40,.1);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:820px;margin:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bar .n{font-weight:800;font-size:13px;flex:1;min-width:80px}
+.ov{position:fixed;inset:0;z-index:60;background:rgba(10,20,16,.55);display:none;align-items:flex-end;justify-content:center}.ov.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:820px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h3{margin:0 0 4px;font-size:17px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.strip img{width:54px;height:54px;border-radius:9px;object-fit:cover;flex:none}
+.crow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.crow:last-child{border-bottom:0}
+.crow input{width:22px;height:22px;flex:none;accent-color:var(--brand2)}.crow .mid{flex:1;min-width:0}.crow .t{font-weight:800;font-size:14px;word-break:break-word}.crow .m{font-size:12px;color:var(--muted);margin-top:1px}
+.crow.dis{opacity:.45}
+.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.prog{height:9px;background:#e8ebf0;border-radius:99px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;transition:width .3s}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 5px}
+</style>
+</head>
+<body>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Photos by product type · select many · send to customers</div></div></div></header>
+<main>
+  <div class="msg" id="msg"></div>
+
+  <div class="card" id="addCard">
+    <h2>➕ Add photos</h2>
+    <p class="hint">Choose the product type, then pick one or many photos. Each type is its own collection — Shoe Shelf photos with Shoe Shelf, Dining Table photos with Dining Table.</p>
+    <label class="l" for="addType">Product type</label>
+    <select id="addType"></select>
+    <label class="l" for="addNote">Note for these photos (optional — e.g. model and size)</label>
+    <input type="text" id="addNote" maxlength="120" placeholder="e.g. SH12-E3 · 120 × 30 cm">
+    <div style="margin-top:12px"><button class="btn" id="addBtn" type="button">📷 Choose photos…</button></div>
+    <input type="file" id="addFile" accept="image/*" multiple hidden>
+    <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+</main>
+
+<div class="bar" id="bar" hidden><div class="in">
+  <div class="n" id="barN">0 selected</div>
+  <button class="btn sec sm" id="bClear" type="button">Clear</button>
+  <button class="btn sec sm" id="bMove" type="button">Move</button>
+  <button class="btn bad sm" id="bDel" type="button">🗑</button>
+  <button class="btn" id="bSend" type="button">📤 Send…</button>
+</div></div>
+
+<!-- send sheet -->
+<div class="ov" id="sendOv"><div class="sheet">
+  <h3>📤 Send to customers</h3>
+  <div class="hint" id="sendSub"></div>
+  <div class="strip" id="sendStrip"></div>
+  <label class="l" for="cap" style="margin-top:0">Message with the photos (optional)</label>
+  <textarea id="cap" maxlength="700" placeholder="e.g. Hello! Here are our new shoe shelves 👟"></textarea>
+  <label class="l" for="cq">Customers</label>
+  <input type="text" id="cq" placeholder="Search name, @username or phone">
+  <div style="display:flex;gap:8px;margin:8px 0;align-items:center"><button class="btn sec sm" id="cAll" type="button">Select all shown</button><button class="btn sec sm" id="cNone" type="button">Clear</button><span class="hint" id="cCount" style="margin:0 0 0 auto"></span></div>
+  <div id="clist"></div>
+  <div id="res" hidden><div class="prog"><i id="rBar"></i></div><div class="hint" id="rTxt"></div><div id="rList"></div></div>
+  <div class="two" style="margin-top:14px"><button class="btn sec" id="sCancel" type="button">Close</button><button class="btn" id="sGo" type="button">Send</button></div>
+</div></div>
+
+<!-- note / move sheet -->
+<div class="ov" id="edOv"><div class="sheet">
+  <h3 id="edTtl"></h3>
+  <div id="edBody"></div>
+  <div class="two" style="margin-top:14px"><button class="btn sec" id="edNo" type="button">Cancel</button><button class="btn" id="edOk" type="button">Save</button></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:40,sendCustomers:60},sel:new Set(),tab:"",customers:null,picked:new Set(),busy:false};
+function say(t,k){const m=$("msg");m.className="msg"+(t?" "+(k||"ok"):"");m.textContent=t||"";if(t)window.scrollTo({top:0,behavior:"smooth"});}
+async function api(u,body){
+  const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let j={};try{j=await r.json();}catch{}
+  if(!j||j.ok===undefined)return {ok:false,error:j&&j.error||("Server error "+r.status)};
+  return j;
+}
+const url=id=>"/api/collections/photo/"+id+".jpg";
+const byType=()=>{const m=new Map();for(const t of S.ptypes)m.set(t,[]);for(const p of S.photos){if(!m.has(p.ptype))m.set(p.ptype,[]);m.get(p.ptype).push(p);}return m;};
+
+async function load(){
+  const j=await api("/api/collections");
+  if(!j.ok){$("addCard").hidden=true;say(j.error||"Could not open.","bad");return false;}
+  S.photos=j.photos;S.ptypes=j.ptypes;S.account=j.account||{};S.limits=j.limits||S.limits;
+  for(const id of [...S.sel])if(!S.photos.some(p=>p.id===id))S.sel.delete(id);
+  const cur=$("addType").value;
+  $("addType").innerHTML=S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("");
+  $("addType").value=S.tab&&S.ptypes.includes(S.tab)?S.tab:(cur&&S.ptypes.includes(cur)?cur:S.ptypes[0]);
+  if(!S.account.connected)say("⚠️ Your own Telegram account is not connected, so photos cannot be sent yet. Connect it first (Quick → Connect Telegram). You can still add and arrange photos. Photos are never sent by the bot.","warn");
+  paint();return true;
+}
+function paint(){
+  const g=byType(),used=[...g.entries()].filter(([,l])=>l.length);
+  if(S.tab&&!g.has(S.tab))S.tab="";
+  $("chips").innerHTML='<button class="chip'+(S.tab?"":" on")+'" data-t="">All<i>'+S.photos.length+'</i></button>'+used.map(([t,l])=>'<button class="chip'+(S.tab===t?" on":"")+'" data-t="'+esc(t)+'">'+esc(t)+'<i>'+l.length+'</i></button>').join("");
+  const shown=S.tab?used.filter(([t])=>t===S.tab):used;
+  if(!shown.length){$("list").innerHTML='<div class="card empty">No photos yet.<br>Choose a product type above and tap <b>Choose photos…</b> to add several at once.</div>';}
+  else $("list").innerHTML=shown.map(([t,l])=>{
+    const all=l.every(p=>S.sel.has(p.id));
+    return '<div class="secH"><b>'+esc(t)+'</b><span>'+l.length+' photo'+(l.length>1?"s":"")+'</span><button class="btn sec sm" data-all="'+esc(t)+'" type="button">'+(all?"Unselect all":"Select all")+'</button></div>'
+      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':"")+'</div>').join("")+'</div>';
+  }).join("");
+  const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
+}
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;S.tab=b.dataset.t;if(S.tab)$("addType").value=S.tab;paint();};
+$("list").onclick=e=>{
+  const all=e.target.closest("[data-all]");
+  if(all){const l=S.photos.filter(p=>p.ptype===all.dataset.all);const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
+  const ed=e.target.closest("[data-ed]");
+  if(ed){e.stopPropagation();editNote(ed.dataset.ed);return;}
+  const ph=e.target.closest(".ph");if(!ph)return;
+  const id=ph.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);paint();
+};
+$("bClear").onclick=()=>{S.sel.clear();paint();};
+
+// ── add photos: every photo is shrunk in the phone first, then uploaded one by one ──
+function shrink(file){return new Promise((ok,no)=>{
+  const fr=new FileReader();fr.onerror=()=>no(new Error("Could not read "+file.name));
+  fr.onload=()=>{const im=new Image();im.onerror=()=>no(new Error(file.name+" is not a picture I can open."));
+    im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.84));};
+    im.src=fr.result;};
+  fr.readAsDataURL(file);});}
+$("addBtn").onclick=()=>$("addFile").click();
+$("addFile").onchange=async e=>{
+  const files=[...e.target.files];e.target.value="";if(!files.length||S.busy)return;
+  S.busy=true;$("addBtn").disabled=true;$("upProg").hidden=false;say("");
+  const ptype=$("addType").value,note=$("addNote").value.trim();let ok=0,bad=[];
+  for(let i=0;i<files.length;i++){
+    $("upTxt").textContent="Adding photo "+(i+1)+" of "+files.length+"…";$("upBar").style.width=Math.round(i/files.length*100)+"%";
+    try{const j=await api("/api/collections/photos",{ptype,note,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
+    catch(err){bad.push(err.message);}
+  }
+  $("upBar").style.width="100%";setTimeout(()=>{$("upProg").hidden=true;},600);
+  S.busy=false;$("addBtn").disabled=false;
+  if(ok)$("addNote").value="";
+  S.tab=ptype;await load();
+  say((ok?"✅ "+ok+" photo"+(ok>1?"s":"")+" added to "+ptype+".":"")+(bad.length?(ok?"\n":"")+"⚠️ "+bad.length+" not added: "+[...new Set(bad)].join(" · "):""),bad.length?"warn":"ok");
+};
+
+// ── small sheet: edit one note / move the selected photos / confirm delete ──
+let edAct=null;
+function openEd(title,body,okText,act){$("edTtl").textContent=title;$("edBody").innerHTML=body;$("edOk").textContent=okText;edAct=act;$("edOv").classList.add("show");}
+$("edNo").onclick=()=>$("edOv").classList.remove("show");
+$("edOk").onclick=async()=>{if(!edAct)return;$("edOk").disabled=true;try{await edAct();}finally{$("edOk").disabled=false;}};
+function editNote(id){
+  const p=S.photos.find(x=>x.id===id);if(!p)return;
+  openEd("Note for this photo",'<img src="'+url(id)+'" alt="" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;background:#eef0f3;margin-bottom:8px"><input type="text" id="edNote" maxlength="120" value="'+esc(p.note)+'" placeholder="e.g. SH12-E3 · 120 × 30 cm">',"Save",async()=>{
+    const j=await api("/api/collections/update",{id,note:$("edNote").value});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");await load();});
+}
+$("bMove").onclick=()=>{
+  const ids=[...S.sel];if(!ids.length)return;
+  openEd("Move "+ids.length+" photo"+(ids.length>1?"s":"")+" to…",'<select id="edType">'+S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select>',"Move",async()=>{
+    const j=await api("/api/collections/update",{ids,ptype:$("edType").value});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab="";await load();say("✅ Moved.");});
+};
+$("bDel").onclick=()=>{
+  const ids=[...S.sel];if(!ids.length)return;
+  openEd("Delete "+ids.length+" photo"+(ids.length>1?"s":"")+"?",'<p class="hint">The photos are removed from the collection for good. Photos already sent to customers stay in their Telegram chats.</p>',"🗑 Delete",async()=>{
+    const j=await api("/api/collections/delete",{ids});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.sel.clear();await load();say("🗑 Deleted "+j.deleted+".");});
+};
+
+// ── send ──
+const reach=c=>c.reach;
+function cShown(){const q=$("cq").value.trim().toLowerCase().replace(/^@/,"");const d=q.replace(/\D/g,"");
+  return (S.customers||[]).filter(c=>!q||c.name.toLowerCase().includes(q)||c.username.toLowerCase().replace(/^@/,"").includes(q)||(d.length>=3&&c.phone.replace(/\D/g,"").includes(d))||String(c.id).toLowerCase().includes(q));}
+function cPaint(){
+  const l=cShown();
+  $("clist").innerHTML=l.length?l.map(c=>'<label class="crow'+(reach(c)?"":" dis")+'"><input type="checkbox" data-c="'+esc(c.id)+'"'+(S.picked.has(c.id)?" checked":"")+(reach(c)?"":" disabled")+'><div class="mid"><div class="t">'+esc(c.name)+' <span class="pill">'+esc(c.id)+'</span></div><div class="m">'+(reach(c)?esc([c.username,c.phone].filter(Boolean).join(" · ")):"No @username or phone — add one in Customer ID to reach this customer")+'</div></div></label>').join(""):'<div class="empty">No customers found.</div>';
+  $("cCount").textContent=S.picked.size+" customer"+(S.picked.size===1?"":"s")+" selected";
+}
+$("clist").onchange=e=>{const c=e.target.closest("[data-c]");if(!c)return;c.checked?S.picked.add(c.dataset.c):S.picked.delete(c.dataset.c);cPaint();};
+$("cq").oninput=cPaint;
+$("cAll").onclick=()=>{for(const c of cShown())if(reach(c))S.picked.add(c.id);cPaint();};
+$("cNone").onclick=()=>{S.picked.clear();cPaint();};
+$("bSend").onclick=async()=>{
+  const ids=[...S.sel];if(!ids.length)return;
+  if(!S.account.connected)return say("⚠️ Your own Telegram account is not connected. Connect it first (Quick → Connect Telegram).","warn");
+  if(ids.length>S.limits.sendPhotos)return say("Select at most "+S.limits.sendPhotos+" photos for one send.","bad");
+  $("res").hidden=true;$("rList").innerHTML="";$("sGo").hidden=false;$("sGo").disabled=false;$("sCancel").textContent="Close";
+  $("sendStrip").innerHTML=ids.map(id=>'<img alt="" src="'+url(id)+'">').join("");
+  const types=[...new Set(ids.map(id=>(S.photos.find(p=>p.id===id)||{}).ptype))];
+  $("sendSub").textContent=ids.length+" photo"+(ids.length>1?"s":"")+" · "+types.join(", ")+" · sent as albums of up to 10, from your own Telegram account.";
+  $("sendOv").classList.add("show");
+  if(!S.customers){$("clist").innerHTML='<div class="empty">Loading customers…</div>';const j=await api("/api/collections/customers");S.customers=j.ok?j.customers:[];if(!j.ok)say(j.error,"bad");}
+  cPaint();
+};
+$("sCancel").onclick=()=>{if(S.busy)return;$("sendOv").classList.remove("show");};
+$("sGo").onclick=async()=>{
+  const ids=[...S.sel],cids=[...S.picked];
+  if(!cids.length)return say("Select at least one customer.","bad");
+  if(cids.length>S.limits.sendCustomers)return say("Select at most "+S.limits.sendCustomers+" customers for one send.","bad");
+  S.busy=true;$("sGo").disabled=true;say("");
+  const j=await api("/api/collections/send",{ids,customerIds:cids,caption:$("cap").value.trim()});
+  if(!j.ok){S.busy=false;$("sGo").disabled=false;return say(j.error,"bad");}
+  $("res").hidden=false;poll(j.job.id);
+};
+async function poll(id){
+  for(;;){
+    const j=await api("/api/collections/send/"+id);
+    if(!j.ok){$("rTxt").textContent=j.error;break;}
+    const x=j.job;$("rBar").style.width=Math.round(x.done/x.total*100)+"%";
+    $("rTxt").textContent=(x.finished?"Finished — ":"Sending… ")+x.done+" of "+x.total+" customers · ✅ "+x.ok+" sent"+(x.failed?" · ❌ "+x.failed+" failed":"");
+    $("rList").innerHTML=x.results.map(r=>'<div class="crow" style="cursor:default"><div class="mid"><div class="t">'+(r.ok?"✅ ":"❌ ")+esc(r.name)+'</div>'+(r.ok?"":'<div class="m" style="color:var(--bad)">'+esc(r.error)+'</div>')+'</div></div>').join("");
+    if(x.finished){if(x.ok){S.sel.clear();S.picked.clear();paint();}break;}
+    await new Promise(r=>setTimeout(r,1800));
+  }
+  S.busy=false;$("sGo").hidden=true;$("sCancel").textContent="Done";
+}
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&!S.busy)o.classList.remove("show");}));
+document.querySelector("a.back").addEventListener("click",e=>{if(location.hash){e.preventDefault();location.href="/home.html"+location.hash;}});
+load();
+</script>
+<script src="/emoji.js?v=197" defer></script>
+</body>
+</html>
