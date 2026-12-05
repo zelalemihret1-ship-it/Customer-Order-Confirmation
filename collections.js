@@ -73,7 +73,7 @@ function register(app, ctx) {
   // ── access: main admins only ──
   const main = (req, res, next) => isMain(req.actor) ? next() : res.status(403).json({ ok: false, error: "🔒 Photo Collections is only for the main admin." });
   const guard = [requireAccess, main, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }];
-  const view = p => ({ id: p.id, ptype: p.ptype, note: p.note || "", at: p.at || "" });
+  const view = p => ({ id: p.id, gid: p.gid || "", ptype: p.ptype, note: p.note || "", at: p.at || "" });
   const stamp = () => new Date().toISOString();
 
   // the page: all photos, grouped by the page itself; plus the product types and the admin's Telegram account state
@@ -98,7 +98,8 @@ function register(app, ctx) {
       if (!ptype) return res.json({ ok: false, error: "Choose the product type first." });
       if (db.photos.length >= MAX_PHOTOS) return res.json({ ok: false, error: `The collections are full (${MAX_PHOTOS} photos). Delete some photos first.` });
       const id = await savePhoto(b.image);
-      const p = { id, ptype, note: clip(b.note, 120), at: stamp(), by: clip(req.actor.name, 60) };
+      const gid = /^[a-f0-9]{8,24}$/.test(String(b.gid || "")) ? String(b.gid) : id; // v261: photos with the same gid are ONE product
+      const p = { id, gid, ptype, note: clip(b.note, 120), at: stamp(), by: clip(req.actor.name, 60) };
       db.photos.push(p); await save();
       res.json({ ok: true, photo: view(p) });
     } catch (e) { res.json({ ok: false, error: e.message || "Could not save the photo." }); }
@@ -157,7 +158,7 @@ function register(app, ctx) {
   }
   const captionFor = (shared, items) => {
     const lines = []; if (shared) lines.push(shared);
-    const notes = items.map(p => p.note).filter(Boolean);
+    const notes = [...new Set(items.map(p => p.note).filter(Boolean))]; // one line per product, not per photo
     if (notes.length) lines.push((shared ? "\n" : "") + notes.map(n => "• " + n).join("\n"));
     return lines.join("\n").slice(0, 1000);
   };
