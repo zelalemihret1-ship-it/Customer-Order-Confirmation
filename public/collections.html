@@ -85,7 +85,6 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 .xs.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
 .ph .tg{position:absolute;left:5px;bottom:5px;max-width:calc(100% - 10px);background:rgba(10,30,22,.72);color:#fff;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .ph .nt+.tg{display:none}
-.tile .opn{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(15,30,25,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font-size:20px;line-height:1;padding:0 0 2px 2px;cursor:pointer;z-index:2;font-family:inherit}
 .tile.emp{background:linear-gradient(160deg,#1d4a3c,#0f3d30)}
 #otherBox{display:none}#otherBox.show{display:block}
 </style>
@@ -205,9 +204,8 @@ function paint(){
   if(!S.tab){
     const cols=[...g.entries()].filter(([t,l])=>l.length||S.custom.includes(t));
     $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+newBtn+addBtn+'</div>'
-      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,full=l.length>0&&n===l.length,gg=groups(t),pc=gg.size,c0=l.length?[...gg.values()][0][0]:null;
-        return '<div class="tile hasS'+(full?" on":"")+(c0?"":" emp")+'" data-t="'+esc(t)+'" role="button">'+(c0?'<img class="cv" loading="lazy" alt="" src="'+url(c0.id)+'">':'')+'<span class="pick" aria-hidden="true">'+CHK+'</span><button class="opn" data-open="'+esc(t)+'" type="button" aria-label="Open '+esc(t)+'">›</button>'+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+(pc?pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s"):'Empty · no products yet')+'</span></div></div>';}).join("")+'</div>'
-        +'<div class="hint" style="text-align:center">Tap a collection to select it · tap › to open its products.</div>'
+      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,gg=groups(t),pc=gg.size,c0=l.length?[...gg.values()][0][0]:null;
+        return '<div class="tile'+(c0?"":" emp")+'" data-t="'+esc(t)+'" role="button">'+(c0?'<img class="cv" loading="lazy" alt="" src="'+url(c0.id)+'">':'')+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+(pc?pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s"):'Empty · no products yet')+'</span></div></div>';}).join("")+'</div>'
         :'<div class="card empty">No collections yet.'+(S.canEdit?'<br>Press <b>＋ New collection</b> or <b>Add photos</b> to start.':'<br>The main admin has not added any collection yet.')+'</div>');
   }else if(!S.gid){
     const gs=[...groups(S.tab).entries()],l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
@@ -242,8 +240,7 @@ $("list").onclick=e=>{
   const pg=e.target.closest("[data-pg]");
   if(pg){e.stopPropagation();const l=groups(S.tab).get(pg.dataset.pg)||[],every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   const tg=e.target.closest("[data-g]");if(tg){S.gid=tg.dataset.g;paint();window.scrollTo(0,0);return;}
-  const op=e.target.closest("[data-open]");if(op){e.stopPropagation();S.tab=op.dataset.open;S.gid="";paint();window.scrollTo(0,0);return;}
-  const tl=e.target.closest(".tile");if(tl){const l=S.photos.filter(p=>p.ptype===tl.dataset.t);if(!l.length){say("This collection is empty — tap › to open it and add products.","warn");return;}say("");const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
+  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;S.gid="";paint();window.scrollTo(0,0);return;}
   if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   if(e.target.closest("[data-ren]")){const l=shown(),k=gk(l[0]),d=detOf(k);
     openEd("Edit product details",'<label class="l">Product</label><input type="text" id="edP" maxlength="120" value="'+esc(gname(l))+'">'+
@@ -263,8 +260,13 @@ $("list").onclick=e=>{
   const ph=e.target.closest(".ph");if(!ph)return;
   const id=ph.dataset.id;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);paint();
 };
-function newCol(){openEd("New collection",'<p class="hint">Create a collection without any product. You can add products to it later.</p><input type="text" id="ncName" maxlength="40" placeholder="e.g. Bookshelf">',"Create",async()=>{
-  const j=await api("/api/collections/create",{name:$("ncName").value});if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Collection “"+j.name+"” created.");});setTimeout(()=>{const i=$("ncName");i&&i.focus();},60);}
+function newCol(){
+  const have=new Set([...S.photos.map(p=>p.ptype),...S.custom]),free=S.ptypes.filter(t=>t!=="Other"&&!have.has(t));
+  openEd("New collection",'<p class="hint">Choose the type of product for this collection. It starts empty — you can add products later.</p><label class="l" style="margin-top:0">Product type</label><select id="ncType">'+free.map(t=>'<option>'+esc(t)+'</option>').join("")+'<option value="__other">Other…</option></select><input type="text" id="ncName" maxlength="40" placeholder="Type the product type, e.g. Bookshelf" style="display:'+(free.length?"none":"block")+';margin-top:8px">',"Create",async()=>{
+    let name=$("ncType").value;if(name==="__other")name=$("ncName").value;
+    const j=await api("/api/collections/create",{name});if(!j.ok)return say(j.error,"bad");$("edOv").classList.remove("show");await load();say("✅ Collection “"+j.name+"” created.");});
+  const sel=$("ncType");if(!free.length)sel.value="__other";
+  sel.onchange=()=>{$("ncName").style.display=sel.value==="__other"?"block":"none";};}
 $("bClear").onclick=()=>{S.sel.clear();paint();};
 
 // ── add photos: every photo is shrunk in the phone first, then uploaded one by one ──
