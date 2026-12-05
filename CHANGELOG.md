@@ -1,5 +1,15 @@
 # AMBAR Furniture — Changelog
 
+## v256c — Photo Collections opens from a black dot on the Home "Products" tile
+- The separate "🖼 Photo Collections" row on Home is gone. Instead the **Products** tile has a round black dot with a **photo-collection icon** (not a +) on its bottom-right corner; tap it to open Photo Collections (main admins only — the dot is hidden for everyone else). Tapping the rest of the tile still opens Products.
+- Files: `public/home.html`.
+
+## v256b — Photo Collections: product cards · Add photos hidden until you tap + · send by @username
+- **Collections look like product cards** (icon + product type + photo count, a round black **+** in the corner). Tap a card to open that collection; **← Collections** goes back. Photo selection is kept when you go between collections.
+- **Add photos is hidden** until you tap a card's black **+** (or the **+** inside a collection). It opens a small sheet with that product type already chosen.
+- **People who are not in Customer ID:** the Send sheet has a new box — type their **@usernames** (space, comma or new line between). They are found **by username only** (no phone lookup). Customers picked from Customer ID still use username or phone. A username that already belongs to a picked customer is not sent twice.
+- Files: `collections.js`, `public/collections.html`.
+
 ## v256 — 🖼 Photo Collections (main admin only): photos by product type → select many → send to Telegram customers
 - **New Home row "🖼 Photo Collections"** (main admins only; everyone else gets 403 and does not see the row). Page: `/collections.html`.
 - **Add several photos at once** — choose the product type (Shoe Shelf, Dining Table, Sofa …) and pick many photos in one go. Each photo is shrunk in the phone first. An optional note (e.g. model and size) can be added to a batch or edited per photo (✎). Photos are grouped **by product type**: Shoe Shelf with Shoe Shelf, Dining Table with Dining Table. Type chips filter the view (All · Shoe Shelf · Dining Table …).
