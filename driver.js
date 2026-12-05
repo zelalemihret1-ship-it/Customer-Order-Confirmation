@@ -20,6 +20,7 @@ const uid = () => crypto.randomBytes(6).toString("hex");
 const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : 0; };
 const AMBAR = "By Ambar Delivery", SELF = "Self Pick Up";
+const TASK_KINDS = ["Material Purchase", "Sorting & Arrangement", "Other Task"]; // v267 extra driver schedules
 
 function register(app, ctx) {
   const { requireAccess, supabase, baseDir, helpers } = ctx;
@@ -28,8 +29,9 @@ function register(app, ctx) {
   const NO_RIGHT = "🔒 The main admin has not allowed you to do this. Ask them to turn it on in Manage Admins → Section access.";
   const DATA_FILE = path.join(baseDir, "driver-data.json");
   const R = () => ctx.reports || {};
+  // tasks: { <id>: { kind, desc, date, time, arrive, from, to, state: planned|sent|done, … } }  (v267 extra schedules: buy material · sorting · other)
   // admins: { <telegramId|open>: { group, delivered } } · delivery: { <productId>: { type, service, by, at } } · items: { <productId>: { state, … } }
-  let db = { admins: {}, delivery: {}, items: {}, savedAt: "" };
+  let db = { admins: {}, delivery: {}, items: {}, tasks: {}, savedAt: "" };
 
   // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
   let chain = Promise.resolve();
@@ -42,8 +44,8 @@ function register(app, ctx) {
     let d = null;
     if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "driver_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
     if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
-    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, savedAt: "", ...d };
-    for (const k of ["admins", "delivery", "items"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
+    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, tasks: {}, savedAt: "", ...d };
+    for (const k of ["admins", "delivery", "items", "tasks"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
   }
 
   // ── helpers ─────────────────────────────────────────────────────────────────────────────────
@@ -192,7 +194,8 @@ function register(app, ctx) {
       group: g, groupName: groupName(g), deliveredGroup: d, deliveredGroupName: groupName(d), sender: { ready: !!acc?.ready },
       can: { send: canDo(actor, "driver", "send"), delivery: canDo(actor, "driver", "delivery"), groups: canDo(actor, "driver", "groups") },
       cats: cats.map(c => ({ name: c, items: L.ready.filter(x => x.category === c) })),
-      counts: { ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length, delivered: L.delivered.length },
+      counts: { tasks: Object.values(db.tasks).filter(t => t.state !== "done").length, ready: L.ready.filter(x => x.state === "ready").length, onTheWay: L.ready.filter(x => x.state === "sent").length, chooser: L.chooser.length, delivered: L.delivered.length },
+      tasks: tasksView(), taskKinds: TASK_KINDS,
       chooser: L.chooser, delivered: L.delivered.sort((a, b) => String(b.deliveredAt).localeCompare(String(a.deliveredAt))).slice(0, 80)
     };
   }
@@ -317,6 +320,7 @@ function register(app, ctx) {
   let cbChain = Promise.resolve(); // one press at a time (two people can press the same post)
   function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
   async function handleCallbackNow(cb) {
+    const mt = /^dr:t:([0-9a-f]{6,32})$/.exec(String(cb?.data || "")); if (mt) return await handleTaskCallback(cb, mt[1]); // v267: ✅ Done on an extra schedule
     const m = /^dr:(d|n):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
     const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     if (m[1] === "n") { await answer(""); return true; }
@@ -368,12 +372,70 @@ function register(app, ctx) {
     return { ok: true, label: labelOf(p), warning: warn.length ? "Marked delivered, but " + warn.join("; ") + "." : "" };
   }
 
+  // ── v267: extra SCHEDULES for the driver — buy a material · sorting / arrangement · other task ────────────
+  // Each schedule has a description, date, Departure time, Arrival time (ETA), Pickup point and Destination; it is posted in the driver
+  // group (your own account, the bot adds a ✅ Done button) and can be closed by the driver or in the mini app.
+  const doneButton = id => ({ inline_keyboard: [[{ text: "✅ Done", callback_data: "dr:t:" + id }]] });
+  const taskPub = t => ({ id: t.id, kind: t.kind, desc: t.desc || "", date: t.date || "", time: t.time || "", arrive: t.arrive || "", from: t.from || "", to: t.to || "", state: t.state, sentAt: t.sentAt || "", sentBy: t.sentBy || "", doneAt: t.doneAt || "", doneBy: t.doneBy || "", count: t.count || 0 });
+  const tasksView = () => {
+    const all = Object.values(db.tasks), open = all.filter(t => t.state !== "done").sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0)), done = all.filter(t => t.state === "done").sort((a, b) => (b.doneTs || 0) - (a.doneTs || 0)).slice(0, 30);
+    return [...open, ...done].map(taskPub);
+  };
+  function taskCaption(t, by, max) {
+    let shown = t.date; try { const e = helpers.ethDate(t.date); if (e) shown += " (Ethiopian " + e + ")"; } catch {}
+    const day = dayAm(t.date);
+    return capLines([
+      "<b>AMBAR FURNITURE</b>", "📋 <b>SCHEDULE</b> · " + esc(t.kind), "",
+      "📝 <b>Description</b>", esc(String(t.desc || "").trim().slice(0, 600)), "",
+      "<b>TASK SCHEDULE</b>", "📅 Date: " + esc(shown) + (day ? " · <b>" + esc(day) + "</b>" : ""),
+      "🕒 Departure: <b>" + esc(t.time) + "</b>" + (t.arrive ? " · Arrival (ETA): <b>" + esc(t.arrive) + "</b>" : ""),
+      t.from ? "📍 Pickup point: " + esc(clip(t.from, 120)) : false, t.to ? "🏁 Destination: " + esc(clip(t.to, 120)) : false,
+      "", "Sent by " + esc(clip(by, 60))
+    ], max || 3900);
+  }
+  async function sendTask(t, actor) {
+    const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Telegram groups → Driver group)." };
+    const by = clip(actor?.name || "Admin", 60), acc = accountOf(actor);
+    let via = "", btnMsg = null, capHtml = "", err = "";
+    if (acc?.ready) {
+      try {
+        const sent = await userPost(acc, g, null, taskCaption(t, by, 3900)); via = "your Telegram account";
+        try {
+          const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(sent?.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: "📋 <b>" + esc(t.kind) + "</b>\nPress when the task is done 👇", parse_mode: "HTML", reply_markup: doneButton(t.id) });
+          btnMsg = r?.message_id || null;
+        } catch (e) { err = "The schedule was posted, but the ✅ Done button could not be added: " + botFriendly(e); }
+      } catch (e) { err = tgFriendly(e); }
+    }
+    if (!via) {
+      capHtml = taskCaption(t, by, 3900);
+      try { const r = await botPost(g, null, capHtml, doneButton(t.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
+      catch (e) { return { ok: false, error: err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.") }; }
+    }
+    Object.assign(t, { state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, via, btnMsg, btnChat: chatKey(g), capHtml, count: (t.count || 0) + 1 });
+    persist(); return { ok: true, via, warning: err };
+  }
+  async function markTaskPost(t, who, at) { // the post in the driver group changes to DONE → "" or a short warning
+    if (!t.btnMsg || !t.btnChat) return "";
+    const status = "✔ Done · " + who + " · " + at, kb = { inline_keyboard: [[{ text: status, callback_data: "dr:n:" }]] };
+    const html = t.via === "the AMBAR bot" && t.capHtml ? t.capHtml + "\n\n✅ <b>DONE</b> · " + esc(who) + " · " + esc(at) : "✅ <b>DONE</b> · <b>" + esc(t.kind) + "</b>\n🚚 " + esc(who) + " · " + esc(at);
+    try { await tg("editMessageText", { chat_id: t.btnChat, message_id: t.btnMsg, text: html.slice(0, 4000), parse_mode: "HTML", reply_markup: kb }); return ""; }
+    catch (e) { return /not modified/i.test(String(e?.message || e)) ? "" : "the driver group post could not be updated"; }
+  }
+  async function finishTask(t, who) { if (t.state === "done") return ""; const at = stamp(); t.state = "done"; t.doneAt = at; t.doneTs = Date.now(); t.doneBy = who; persist(); return await markTaskPost(t, who, at); }
+  async function handleTaskCallback(cb, id) {
+    const answer = text => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190) }).catch(() => {});
+    const t = db.tasks[id]; if (!t) { await answer("This schedule was not found any more."); return true; }
+    if (t.state === "done") { await answer("Already marked as done."); return true; }
+    const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Driver", 60);
+    await finishTask(t, who); await answer("✅ Done — thank you"); return true;
+  }
+
   // ── routes ──────────────────────────────────────────────────────────────────────────────────
   const router = express.Router();
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "1mb" }));
-  const NEED = { "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/board/type": "delivery", "/board/own-delivered": "send", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  const NEED = { "/task": "send", "/task/done": "send", "/task/delete": "send", "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/board/type": "delivery", "/board/own-delivered": "send", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
 
@@ -415,6 +477,40 @@ function register(app, ctx) {
     if (it) Object.assign(it, fld); else db.items[p.id] = { sig: sigOf(p), state: "planned", ...fld, key: keyOf(req.actor) };
     persist();
     res.json({ ...view(req.actor), ok: true, message: `📅 ${labelOf(p)} scheduled for ${w.shown} · departs ${w.time}${w.arrive ? ", arrives " + w.arrive : ""}.` + (it?.state === "sent" ? " The driver group still shows the old time — press ↻ Send again to update it." : "") });
+  });
+  // v267: extra schedules (buy material · sorting · other)
+  router.post("/task", async (req, res) => {
+    const b = req.body || {}, kind = TASK_KINDS.find(k => k === String(b.kind || ""));
+    const fail = error => res.json({ ...view(req.actor), ok: false, error });
+    if (!kind) return fail("Choose the schedule type.");
+    const w = cleanWhen({ date: b.deliveryDate, time: b.deliveryTime, arrive: b.arriveTime, from: b.fromPlace, to: b.toPlace });
+    if (!w) return fail("Choose the date, the departure time and the arrival time.");
+    if (!w.arrive) return fail("Choose the arrival time (ETA).");
+    if (w.arrive <= w.time) return fail("The arrival time must be later than the departure time.");
+    if (!w.from) return fail("Write the pickup point (origin).");
+    if (!w.to) return fail("Write the destination.");
+    const desc = String(b.desc || "").replace(/\r/g, "").trim().slice(0, 600); if (!desc) return fail("Write the description (what the driver has to do).");
+    let t = b.id ? db.tasks[String(b.id)] : null;
+    if (b.id && !t) return fail("This schedule was not found.");
+    if (t && t.state === "done") return fail("This schedule is already done.");
+    if (!t) { t = { id: uid(), state: "planned", createdTs: Date.now(), createdBy: clip(req.actor?.name || "Admin", 60), key: keyOf(req.actor) }; db.tasks[t.id] = t; }
+    Object.assign(t, { kind, desc, date: w.date, time: w.time, arrive: w.arrive, from: w.from, to: w.to });
+    if (b.send) {
+      const r = await sendTask(t, req.actor);
+      if (!r.ok) { persist(); return res.json({ ...view(req.actor), ok: false, error: r.error + " The schedule was saved — press Send again after fixing it." }); }
+      return res.json({ ...view(req.actor), ok: true, warning: r.warning || "", message: `✅ ${kind} schedule sent to the driver group (posted by ${r.via}) with a ✅ Done button.` });
+    }
+    persist(); res.json({ ...view(req.actor), ok: true, message: `💾 ${kind} schedule saved.` });
+  });
+  router.post("/task/done", async (req, res) => {
+    const t = db.tasks[String(req.body?.id || "")]; if (!t) return res.json({ ...view(req.actor), ok: false, error: "Schedule not found." });
+    if (t.state === "done") return res.json({ ...view(req.actor), ok: false, error: "Already marked as done." });
+    const w = await finishTask(t, clip(req.actor?.name || "Admin", 60));
+    res.json({ ...view(req.actor), ok: true, warning: w ? "Marked done, but " + w + "." : "", message: `✅ ${t.kind} schedule marked as done.` });
+  });
+  router.post("/task/delete", (req, res) => {
+    const t = db.tasks[String(req.body?.id || "")]; if (!t) return res.json({ ...view(req.actor), ok: false, error: "Schedule not found." });
+    delete db.tasks[t.id]; persist(); res.json({ ...view(req.actor), ok: true, message: "🗑 Schedule removed." });
   });
   router.post("/delivered", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
@@ -505,9 +601,9 @@ function register(app, ctx) {
   app.get("/api/driver-badge", requireAccess, (req, res) => hasPerm(req.actor, "driver") ? res.json({ ok: true, ...badgeCount() }) : res.status(403).json({ ok: false }));
 
   // v231 START ALL NEW: delivery choices + driver records of the erased products are cleared; the driver / delivered Telegram groups are kept.
-  const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items }));
-  async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; await persist(); return n; }
-  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; await persist(); return true; }
+  const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items, tasks: db.tasks }));
+  async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; db.tasks = {}; await persist(); return n; }
+  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; db.tasks = snap.tasks && typeof snap.tasks === "object" ? snap.tasks : {}; await persist(); return true; }
   return { load, handleCallback, setDelivery, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
