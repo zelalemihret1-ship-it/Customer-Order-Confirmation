@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=259">
+<link rel="stylesheet" href="/app.css?v=260">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -121,12 +121,14 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
   <div class="strip" id="sendStrip"></div>
   <label class="l" for="cap" style="margin-top:0">Message with the photos (optional)</label>
   <textarea id="cap" maxlength="700" placeholder="e.g. Hello! Here are our new shoe shelves 👟"></textarea>
-  <label class="l" for="cq">Customers</label>
-  <input type="text" id="cq" placeholder="Search name, @username or phone">
-  <div style="display:flex;gap:8px;margin:8px 0;align-items:center"><button class="btn sec sm" id="cAll" type="button">Select all shown</button><button class="btn sec sm" id="cNone" type="button">Clear</button><span class="hint" id="cCount" style="margin:0 0 0 auto"></span></div>
-  <div id="clist"></div>
-  <label class="l" for="unames">Not in Customer ID? Send by @username only</label>
-  <textarea id="unames" style="min-height:56px" placeholder="@username1 @username2 (space, comma or new line between)"></textarea>
+  <label class="l" for="unames">Send to — type @username or Customer ID</label>
+  <textarea id="unames" style="min-height:56px" placeholder="@username or Customer ID, e.g. @sara_k 0012 (space, comma or new line between)"></textarea>
+  <button class="btn sec sm" id="cToggle" type="button" style="margin-top:10px;width:100%">🪪 Customer ID</button>
+  <div id="cbox" hidden>
+    <input type="text" id="cq" placeholder="Search name, @username, phone or ID" style="margin-top:10px">
+    <div style="display:flex;gap:8px;margin:8px 0;align-items:center"><button class="btn sec sm" id="cAll" type="button">Select all shown</button><button class="btn sec sm" id="cNone" type="button">Clear</button><span class="hint" id="cCount" style="margin:0 0 0 auto"></span></div>
+    <div id="clist"></div>
+  </div>
   <div id="res" hidden><div class="prog"><i id="rBar"></i></div><div class="hint" id="rTxt"></div><div id="rList"></div></div>
   <div class="two" style="margin-top:14px"><button class="btn sec" id="sCancel" type="button">Close</button><button class="btn" id="sGo" type="button">Send</button></div>
 </div></div>
@@ -257,7 +259,7 @@ function cShown(){const q=$("cq").value.trim().toLowerCase().replace(/^@/,"");co
 function cPaint(){
   const l=cShown();
   $("clist").innerHTML=l.length?l.map(c=>'<label class="crow'+(reach(c)?"":" dis")+'"><input type="checkbox" data-c="'+esc(c.id)+'"'+(S.picked.has(c.id)?" checked":"")+(reach(c)?"":" disabled")+'><div class="mid"><div class="t">'+esc(c.name)+' <span class="pill">'+esc(c.id)+'</span></div><div class="m">'+(reach(c)?esc([c.username,c.phone].filter(Boolean).join(" · ")):"No @username or phone — add one in Customer ID to reach this customer")+'</div></div></label>').join(""):'<div class="empty">No customers found.</div>';
-  $("cCount").textContent=S.picked.size+" customer"+(S.picked.size===1?"":"s")+" selected";
+  $("cCount").textContent=S.picked.size+" customer"+(S.picked.size===1?"":"s")+" selected";cLabel();
 }
 $("clist").onchange=e=>{const c=e.target.closest("[data-c]");if(!c)return;c.checked?S.picked.add(c.dataset.c):S.picked.delete(c.dataset.c);cPaint();};
 $("cq").oninput=cPaint;
@@ -272,17 +274,29 @@ $("bSend").onclick=async()=>{
   const types=[...new Set(ids.map(id=>(S.photos.find(p=>p.id===id)||{}).ptype))];
   $("sendSub").textContent=ids.length+" photo"+(ids.length>1?"s":"")+" · "+types.join(", ")+" · sent as albums of up to 10, from your own Telegram account.";
   $("sendOv").classList.add("show");
-  if(!S.customers){$("clist").innerHTML='<div class="empty">Loading customers…</div>';const j=await api("/api/collections/customers");S.customers=j.ok?j.customers:[];if(!j.ok)say(j.error,"bad");}
-  cPaint();
+  $("cbox").hidden=true;cLabel();
+};
+async function loadCust(){if(S.customers)return true;const j=await api("/api/collections/customers");S.customers=j.ok?j.customers:[];if(!j.ok){say(j.error,"bad");return false;}return true;}
+function cLabel(){$("cToggle").textContent="🪪 Customer ID"+(S.picked.size?" · "+S.picked.size+" selected":"");}
+$("cToggle").onclick=async()=>{
+  if($("cbox").hidden){$("cbox").hidden=false;$("clist").innerHTML='<div class="empty">Loading customers…</div>';await loadCust();cPaint();}
+  else $("cbox").hidden=true;
 };
 $("sCancel").onclick=()=>{if(S.busy)return;$("sendOv").classList.remove("show");};
 $("sGo").onclick=async()=>{
-  const ids=[...S.sel],cids=[...S.picked];
-  const names=[...new Set(($("unames").value.match(/[A-Za-z0-9_]{5,32}/g)||[]))].filter(u=>/^[A-Za-z]/.test(u));
-  if(!cids.length&&!names.length)return say("Select at least one customer or type a @username.","bad");
-  if(cids.length+names.length>S.limits.sendCustomers)return say("Select at most "+S.limits.sendCustomers+" customers for one send.","bad");
+  const ids=[...S.sel],cids=new Set(S.picked);
+  const toks=($("unames").value.match(/[^\s,;]+/g)||[]).map(t=>t.replace(/^@/,"")),names=[],unknown=[];
+  if(toks.some(t=>/^\d{1,6}$/.test(t)))await loadCust();
+  for(const t of toks){
+    if(/^\d{1,6}$/.test(t)){const c=(S.customers||[]).find(x=>String(x.id)===t||String(x.id).replace(/^0+/,"")===t.replace(/^0+/,""));if(c){if(c.reach)cids.add(c.id);else unknown.push(t+" (no @username or phone)");}else unknown.push(t);}
+    else if(/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(t)&&!names.includes(t))names.push(t);
+    else if(!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(t))unknown.push(t);
+  }
+  if(unknown.length)return say("Not found: "+unknown.join(", ")+". Check the @username or Customer ID.","bad");
+  if(!cids.size&&!names.length)return say("Type a @username or Customer ID, or press Customer ID and select customers.","bad");
+  if(cids.size+names.length>S.limits.sendCustomers)return say("Select at most "+S.limits.sendCustomers+" customers for one send.","bad");
   S.busy=true;$("sGo").disabled=true;say("");
-  const j=await api("/api/collections/send",{ids,customerIds:cids,usernames:names,caption:$("cap").value.trim()});
+  const j=await api("/api/collections/send",{ids,customerIds:[...cids],usernames:names,caption:$("cap").value.trim()});
   if(!j.ok){S.busy=false;$("sGo").disabled=false;return say(j.error,"bad");}
   $("res").hidden=false;poll(j.job.id);
 };
