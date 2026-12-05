@@ -73,7 +73,7 @@ function register(app, ctx) {
   // ── access: main admins only ──
   const main = (req, res, next) => isMain(req.actor) ? next() : res.status(403).json({ ok: false, error: "🔒 Photo Collections is only for the main admin." });
   const guard = [requireAccess, main, async (req, res, next) => { await ready; res.set("Cache-Control", "no-store"); next(); }];
-  const view = p => ({ id: p.id, gid: p.gid || "", ptype: p.ptype, note: p.note || "", at: p.at || "" });
+  const view = p => ({ id: p.id, gid: p.gid || "", cover: !!p.cover, ptype: p.ptype, note: p.note || "", at: p.at || "" });
   const stamp = () => new Date().toISOString();
 
   // the page: all photos, grouped by the page itself; plus the product types and the admin's Telegram account state
@@ -110,6 +110,13 @@ function register(app, ctx) {
     const b = req.body || {}, ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(String);
     const ptype = b.ptype !== undefined ? clip(b.ptype, 40) : null;
     if (ptype === "") return res.json({ ok: false, error: "Choose the product type." });
+    if (b.cover === true && ids.length === 1) { // v262: choose which photo is the product's cover
+      const t = db.photos.find(p => p.id === ids[0]);
+      if (!t) return res.json({ ok: false, error: "Photo not found." });
+      const k = t.gid || t.id;
+      for (const p of db.photos) if (p.ptype === t.ptype && (p.gid || p.id) === k) delete p.cover;
+      t.cover = true; await save(); return res.json({ ok: true, changed: 1 });
+    }
     let n = 0;
     for (const p of db.photos) if (ids.includes(p.id)) { if (ptype !== null) p.ptype = ptype; if (b.note !== undefined) p.note = clip(b.note, 120); n++; }
     if (!n) return res.json({ ok: false, error: "Photo not found." });
