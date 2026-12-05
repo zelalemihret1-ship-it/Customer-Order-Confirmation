@@ -366,7 +366,7 @@ function register(app, ctx) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
     const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. SH4-E3
     const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
-    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.custom ? "CUSTOM" : "STANDARD"), "",
+    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
       "<b>" + esc(clip(b.pieces.map(pid).join(", ") || "Product", 80)) + "</b>" + (total > 1 ? " · ×" + total : ""),
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
@@ -511,7 +511,7 @@ function register(app, ctx) {
     if (m[1] === "f") { // workshop post → finishing group
       const p = allProducts().find(x => x.id === id) || {};
       if (p.stage === "finishing") { await answer("Already sent to Finishing.", true); mark("✔ Sent to Finishing"); return true; }
-      const info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" };
+      const info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "", ...(job.order ? { order: true, orderId: job.order } : {}) };
       const r = await sendToFinishing(info, [{ id, code: p.code || "" }], who, job.key, job.fin);
       if (!r.ok) { await answer(r.error, true); return true; }
       await answer("✅ Finished — sent to Finishing"); mark("✔ Sent to Finishing (" + who + ")");
@@ -805,9 +805,9 @@ function register(app, ctx) {
     const movedFin = new Set();
     if (toFin.length) {
       const groups = new Map();
-      for (const id of toFin) { const p = byId.get(id), k = [p.model, p.ptype, p.desc, p.material, p.color, p.handle, p.capacity, p.custom].join("|"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+      for (const id of toFin) { const p = byId.get(id), k = [p.model, p.ptype, p.desc, p.material, p.color, p.handle, p.capacity, p.custom, (db.jobs[id] || {}).order || ""].join("|"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
       for (const list of groups.values()) {
-        const p = list[0], info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "" };
+        const p = list[0], jo = (db.jobs[p.id] || {}).order, info = { model: p.model, ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note, custom: !!p.custom, photo: p.photo || "", ...(jo ? { order: true, orderId: jo } : {}) };
         const r = await sendToFinishing(info, list.map(x => ({ id: x.id, code: x.code })), by, keyOf(req.actor), finGroupOf(req.actor));
         if (r.ok) { done += list.length; list.forEach(x => movedFin.add(x.id)); } else if (!err) err = r.error;
       }
