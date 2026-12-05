@@ -1,3 +1,11 @@
+## v274 — Payment details on the line below
+- The “(remaining 28000 + delivery fee 2500)” part is now on its own line under “💵 Payment: …”.
+- File: `driver.js`.
+
+## v273 — Driver-group message wording
+- “PRICE & PAYMENT” → **PAYMENT**; “Advance payment” → **Payment**; “balance” → **remaining** (e.g. 💵 Payment: 30500 Birr (remaining 28000 + delivery fee 2500)).
+- File: `driver.js`.
+
 ## v272 — Collections symbol button always visible
 - Removed the extra Photo Collections row. The round Collections symbol button now sits at the top-right of the Stock / Products row and is **always shown to every admin**, even when the Products (or Stock) tile is hidden for them.
 - File: `public/home.html`.
