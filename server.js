@@ -3567,14 +3567,14 @@ app.post("/api/telegram/webhook", async (req, res) => {
           order.paidFullAt = new Date().toISOString();
           await saveOrderRecord(order);
           await updateAuditCopies(order);
-          // Send a warm, personal thank-you directly to the customer after the admin confirms full payment.
-          const customerChat = String(order.telegramChatId || order.customerTelegramId || resolveChatId("", order.telegramUsername) || "");
-          if (/^-?\d+$/.test(customerChat)) {
-            const thankYou = `Dear ${order.customerName || "valued customer"},\n\nThank you sincerely for completing the full payment for your AMBAR Furniture order ${order.orderId}. We truly appreciate your trust and support. Your order is now marked as fully paid, and our team will continue taking care of it with great attention.\n\nWith gratitude,\nAMBAR Furniture 🤎`;
-            try { await tgApi.call("sendMessage", { chat_id: customerChat, text: thankYou }); order.thankYouSent = true; await saveOrderRecord(order); }
-            catch (e) { console.warn("Paid-in-full customer thank-you could not be sent:", e.message); }
+          // v275: NOTHING is sent to the customer by the bot. The WORKSHOP group gets an ORDER REMINDER instead.
+          let reminder = { ok: false, error: "not sent" };
+          if (!order.workshopReminderSent) {
+            const who = [callback.from?.first_name, callback.from?.last_name].filter(Boolean).join(" ") || callback.from?.username || "Admin";
+            reminder = await safely("Workshop reminder", () => workshopModule.sendReminder(order, { telegramId: fromId, name: who, role: "admin" })) || reminder;
+            if (reminder.ok) { order.workshopReminderSent = new Date().toISOString(); await saveOrderRecord(order); }
           }
-          await answer(order.thankYouSent ? "💰 Recorded as paid in full. ✅ Thank-you message sent to the customer." : "💰 Recorded as paid in full. ⚠ Thank-you NOT sent: the customer has not pressed Start in the AMBAR bot.");
+          await answer(reminder.ok ? "💰 Recorded as paid in full. 🔔 Reminder sent to the workshop group." : "💰 Recorded as paid in full. ⚠ Workshop reminder NOT sent" + (reminder.error ? ": " + String(reminder.error).slice(0, 120) : "."));
           await notifyTopic(order, "paid", paidTopicText(order, [callback.from?.first_name, callback.from?.last_name].filter(Boolean).join(" ") || (callback.from?.username ? "@" + callback.from.username : "")));
           await saveOrderRecord(order);
         }
