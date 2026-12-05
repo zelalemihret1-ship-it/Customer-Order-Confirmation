@@ -1,3 +1,9 @@
+## v258 — Photo Collections: one photo section
+- All photos sit in ONE grid; select several photos (also across product types) and send them all in one go (up to 100 photos per send, albums of 10).
+- Product types are only a small filter row — categories can no longer be selected.
+- Smaller Select all / Add photos buttons.
+- Add photos → choose Other → type a product name: the photos are saved under that name and it appears as its own filter (and in the type list next time). Same when moving photos.
+
 ## v257 — Photo Collections redesign
 - Collections list: each product type is a modern cover-photo card (first photo), no + signs.
 - Multi-select: tap the circle on a card to select a whole collection, or select photos inside; mix several collections and send.
