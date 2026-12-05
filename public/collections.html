@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=260">
+<link rel="stylesheet" href="/app.css?v=261">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -68,6 +68,9 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 .tile .sl{position:absolute;top:10px;right:10px;background:var(--gold);color:#3a2a00;border-radius:999px;font-size:11px;font-weight:800;padding:4px 9px}
 .tile .stack{position:absolute;top:10px;left:10px;width:28px;height:28px;border-radius:9px;background:rgba(15,30,25,.38);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff}
 .tile .stack svg{width:16px;height:16px}
+.tile .pick{position:absolute;top:10px;left:10px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(15,30,25,.38);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff;padding:0;cursor:pointer;z-index:2}
+.tile .pick svg{width:15px;height:15px;opacity:0}.tile.on .pick{background:var(--brand2)}.tile.on .pick svg{opacity:1}.tile.on{box-shadow:0 0 0 3px var(--gold),var(--shadow)}
+.tile .stack{left:auto;right:10px}.tile.hasS .stack{display:flex}.tile.hasS .sl{top:46px}
 .colH{display:flex;align-items:center;gap:8px;margin:2px 0 10px}.colH b{flex:1;font-size:17px;min-width:0;word-break:break-word}
 .fchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.fchips::-webkit-scrollbar{display:none}
 .fc{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-weight:700;font-size:12px;color:var(--brand);cursor:pointer;font-family:inherit;white-space:nowrap}
@@ -103,11 +106,11 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 <!-- add photos sheet (hidden until a + dot is tapped) -->
 <div class="ov" id="addOv"><div class="sheet">
   <h3>Add photos</h3>
-  <p class="hint">Pick one or many photos. They are added to the collection chosen below.</p>
+  <p class="hint" id="addHint">Choose several photos — they become ONE product (one cover photo that opens to show all of them).</p>
   <label class="l" for="addType">Product type</label>
   <select id="addType"></select>
   <div id="otherBox"><label class="l" for="addOther">Product name</label><input type="text" id="addOther" maxlength="40" placeholder="e.g. Bookshelf"></div>
-  <label class="l" for="addNote">Note for these photos (optional — e.g. model and size)</label>
+  <label class="l" for="addNote" id="addNoteL">Product name (optional — e.g. SH12-E3 · 120 × 30 cm)</label>
   <input type="text" id="addNote" maxlength="120" placeholder="e.g. SH12-E3 · 120 × 30 cm">
   <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
   <div class="two" style="margin-top:14px"><button class="btn sec" id="addNo" type="button">Cancel</button><button class="btn" id="addBtn" type="button">📷 Choose photos…</button></div>
@@ -143,7 +146,7 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",customers:null,picked:new Set(),busy:false};
+const S={photos:[],ptypes:[],account:{},limits:{sendPhotos:100,sendCustomers:60},sel:new Set(),tab:"",gid:"",customers:null,picked:new Set(),busy:false};
 function say(t,k){const m=$("msg");m.className="msg"+(t?" "+(k||"ok"):"");m.textContent=t||"";if(t)window.scrollTo({top:0,behavior:"smooth"});}
 async function api(u,body){
   const r=await fetch(u,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -168,33 +171,54 @@ async function load(){
 const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
 const STK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4.5 7.5v10a3 3 0 0 0 3 3h10"/></svg>';
-function shown(){return S.tab?S.photos.filter(p=>p.ptype===S.tab):[];}
+const gk=p=>p.gid||p.id;
+function groups(t){const m=new Map();for(const p of S.photos)if(p.ptype===t){const k=gk(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p);}return m;}
+const gname=l=>(l.find(p=>p.note)||{}).note||"";
+function shown(){if(!S.tab)return [];const g=groups(S.tab);return S.gid?(g.get(S.gid)||[]):S.photos.filter(p=>p.ptype===S.tab);}
 function paint(){
-  const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length)S.tab="";
+  const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length){S.tab="";S.gid="";}
+  if(S.tab&&S.gid&&!(groups(S.tab).get(S.gid)||[]).length)S.gid="";
   const addBtn='<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>';
   if(!S.tab){
     const cols=[...g.entries()].filter(([t,l])=>l.length);
     $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+addBtn+'</div>'
-      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length;
-        return '<div class="tile" data-t="'+esc(t)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(l[0].id)+'">'+(l.length>1?'<span class="stack">'+STK+'</span>':'')+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
+      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,pc=groups(t).size;
+        return '<div class="tile" data-t="'+esc(t)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(l[0].id)+'">'+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+pc+' product'+(pc===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
         :'<div class="card empty">No photos yet.<br>Press <b>Add photos</b> to create your first collection.</div>');
+  }else if(!S.gid){
+    const gs=[...groups(S.tab).entries()],l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
+    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
+      +'<div class="tools"><span class="cnt">'+gs.length+' product'+(gs.length===1?"":"s")+' · '+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
+      +'<div class="tiles">'+gs.map(([k,x],i)=>{const n=x.filter(p=>S.sel.has(p.id)).length,full=n===x.length;
+        return '<div class="tile hasS'+(full?" on":"")+'" data-g="'+esc(k)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(x[0].id)+'"><button class="pick" data-pg="'+esc(k)+'" type="button" aria-label="Select this product">'+CHK+'</button>'+(x.length>1?'<span class="stack">'+STK+'</span>':'')+(n&&!full?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(gname(x)||("Product "+(i+1)))+'</b><span class="c">'+x.length+' photo'+(x.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
+      +'<div class="hint" style="text-align:center">Tap the circle to select a whole product · tap the photo to see all its photos.</div>';
   }else{
     const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
-    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
+    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← '+esc(S.tab)+'</button><b>'+esc(gname(l)||"Product")+'</b><button class="xs sec" data-ren="1" type="button">✎ Rename</button></div>'
       +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
-      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':"")+'</div>').join("")+'</div>';
+      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button></div>').join("")+'</div>';
   }
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
 function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);}
 $("addType").onchange=otherCheck;
-function openAdd(){if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;otherCheck();$("upProg").hidden=true;$("addOv").classList.add("show");}
+function openAdd(){const inP=!!S.gid;
+  if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;
+  $("addType").disabled=inP;$("addNote").style.display=inP?"none":"";$("addNoteL").style.display=inP?"none":"";$("otherBox").style.display=inP?"none":"";
+  $("addHint").textContent=inP?"These photos are added to this product.":"Choose several photos — they become ONE product (one cover photo that opens to show all of them).";
+  otherCheck();$("upProg").hidden=true;$("addOv").classList.add("show");}
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
 $("list").onclick=e=>{
   if(e.target.closest("[data-add]")){e.stopPropagation();openAdd();return;}
-  if(e.target.closest("[data-back]")){S.tab="";paint();window.scrollTo(0,0);return;}
-  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;paint();window.scrollTo(0,0);return;}
+  if(e.target.closest("[data-back]")){if(S.gid)S.gid="";else S.tab="";paint();window.scrollTo(0,0);return;}
+  const pg=e.target.closest("[data-pg]");
+  if(pg){e.stopPropagation();const l=groups(S.tab).get(pg.dataset.pg)||[],every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
+  const tg=e.target.closest("[data-g]");if(tg){S.gid=tg.dataset.g;paint();window.scrollTo(0,0);return;}
+  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;S.gid="";paint();window.scrollTo(0,0);return;}
   if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
+  if(e.target.closest("[data-ren]")){const l=shown(),ids=l.map(p=>p.id);
+    openEd("Rename product",'<input type="text" id="edNote" maxlength="120" value="'+esc(gname(l))+'" placeholder="e.g. SH12-E3 · 120 × 30 cm">',"Save",async()=>{
+      const j=await api("/api/collections/update",{ids,note:$("edNote").value});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");await load();});return;}
   const ed=e.target.closest("[data-ed]");
   if(ed){e.stopPropagation();editNote(ed.dataset.ed);return;}
   const ph=e.target.closest(".ph");if(!ph)return;
@@ -214,18 +238,20 @@ $("addBtn").onclick=()=>$("addFile").click();
 $("addFile").onchange=async e=>{
   const files=[...e.target.files];e.target.value="";if(!files.length||S.busy)return;
   S.busy=true;$("addBtn").disabled=true;$("upProg").hidden=false;say("");
-  let ptype=$("addType").value;const note=$("addNote").value.trim();let ok=0,bad=[];
-  if(ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm){S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say("Type the product name first (under Other).","bad");}
+  const inP=!!S.gid;let ptype=inP?S.tab:$("addType").value;let note=$("addNote").value.trim();let ok=0,bad=[];
+  const gid=inP?S.gid:[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(inP)note=gname(shown());
+  if(!inP&&ptype==="Other"){const nm=$("addOther").value.replace(/\s+/g," ").trim();if(!nm){S.busy=false;$("addBtn").disabled=false;$("upProg").hidden=true;return say("Type the product name first (under Other).","bad");}
     const m=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase());ptype=m||nm.slice(0,40);}
   for(let i=0;i<files.length;i++){
     $("upTxt").textContent="Adding photo "+(i+1)+" of "+files.length+"…";$("upBar").style.width=Math.round(i/files.length*100)+"%";
-    try{const j=await api("/api/collections/photos",{ptype,note,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
+    try{const j=await api("/api/collections/photos",{ptype,note,gid,image:await shrink(files[i])});if(j.ok)ok++;else{bad.push(j.error);if(/full/i.test(j.error||""))break;}}
     catch(err){bad.push(err.message);}
   }
   $("upBar").style.width="100%";setTimeout(()=>{$("upProg").hidden=true;},600);
   S.busy=false;$("addBtn").disabled=false;
   if(ok){$("addNote").value="";$("addOther").value="";}
-  $("addOv").classList.remove("show");S.tab=ptype;await load();
+  $("addOv").classList.remove("show");S.tab=ptype;S.gid=inP?gid:"";await load();
   say((ok?"✅ "+ok+" photo"+(ok>1?"s":"")+" added to "+ptype+".":"")+(bad.length?(ok?"\n":"")+"⚠️ "+bad.length+" not added: "+[...new Set(bad)].join(" · "):""),bad.length?"warn":"ok");
 };
 
@@ -243,7 +269,7 @@ $("bMove").onclick=()=>{
   const ids=[...S.sel];if(!ids.length)return;
   openEd("Move "+ids.length+" photo"+(ids.length>1?"s":"")+" to…",'<select id="edType">'+S.ptypes.map(t=>'<option>'+esc(t)+'</option>').join("")+'</select><input type="text" id="edOther" maxlength="40" placeholder="Product name" style="display:none;margin-top:8px">',"Move",async()=>{
     let pt=$("edType").value;if(pt==="Other"){const nm=$("edOther").value.replace(/\s+/g," ").trim();if(!nm)return say("Type the product name first (under Other).","bad");pt=S.ptypes.find(t=>t.toLowerCase()===nm.toLowerCase())||nm.slice(0,40);}
-    const j=await api("/api/collections/update",{ids,ptype:pt});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab=pt;await load();say("✅ Moved to "+pt+".");});
+    const j=await api("/api/collections/update",{ids,ptype:pt});$("edOv").classList.remove("show");if(!j.ok)return say(j.error,"bad");S.tab=pt;S.gid="";await load();say("✅ Moved to "+pt+".");});
   $("edType").onchange=()=>{$("edOther").style.display=$("edType").value==="Other"?"block":"none";};
 };
 $("bDel").onclick=()=>{
