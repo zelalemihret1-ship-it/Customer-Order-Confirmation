@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=254">
+<link rel="stylesheet" href="/app.css?v=257">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -56,19 +56,37 @@ textarea{resize:vertical;min-height:70px}
 .prog{height:9px;background:#e8ebf0;border-radius:99px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;transition:width .3s}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 5px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding:4px 2px 10px}
-.tile{position:relative;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:12px 12px 14px;min-height:112px;cursor:pointer;text-align:left;font-family:inherit;color:var(--ink)}
-.tile.empty0{border-style:dashed;border-color:#9aa5ad;color:var(--muted)}
-.tile .ic{font-size:30px;line-height:1}.tile b{display:block;margin-top:8px;font-size:15px;font-weight:800;word-break:break-word}.tile span.c{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
-.tile .sl{position:absolute;top:8px;right:8px;background:var(--brand2);color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:2px 8px}
-.dot{position:absolute;right:-9px;bottom:-9px;width:40px;height:40px;border-radius:50%;background:#111;color:#fff;border:3px solid var(--bg);font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;font-family:inherit;box-shadow:0 3px 8px rgba(0,0,0,.3)}
-.colH{display:flex;align-items:center;gap:8px;margin:2px 0 12px}.colH b{flex:1;font-size:17px}
-.colH .dot{position:static;width:38px;height:38px;border-color:#fff}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:2px 0 10px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/5;cursor:pointer;background:linear-gradient(160deg,#e4ebe8,#cfdad5);box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s;isolation:isolate}
+.tile:active{transform:scale(.97)}
+.tile img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,30,22,.05) 35%,rgba(8,30,22,.82))}
+.tile.empty0{background:#f6f8f9;border:1.5px dashed #b9c4c9;box-shadow:none}.tile.empty0::after{display:none}
+.tile.empty0 .ph0{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa8ae}
+.tile.empty0 .ph0 svg{width:46px;height:46px}
+.tile .info{position:absolute;left:0;right:0;bottom:0;padding:12px 13px 13px;color:#fff}
+.tile.empty0 .info{color:var(--ink)}
+.tile .info b{display:block;font-size:15px;font-weight:800;line-height:1.2;word-break:break-word;letter-spacing:.1px}
+.tile .info .c{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25)}
+.tile.empty0 .info .c{background:#eaeff1;border-color:#dde4e7;color:var(--muted)}
+.tile .pick{position:absolute;top:10px;left:10px;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(15,30,25,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff;padding:0;cursor:pointer;font-family:inherit;z-index:2}
+.tile .pick svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
+.tile.on .pick{background:var(--brand2);border-color:#fff}.tile.on .pick svg{opacity:1}
+.tile.on{box-shadow:0 0 0 3px var(--gold),var(--shadow)}
+.tile .sl{position:absolute;top:10px;right:10px;background:var(--gold);color:#3a2a00;border-radius:999px;font-size:11px;font-weight:800;padding:4px 9px;z-index:2}
+.tile.empty0 .pick{display:none}
+.addb{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 4px 12px rgba(15,61,48,.3);cursor:pointer;font-family:inherit;white-space:nowrap}
+.addb svg{width:17px;height:17px}
+header .addb{margin-left:auto;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);box-shadow:none;padding:8px 13px}
+.colH{display:flex;align-items:center;gap:8px;margin:2px 0 12px;flex-wrap:wrap}.colH b{flex:1;font-size:17px;min-width:120px}
+.tools{display:flex;gap:8px;margin:0 0 12px}
+.tools .btn{flex:1}
 </style>
 
 </head>
 <body>
-<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Photos by product type · select many · send to customers</div></div></div></header>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div><h1>🖼 Photo Collections</h1><div class="sub">Select many · send to customers</div></div><button class="addb" id="hAdd" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>Add photos</button></div></header>
 <main>
   <div class="msg" id="msg"></div>
 
@@ -85,7 +103,7 @@ label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin
 
 <!-- add photos sheet (hidden until a + dot is tapped) -->
 <div class="ov" id="addOv"><div class="sheet">
-  <h3>➕ Add photos</h3>
+  <h3>Add photos</h3>
   <p class="hint">Pick one or many photos. They are added to the collection chosen below.</p>
   <label class="l" for="addType">Product type</label>
   <select id="addType"></select>
@@ -146,25 +164,36 @@ async function load(){
   paint();return true;
 }
 const ICON={"Shoe Shelf":"👟","Console Table":"🪞","Chest Drawer":"🗄️","Center Table":"🛋️","TV Stand":"📺","Dining Table":"🍽️","Coffee Table":"☕","Wardrobe":"🚪","Bed":"🛏️","Sofa":"🛋️","Cabinet":"🗄️","Mirror":"🪞","Other":"🪑"};
+const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
+const IMG0='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 17"/></svg>';
 function paint(){
   const g=byType();
   if(S.tab&&!g.has(S.tab))S.tab="";
   if(!S.tab){
-    $("list").innerHTML='<div class="tiles">'+[...g.entries()].map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length;
-      return '<div class="tile'+(l.length?"":" empty0")+'" data-t="'+esc(t)+'" role="button"><div class="ic">'+(ICON[t]||"🪑")+'</div><b>'+esc(t)+'</b><span class="c">'+l.length+' photo'+(l.length===1?"":"s")+'</span>'+(n?'<span class="sl">'+n+' ✓</span>':"")+'<button class="dot" data-add="'+esc(t)+'" type="button" aria-label="Add photos to '+esc(t)+'">+</button></div>';}).join("")+'</div>'
-      +(S.photos.length?"":'<div class="hint" style="text-align:center">Tap the black <b>+</b> on a product to add photos to it.</div>');
+    $("list").innerHTML='<div class="tiles">'+[...g.entries()].map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length,full=l.length&&n===l.length;
+      return '<div class="tile'+(l.length?"":" empty0")+(full?" on":"")+'" data-t="'+esc(t)+'" role="button">'
+        +(l.length?'<img class="cv" loading="lazy" alt="" src="'+url(l[0].id)+'">':'<div class="ph0">'+IMG0+'</div>')
+        +'<button class="pick" data-pick="'+esc(t)+'" type="button" aria-label="Select all '+esc(t)+' photos">'+CHK+'</button>'
+        +(n&&!full?'<span class="sl">'+n+' selected</span>':"")
+        +'<div class="info"><b>'+esc(t)+'</b><span class="c">'+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
+      +(S.photos.length?'<div class="hint" style="text-align:center">Tap the circle on a card to select the whole collection · tap the card to open it.</div>':'<div class="hint" style="text-align:center">Press <b>Add photos</b> at the top to fill your collections.</div>');
   }else{
     const l=g.get(S.tab),all=l.length&&l.every(p=>S.sel.has(p.id));
-    $("list").innerHTML='<div class="colH"><button class="btn sec sm" data-back="1" type="button">← Collections</button><b>'+(ICON[S.tab]||"🪑")+' '+esc(S.tab)+'</b><button class="btn sec sm" data-all="'+esc(S.tab)+'" type="button">'+(all?"Unselect all":"Select all")+'</button><button class="dot" data-add="'+esc(S.tab)+'" type="button" aria-label="Add photos">+</button></div>'
+    $("list").innerHTML='<div class="colH"><button class="btn sec sm" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
+      +'<div class="tools"><button class="btn sec sm" data-all="'+esc(S.tab)+'" type="button">'+(all?"Unselect all":"Select all")+'</button><button class="btn sm" data-add="'+esc(S.tab)+'" type="button">'+CAM+' Add photos</button></div>'
       +(l.length?'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':"")+'</div>').join("")+'</div>'
-      :'<div class="card empty">No photos in this collection yet.<br>Tap the black <b>+</b> to add some.</div>');
+      :'<div class="card empty">No photos in this collection yet.<br>Press <b>Add photos</b> to add some.</div>');
   }
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
 function openAdd(t){if(t)$("addType").value=t;$("upProg").hidden=true;$("addOv").classList.add("show");}
+$("hAdd").onclick=()=>openAdd(S.tab||"");
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
 $("list").onclick=e=>{
   const ad=e.target.closest("[data-add]");if(ad){e.stopPropagation();openAdd(ad.dataset.add);return;}
+  const pk=e.target.closest("[data-pick]");
+  if(pk){e.stopPropagation();const l=S.photos.filter(p=>p.ptype===pk.dataset.pick);if(!l.length)return;const every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   if(e.target.closest("[data-back]")){S.tab="";paint();window.scrollTo(0,0);return;}
   const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;paint();window.scrollTo(0,0);return;}
   const all=e.target.closest("[data-all]");
