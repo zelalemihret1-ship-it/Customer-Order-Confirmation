@@ -35,13 +35,13 @@ function register(app, ctx) {
   const PHOTO_DIR = path.join(baseDir, "collection-photos");
   const photoFile = id => path.join(PHOTO_DIR, id + ".jpg");
   const okId = id => /^[a-f0-9]{24}$/.test(String(id || ""));
-  let db = { photos: [], products: {}, log: [] };
+  let db = { photos: [], products: {}, custom: [], log: [] };
 
   async function load() {
     let d = null;
     if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "photo_collections").maybeSingle(); if (data?.value && Array.isArray(data.value.photos)) d = data.value; } catch {} }
     if (!d) { try { const f = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); if (f && Array.isArray(f.photos)) d = f; } catch {} }
-    if (d) db = { photos: d.photos.filter(p => okId(p.id)), products: d.products && typeof d.products === "object" && !Array.isArray(d.products) ? d.products : {}, log: Array.isArray(d.log) ? d.log : [] };
+    if (d) db = { photos: d.photos.filter(p => okId(p.id)), products: d.products && typeof d.products === "object" && !Array.isArray(d.products) ? d.products : {}, custom: Array.isArray(d.custom) ? d.custom.map(x => clip(x, 40)).filter(Boolean) : [], log: Array.isArray(d.log) ? d.log : [] };
   }
   async function save() {
     db.log = db.log.slice(-200);
@@ -88,8 +88,8 @@ function register(app, ctx) {
   // the page: all photos, grouped by the page itself; plus the product types and the admin's Telegram account state
   app.get("/api/collections", guard, (req, res) => {
     const acc = typeof accountFor === "function" ? accountFor(req.actor) : null;
-    const used = [...new Set(db.photos.map(p => p.ptype))];
-    res.json({ ok: true, canEdit: isMain(req.actor), classes: CLASSES, products: db.products, ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
+    const used = [...new Set([...db.photos.map(p => p.ptype), ...db.custom])];
+    res.json({ ok: true, canEdit: isMain(req.actor), classes: CLASSES, products: db.products, ptypes: [...PTYPES, ...used.filter(t => !PTYPES.includes(t))], custom: db.custom, photos: db.photos.map(view), account: { connected: !!acc?.ready, label: acc?.label || "" }, limits: { sendPhotos: MAX_SEND_PHOTOS, sendCustomers: MAX_SEND_CUSTOMERS }, job: activeJobView() });
   });
 
   // the customers that can receive photos (they need a @username or a phone number so the admin's account can find them on Telegram)
@@ -143,6 +143,22 @@ function register(app, ctx) {
     const d = cleanDetails(b); if (!d.cls) return res.json({ ok: false, error: "Choose the class." });
     for (const p of list) p.note = name;
     db.products[gid] = d; await save(); res.json({ ok: true, changed: list.length });
+  });
+
+  // v268: create / remove a collection WITHOUT any product (main admins; shown in Home → Administration → Collections and on the page)
+  app.post("/api/collections/create", editGuard, async (req, res) => {
+    const name = clip(req.body?.name, 40);
+    if (!name) return res.json({ ok: false, error: "Write the collection name." });
+    const has = [...PTYPES, ...db.custom, ...db.photos.map(p => p.ptype)].find(t => t.toLowerCase() === name.toLowerCase());
+    if (has) return res.json({ ok: false, error: `“${has}” already exists.` });
+    db.custom.push(name); await save(); res.json({ ok: true, name });
+  });
+  app.post("/api/collections/remove", editGuard, async (req, res) => {
+    const name = clip(req.body?.name, 40);
+    if (db.photos.some(p => p.ptype === name)) return res.json({ ok: false, error: "This collection still has products. Delete its photos first." });
+    const n = db.custom.length; db.custom = db.custom.filter(t => t !== name);
+    if (db.custom.length === n) return res.json({ ok: false, error: "Collection not found." });
+    await save(); res.json({ ok: true });
   });
 
   app.post("/api/collections/delete", editGuard, async (req, res) => {
