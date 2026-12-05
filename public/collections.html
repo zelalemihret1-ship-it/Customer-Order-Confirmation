@@ -10,7 +10,7 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
-<link rel="stylesheet" href="/app.css?v=258">
+<link rel="stylesheet" href="/app.css?v=259">
 <style>
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -56,6 +56,19 @@ textarea{resize:vertical;min-height:70px}
 .prog{height:9px;background:#e8ebf0;border-radius:99px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;transition:width .3s}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label.l{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 5px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:2px 0 10px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:4/5;cursor:pointer;background:#cfdad5;box-shadow:var(--shadow);transition:transform .15s;isolation:isolate}
+.tile:active{transform:scale(.97)}
+.tile img.cv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,30,22,0) 40%,rgba(8,30,22,.84))}
+.tile .info{position:absolute;left:0;right:0;bottom:0;padding:12px 13px 13px;color:#fff}
+.tile .info b{display:block;font-size:15px;font-weight:800;line-height:1.2;word-break:break-word}
+.tile .info .c{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25)}
+.tile .sl{position:absolute;top:10px;right:10px;background:var(--gold);color:#3a2a00;border-radius:999px;font-size:11px;font-weight:800;padding:4px 9px}
+.tile .stack{position:absolute;top:10px;left:10px;width:28px;height:28px;border-radius:9px;background:rgba(15,30,25,.38);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;color:#fff}
+.tile .stack svg{width:16px;height:16px}
+.colH{display:flex;align-items:center;gap:8px;margin:2px 0 10px}.colH b{flex:1;font-size:17px;min-width:0;word-break:break-word}
 .fchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}.fchips::-webkit-scrollbar{display:none}
 .fc{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-weight:700;font-size:12px;color:var(--brand);cursor:pointer;font-family:inherit;white-space:nowrap}
 .fc.on{background:var(--brand);border-color:var(--brand);color:#fff}.fc i{font-style:normal;opacity:.6;margin-left:4px;font-weight:600}
@@ -152,17 +165,23 @@ async function load(){
 }
 const CHK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg>';
-function shown(){return S.tab?S.photos.filter(p=>p.ptype===S.tab):S.photos;}
+const STK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4.5 7.5v10a3 3 0 0 0 3 3h10"/></svg>';
+function shown(){return S.tab?S.photos.filter(p=>p.ptype===S.tab):[];}
 function paint(){
   const g=byType(); if(S.tab&&!(g.get(S.tab)||[]).length)S.tab="";
-  const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
-  const chips='<button class="fc'+(S.tab?"":" on")+'" data-f="" type="button">All<i>'+S.photos.length+'</i></button>'+[...g.entries()].filter(([t,x])=>x.length).map(([t,x])=>'<button class="fc'+(S.tab===t?" on":"")+'" data-f="'+esc(t)+'" type="button">'+esc(t)+'<i>'+x.length+'</i></button>').join("");
-  $("list").innerHTML='<div class="fchips">'+chips+'</div>'
-    +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span>'
-    +(l.length?'<button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>':"")
-    +'<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button></div>'
-    +(l.length?'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':(S.tab?"":'<span class="tg">'+esc(p.ptype)+'</span>'))+'</div>').join("")+'</div>'
-      :'<div class="card empty">No photos yet.<br>Press <b>Add photos</b> to add some.</div>');
+  const addBtn='<button class="xs pri" data-add="1" type="button">'+CAM+'Add photos</button>';
+  if(!S.tab){
+    const cols=[...g.entries()].filter(([t,l])=>l.length);
+    $("list").innerHTML='<div class="tools"><span class="cnt">'+cols.length+' collection'+(cols.length===1?"":"s")+' · '+S.photos.length+' photo'+(S.photos.length===1?"":"s")+'</span>'+addBtn+'</div>'
+      +(cols.length?'<div class="tiles">'+cols.map(([t,l])=>{const n=l.filter(p=>S.sel.has(p.id)).length;
+        return '<div class="tile" data-t="'+esc(t)+'" role="button"><img class="cv" loading="lazy" alt="" src="'+url(l[0].id)+'">'+(l.length>1?'<span class="stack">'+STK+'</span>':'')+(n?'<span class="sl">'+n+' selected</span>':'')+'<div class="info"><b>'+esc(t)+'</b><span class="c">'+l.length+' photo'+(l.length===1?"":"s")+'</span></div></div>';}).join("")+'</div>'
+        :'<div class="card empty">No photos yet.<br>Press <b>Add photos</b> to create your first collection.</div>');
+  }else{
+    const l=shown(),all=l.length&&l.every(p=>S.sel.has(p.id));
+    $("list").innerHTML='<div class="colH"><button class="xs sec" data-back="1" type="button">← Collections</button><b>'+esc(S.tab)+'</b></div>'
+      +'<div class="tools"><span class="cnt">'+l.length+' photo'+(l.length===1?"":"s")+'</span><button class="xs sec" data-all="1" type="button">'+(all?"Unselect all":"Select all")+'</button>'+addBtn+'</div>'
+      +'<div class="grid">'+l.map(p=>'<div class="ph'+(S.sel.has(p.id)?" sel":"")+'" data-id="'+p.id+'"><img loading="lazy" alt="" src="'+url(p.id)+'"><span class="ck">'+(S.sel.has(p.id)?"✓":"")+'</span><button class="ed" data-ed="'+p.id+'" type="button" aria-label="Edit note">✎</button>'+(p.note?'<div class="nt">'+esc(p.note)+'</div>':"")+'</div>').join("")+'</div>';
+  }
   const n=S.sel.size;$("bar").hidden=!n;$("barN").textContent=n+" selected";
 }
 function otherCheck(){const o=$("addType").value==="Other";$("otherBox").classList.toggle("show",o);}
@@ -171,7 +190,8 @@ function openAdd(){if(S.tab&&S.ptypes.includes(S.tab))$("addType").value=S.tab;o
 $("addNo").onclick=()=>{if(!S.busy)$("addOv").classList.remove("show");};
 $("list").onclick=e=>{
   if(e.target.closest("[data-add]")){e.stopPropagation();openAdd();return;}
-  const f=e.target.closest("[data-f]");if(f){S.tab=f.dataset.f;paint();return;}
+  if(e.target.closest("[data-back]")){S.tab="";paint();window.scrollTo(0,0);return;}
+  const tl=e.target.closest(".tile");if(tl){S.tab=tl.dataset.t;paint();window.scrollTo(0,0);return;}
   if(e.target.closest("[data-all]")){const l=shown(),every=l.every(p=>S.sel.has(p.id));for(const p of l)every?S.sel.delete(p.id):S.sel.add(p.id);paint();return;}
   const ed=e.target.closest("[data-ed]");
   if(ed){e.stopPropagation();editNote(ed.dataset.ed);return;}
