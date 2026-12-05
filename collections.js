@@ -148,8 +148,8 @@ function register(app, ctx) {
   // v268: create / remove a collection WITHOUT any product (main admins; shown in Home → Administration → Collections and on the page)
   app.post("/api/collections/create", editGuard, async (req, res) => {
     const name = clip(req.body?.name, 40);
-    if (!name) return res.json({ ok: false, error: "Write the collection name." });
-    const has = [...PTYPES, ...db.custom, ...db.photos.map(p => p.ptype)].find(t => t.toLowerCase() === name.toLowerCase());
+    if (!name) return res.json({ ok: false, error: "Choose the product type." });
+    const has = [...db.custom, ...db.photos.map(p => p.ptype)].find(t => t.toLowerCase() === name.toLowerCase()); // v270: a product type from the list (Shoe Shelf …) can be created too
     if (has) return res.json({ ok: false, error: `“${has}” already exists.` });
     db.custom.push(name); await save(); res.json({ ok: true, name });
   });
