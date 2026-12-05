@@ -139,7 +139,7 @@ function row(p){
   const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
   return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+'</div>'+
     '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
-    (p.total>0?'<br>🏷 Price '+esc(p.total)+' Birr':'')+(p.advance>0?' · 💵 Advance '+esc(p.advance)+' Birr':'')+(p.balance>0?'<br>💰 Remaining balance '+esc(p.balance)+' Birr':(p.paid?'<br>✅ Paid in full':''))+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm sec" data-pd="'+esc(p.id)+'" type="button">📅 '+(p.whenDate?esc(ethTxt(p.whenDate)):'Select date')+' ▾</button><button class="btn sm sec" data-pt="'+esc(p.id)+'" type="button">🕒 '+(p.whenTime?esc(fmt12(p.whenTime)):'Select time')+' ▾</button></div>'+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
+    (p.total>0?'<br>🏷 Price '+esc(p.total)+' Birr':'')+(p.advance>0?' · 💵 Advance '+esc(p.advance)+' Birr':'')+(p.balance>0?'<br>💰 Remaining balance '+esc(p.balance)+' Birr':(p.paid?'<br>✅ Paid in full':''))+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm sec" data-pd="'+esc(p.id)+'" type="button">📅 '+(p.whenDate?esc(ethTxt(p.whenDate)):'Select date')+' ▾</button><button class="btn sm sec" data-pt="'+esc(p.id)+'" type="button">🕒 Departs '+(p.whenTime?esc(fmt12(p.whenTime)):'—')+' ▾</button><button class="btn sm sec" data-pa="'+esc(p.id)+'" type="button">🏁 Arrives '+(p.whenArrive?esc(fmt12(p.whenArrive)):'—')+' ▾</button></div>'+(p.whenFrom||p.whenTo?'<div style="margin-top:5px">📍 '+esc(p.whenFrom||"—")+' → 🏁 '+esc(p.whenTo||"—")+'</div>':'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
     '<div class="rt"><button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
 }
 function chooserRow(p){
@@ -163,8 +163,8 @@ function detailSheet(p){
     (p.photo?'<img class="dph" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'')+
     '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Service",esc(p.category))+r("Kind",p.orderId?"Customer order":"Sold out product")+r("Order ID",esc(p.orderId))+r("Note",esc(p.note))+
     '<div class="dsec">CUSTOMER</div>'+r("Name",esc(cu.name))+r("Customer ID",esc(cu.id))+r("Phone",esc(cu.phone))+r("Location",loc)+
-    '<div class="dsec">PAYMENT</div>'+r("Product price",money(p.total))+r("Advance paid",money(p.advance))+r("Remaining balance",p.balance>0?money(p.balance):(p.paid?"✅ Paid in full":""))+r("Delivery fee",money(p.fee))+
-    '<div class="dsec">DELIVERY</div>'+r("Status",st)+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Planned time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+r("Sold out",esc(p.soldAt))+
+    '<div class="dsec">PAYMENT</div>'+r("Product price",money(p.total))+r("Advance paid",money(p.advance))+r("Remaining balance",p.balance>0?money(p.balance):(p.paid?"✅ Paid in full":""))+r("Delivery fee",money(p.fee))+(p.balance>0||p.fee>0?r("Total to collect",'<span style="color:var(--brand2)">'+money((p.balance>0?p.balance:0)+(p.fee>0?p.fee:0))+'</span>'):"")+
+    '<div class="dsec">DELIVERY</div>'+r("Status",st)+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Departure time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Arrival time (ETA)",p.whenArrive?esc(fmt12(p.whenArrive)):"")+r("Pickup point",esc(p.whenFrom))+r("Drop-off destination",esc(p.whenTo))+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+r("Sold out",esc(p.soldAt))+
     acts);
   if($("dtSend"))$("dtSend").onclick=()=>sendSheet(p);
   if($("dtDone"))$("dtDone").onclick=()=>confirmDone(p);
@@ -215,14 +215,28 @@ function timePicker(cur,onPick){
     cal.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hh=b.dataset.h;draw();});cal.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=b.dataset.m;draw();});
     cal.querySelector("#tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tOk").onclick=()=>{onPick(hh+":"+mi);shut();};cal.querySelector("#tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};cal.querySelector("#tX").onclick=shut;};
   document.body.appendChild(ov);draw();}
+// 💰 price section shown before sending: remaining balance + delivery fee = total the driver collects
+function priceBlock(p){
+  const money=n=>esc(n)+" Birr",row=(k,v)=>v?'<div class="dr"><span>'+k+'</span><b>'+v+'</b></div>':'',bal=p.balance>0?p.balance:0,fee=p.fee>0?p.fee:0,due=Math.round((bal+fee)*100)/100;
+  return '<div class="dsec">💰 PRICE &amp; COLLECTION</div>'+row("Product price",p.total>0?money(p.total):"")+row("Advance paid",p.advance>0?money(p.advance):"")+
+    row("Remaining balance",bal>0?money(bal):(p.paid?"✅ Paid in full":"—"))+
+    row("Delivery fee",fee>0?money(fee):'<span style="color:var(--bad)">Not set</span>')+
+    '<div class="dr" style="border-bottom:0"><span style="color:var(--brand)">💳 Total to collect</span><b style="color:var(--brand2);font-size:15px">'+(due>0?money(due):"Nothing to collect")+'</b></div>'+
+    (fee>0?'':'<div class="hint keep" style="margin:2px 0 0">The delivery fee is not set, so it is not in the message.</div>');
+}
 function sendSheet(p){
   const cu=p.customer||{};
   open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
    '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
-   '<div class="hint keep" id="drHead" style="margin-top:10px;cursor:pointer"><b>📅 Delivery date and 🕒 time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+(p.orderTime?' · '+esc(fmt12(p.orderTime)):'')+')':'')+' <u>tap to change</u></div>'+
+   priceBlock(p)+
+   '<div class="dsec">🗓 DELIVERY SCHEDULE</div>'+
+   '<div class="hint keep" id="drHead" style="margin-top:6px;cursor:pointer"><b>📅 Delivery date · 🕒 Departure &amp; Arrival time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+(p.orderTime?' · '+esc(fmt12(p.orderTime)):'')+')':'')+' <u>tap to change</u></div>'+
    '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
-   '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drTimeTxt"></b><small>Tap to choose the time</small></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
+   '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="drTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
+   '<button type="button" class="opt" id="drArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="drArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="drArr" value="'+esc(p.whenArrive||"")+'">'+
+   '<label>📍 Pickup point (origin)</label><input type="text" id="drFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(p.whenFrom||"AMBAR Furniture")+'">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+
    '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
@@ -232,10 +246,17 @@ function sendSheet(p){
   $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});$("drHead").onclick=()=>$("drDateBtn").click();
   const showT=()=>{$("drTimeTxt").textContent=fmt12($("drTime").value)||"Select time";};showT();
   $("drTimeBtn").onclick=()=>timePicker($("drTime").value,v=>{$("drTime").value=v;showT();});
-  $("drSave").onclick=async()=>{if(BUSY)return;const tt=$("drTime").value;if(!dd||!tt){fm("Choose the date and the time first.","bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
-  $("drGo").onclick=async()=>{if(BUSY)return;BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim(),tt=$("drTime").value;
-    if(!dd||!tt){BUSY=false;$("drGo").disabled=false;$("drGo").textContent="🚚 Send to driver group";if($("drTime"))$("drTime").style.borderColor="#c62828";if(typeof fm==="function")fm("Fill the delivery date and time first.","bad");else alert("Fill the delivery date and time first.");return;}
-    const d=await api("/api/driver/send",{id:p.id,note,deliveryDate:dd,deliveryTime:tt});BUSY=false;close();take(d);};
+  const showA=()=>{$("drArrTxt").textContent=fmt12($("drArr").value)||"Select time";};showA();
+  $("drArrBtn").onclick=()=>timePicker($("drArr").value||$("drTime").value,v=>{$("drArr").value=v;showA();});
+  // everything the schedule needs; returns an error text or the values
+  const sched=()=>{const tt=$("drTime").value,ar=$("drArr").value,fr=$("drFrom").value.trim(),to=$("drTo").value.trim();
+    if(!dd)return{err:"Choose the delivery date first."};if(!tt)return{err:"Choose the departure time."};if(!ar)return{err:"Choose the arrival time (ETA)."};
+    if(ar<=tt)return{err:"The arrival time must be later than the departure time."};
+    if(!fr)return{err:"Write the pickup point (origin)."};if(!to)return{err:"Write the drop-off destination."};
+    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to};};
+  $("drSave").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,...w});BUSY=false;close();take(d);};
+  $("drGo").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim();
+    const d=await api("/api/driver/send",{id:p.id,note,...w});BUSY=false;close();take(d);};
 }
 // ── ✅ Delivered from the mini app ──
 function confirmDone(p){
@@ -251,10 +272,11 @@ function deliverySheet(p){
 }
 $("out").addEventListener("click",e=>{
   const tb=e.target.closest("[data-tab]");if(tb){TAB=tb.dataset.tab;render();return;}
-  const pd=e.target.closest("[data-pd]"),pt=e.target.closest("[data-pt]");
-  if(pd||pt){const p=find((pd||pt).dataset.pd||(pd||pt).dataset.pt);if(!p)return;
-    const save=async(d,t)=>{const r=await api("/api/driver/schedule",{id:p.id,deliveryDate:d,deliveryTime:t});take(r);};
-    if(pd)ethPicker(p.whenDate||dDef(p),v=>save(v,p.whenTime||tDef(p)));else timePicker(p.whenTime||tDef(p),v=>save(p.whenDate||dDef(p),v));
+  const pd=e.target.closest("[data-pd]"),pt=e.target.closest("[data-pt]"),pa=e.target.closest("[data-pa]");
+  if(pd||pt||pa){const el=pd||pt||pa,p=find(el.dataset.pd||el.dataset.pt||el.dataset.pa);if(!p)return;
+    const save=async(d,t,a)=>{if(a&&a<=t){say("The arrival time must be later than the departure time.","bad");return;}const r=await api("/api/driver/schedule",{id:p.id,deliveryDate:d,deliveryTime:t,...(a?{arriveTime:a}:{})});take(r);};
+    const D=()=>p.whenDate||dDef(p),T=()=>p.whenTime||tDef(p),A=()=>p.whenArrive||"";
+    if(pd)ethPicker(D(),v=>save(v,T(),A()));else if(pt)timePicker(T(),v=>save(D(),v,A()));else timePicker(A()||T(),v=>save(D(),T(),v));
     return;}
   if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):detailSheet(p);}return;}} // tap the product → its full description, then Send / Delivered
   const s=e.target.closest("[data-send],[data-sc]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
