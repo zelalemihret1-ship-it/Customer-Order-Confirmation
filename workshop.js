@@ -277,6 +277,22 @@ function register(app, ctx) {
     log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, true, all.map(p => p.code).join(", "));
     return { ok: true, codes: all.map(p => p.code), model };
   }
+  // v275: when the admin records "Customer paid in full", the WORKSHOP group gets a short ORDER REMINDER (plain text, not the standard product post:
+  // no new product, no buttons, no Workflow change). Nothing is sent to the customer.
+  function reminderCaption(o, by) {
+    const code = (Array.isArray(o.productCodes) && o.productCodes.length ? o.productCodes.join(", ") : "") || [o.productId, o.productCode, o.modelCode].map(x => clip(x, 30)).find(Boolean) || "";
+    const L = ["<b>AMBAR FURNITURE</b>", "🔔 <b>ORDER REMINDER</b> · PAID IN FULL", "",
+      "Order ID: <b>" + esc(clip(o.orderId || o.id, 40)) + "</b>", o.product ? "Product: " + esc(clip(o.product, 100)) + (code ? " · " + esc(code) : "") : false, "Measurement: " + esc(fmtSize(sizeOfOrder(o)) || "—"),
+      detail("🧱", "Material", o.material) || false, detail("🎨", "Color", o.color) || false, detail("🔧", "Handle", o.handle) || false, detail("📅", "Completion date", o.completionDate) || false, detail("🚚", "Delivery date", o.deliveryDate) || false, "",
+      "✅ The customer has paid in full. Please keep this order on schedule.", by ? "Recorded by " + esc(clip(by, 60)) : false];
+    return capLines(L, 1000);
+  }
+  async function sendReminder(o, actor) {
+    const g = groupOf(actor); if (!g) return { ok: false, error: noGroup };
+    const by = clip(actor?.name || "Admin", 60);
+    try { const via = await post(actor, g, null, reminderCaption(o, by)); return { ok: true, via }; }
+    catch (e) { const err = clip(e.message, 200); return { ok: false, error: err }; }
+  }
   async function sendProducts(list, actor, { customerId = "", note = "" } = {}) {
     const g = groupOf(actor); if (!g) return { ok: false, error: noGroup, sent: 0 };
     const cust = customerId ? customerById(customerId) : null; let sent = 0, err = "";
@@ -869,6 +885,6 @@ function register(app, ctx) {
   async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
   // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
   const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
-  return { load, handleCallback, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
+  return { load, handleCallback, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
