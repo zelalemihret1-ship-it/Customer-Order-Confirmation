@@ -1,3 +1,7 @@
+## v272 — Collections symbol button always visible
+- Removed the extra Photo Collections row. The round Collections symbol button now sits at the top-right of the Stock / Products row and is **always shown to every admin**, even when the Products (or Stock) tile is hidden for them.
+- File: `public/home.html`.
+
 ## v271 — Photo Collections visible to EVERY admin
 - The Collections button lived inside the **Products** tile, so an admin without Products access never saw it. Home now has its own **🖼 Photo Collections** row that every admin sees (no section switch needed). The small symbol button on the Products tile stays too.
 - Access: every admin can open, browse, select and send; creating / adding / editing / deleting stays main-admin only (view-only admins cannot send).
