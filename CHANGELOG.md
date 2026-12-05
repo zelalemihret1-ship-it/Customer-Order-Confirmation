@@ -1,3 +1,8 @@
+## v259 — Photo Collections: one cover photo per collection
+- Each collection is ONE cover photo card that holds several photos (stack icon + photo count). Tap it to open and see all its photos.
+- Inside: select several photos, small Select all / Add photos buttons. Selection is kept when you go back, so photos from different collections can be sent together.
+- No category selecting, no + signs.
+
 ## v258 — Photo Collections: one photo section
 - All photos sit in ONE grid; select several photos (also across product types) and send them all in one go (up to 100 photos per send, albums of 10).
 - Product types are only a small filter row — categories can no longer be selected.
