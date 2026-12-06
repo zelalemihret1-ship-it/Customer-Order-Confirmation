@@ -1,6 +1,6 @@
 ## v288 — 100 order-card designs · modern AMBAR FURNITURE watermark
 - The **Order card design** gallery grows from 30 to **100 designs** (20 in each of the 5 groups: ✨ Classic & Elegant · 🖼 Photo first · 📋 Clear & structured · 🧭 Modern layouts · 🎨 Bold & creative). 70 new designs reuse the 30 layouts with **35 new modern colour themes** (Nordic Ink, Matte Black, Arctic Steel, Oak & Cream, Cobalt Pop, Teal Luxe, Royal Navy Gold, Espresso Cream …). The gallery still shows a real mini-picture of every design.
-- **Every card now carries a modern AMBAR FURNITURE watermark**: a large, soft diagonal lockup (outlined “A” mark + spaced AMBAR / FURNITURE) over a fine diagonal pattern, light enough to keep all text readable. It is applied in one place (`makeCard`), so it appears on the live preview, gallery thumbnails and the card sent to the customer, in all 100 designs.
+- **Every card now carries a modern AMBAR FURNITURE watermark**: a large, soft diagonal lockup (text only, no logo mark: spaced AMBAR / FURNITURE) over a fine diagonal pattern, light enough to keep all text readable. It is applied in one place (`makeCard`), so it appears on the live preview, gallery thumbnails and the card sent to the customer, in all 100 designs.
 - File: `public/index.html`.
 
 ## v287 — 30 order-card designs with 30 DIFFERENT layouts (not just colours)
