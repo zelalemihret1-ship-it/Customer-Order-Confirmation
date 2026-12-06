@@ -1,3 +1,14 @@
+## v281 — “📤 Send to customer” checkbox · 7 order-card layouts
+- **New order → “📤 Send to customer”** (above the Create button), **checked every time**. Unchecked → the card is NOT delivered to the customer; it only goes to the order group (the order is saved, the answer says so). Server: `sendToCustomer` field (missing = send, as before).
+- **Order card layout** (new dropdown, next to the colour design): **Basic (classic layout)** = the old card, kept as the default · **Hero photo** · **Info boxes** · **Magazine** · **Receipt** · **Photo + tiles** · **Elegant dark**. All 7 work with all 10 colour designs; the last layout choice is remembered on the device.
+- Files: `server.js`, `public/index.html`.
+
+## v280 — Simpler customer message · order-card designs by level · Select from Collection
+- **Collections → customer message:** simpler and cleaner — AMBAR FURNITURE line · your text · per product: name, Class line (👑 Class 1 · Luxury … 🏷 Class 5 · Cheap / Affordable) and tidy “▪ Label — value” lines (price only when ticked). No level bars, dividers or closing line.
+- **New order → “Order card design (grouped by level)”:** 10 designs the admin chooses from for the order card sent to the customer — 👑 Luxury (Royal Gold, Black & Gold) · 💎 Premium (Midnight Blue, Deep Plum) · 🏅 High quality (Classic Ambar = default, Forest Green) · 🪙 Budget (Warm Terracotta, Ocean Teal) · 🏷 Affordable (Clean Slate, Fresh Mint). Colour preview strip; the last choice is remembered on this device.
+- **New order → Product Photo → “🖼 Select from Collection”:** pick up to 8 photos from Photo Collections; they fill the Product Photo field like photos from the phone.
+- Nothing else changed. Files: `collections.js`, `public/index.html`.
+
 ## v279 — Collections: professional customer message with a Class badge
 - The message sent under the photos is now a styled card: **✦ AMBAR FURNITURE ✦** header · your own text · one block per product · closing line.
 - **Class badge:** 👑 CLASS 1 · LUXURY ▰▰▰▰▰ Finest finish · 💎 CLASS 2 · PREMIUM ▰▰▰▰▱ Superior quality · 🏅 CLASS 3 · HIGH QUALITY ▰▰▰▱▱ Built to last · 🪙 CLASS 4 · BUDGET ▰▰▱▱▱ Smart value · 🏷 CLASS 5 · AFFORDABLE ▰▱▱▱▱ Great price.
