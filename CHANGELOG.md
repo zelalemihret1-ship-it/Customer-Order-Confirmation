@@ -1,3 +1,20 @@
+## v288 — 100 order-card designs · modern AMBAR FURNITURE watermark
+- The **Order card design** gallery grows from 30 to **100 designs** (20 in each of the 5 groups: ✨ Classic & Elegant · 🖼 Photo first · 📋 Clear & structured · 🧭 Modern layouts · 🎨 Bold & creative). 70 new designs reuse the 30 layouts with **35 new modern colour themes** (Nordic Ink, Matte Black, Arctic Steel, Oak & Cream, Cobalt Pop, Teal Luxe, Royal Navy Gold, Espresso Cream …). The gallery still shows a real mini-picture of every design.
+- **Every card now carries a modern AMBAR FURNITURE watermark**: a large, soft diagonal lockup (outlined “A” mark + spaced AMBAR / FURNITURE) over a fine diagonal pattern, light enough to keep all text readable. It is applied in one place (`makeCard`), so it appears on the live preview, gallery thumbnails and the card sent to the customer, in all 100 designs.
+- File: `public/index.html`.
+
+## v287 — 30 order-card designs with 30 DIFFERENT layouts (not just colours)
+- Every one of the 30 designs now has its **own structure**. Kept from before: Classic, Hero photo, Info boxes, Magazine, Receipt, Photo + tiles, Elegant dark. **23 new:** Minimal (serif) · Framed (picture frame + museum plate) · Arch · Glass (blurred photo + frosted panel) · Polaroid · Round photo · Paper stack · Diagonal · Invoice (grid table) · Dashboard (separate info cards) · Ticket (tear-off stub + barcode) · Side band · Side photo · Timeline · Side tabs · Chips · Calendar (delivery date as a calendar tile) · Neon · Bold (giant order number) · Ribbon · Color blocks · Waves · Hang tag.
+- **Gallery now shows a real mini-picture of every design** (drawn the first time you open it, then remembered), grouped: ✨ Classic & Elegant · 🖼 Photo first · 📋 Clear & structured · 🧭 Modern layouts · 🎨 Bold & creative.
+- The whole product photo is still shown (never cropped) in every design. Designs 1–7 keep their numbers, so the remembered choice still works (old 8–10 were colour copies and are replaced).
+- File: `public/index.html`.
+
+## v286 — 30 order-card designs · modern design gallery
+- The **Order card design** list grows from 10 to **30 designs**, in 5 levels of 6: 👑 Luxury · 💎 Premium · 🏅 High quality · 🪙 Budget · 🏷 Affordable. Each design = one of the 7 layouts + its own colours (20 new colour themes, e.g. Champagne Noir, Emerald Gold, Burgundy Gold, Sapphire Ice, Graphite Copper, Walnut, Sage Linen, Sunset Coral, Denim Blue, Sky Light, Lavender Mist, Citrus Fresh).
+- **New modern chooser:** the plain dropdown is replaced by one clean card showing the chosen design; tap it to open a slide-up **gallery** with colour mini-previews of all 30 designs, grouped by level, with a green tick on the selected one. The live card preview and the small enlargeable thumbnail still update at once.
+- Designs 1–10 keep the same numbers and look, so the remembered choice on each device still works. Nothing else changed.
+- File: `public/index.html`.
+
 ## v285 — Cards take the photo's own shape
 - On all 10 designs the photo frame now **follows the shape of the product photo** (tall, wide or square): no empty bars and no cropping. The text below moves up or down to match, and shrinks to fit when the photo is tall.
 - Design 1 (Classic) keeps its old size for a tall photo; a wide photo now gets a shorter frame, which gives the details more room.
