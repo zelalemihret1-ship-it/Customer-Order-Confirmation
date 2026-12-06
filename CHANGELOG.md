@@ -1,3 +1,8 @@
+## v282 — One compact “Order card design” chooser (10 designs) with a live preview, placed last
+- The two dropdowns (layout + “Color design (grouped by level)”) are replaced by ONE small section **🎴 Order card design** with **10 ready-made designs** (each is a layout + its colours): 1 Classic (the old basic layout) · 2 Hero Black & Gold · 3 Boxes Midnight Blue · 4 Magazine Forest · 5 Receipt Terracotta · 6 Tiles Fresh Mint · 7 Elegant Royal Gold · 8 Boxes Warm Terracotta · 9 Hero Deep Plum · 10 Magazine Ocean Teal.
+- It sits at the end of the form, right before **📤 Send to customer**, and shows a **small live card preview** that refreshes when the design (or the photo) changes; tap it to see it bigger. Default = 1 Classic; the last choice is remembered on the device.
+- File: `public/index.html`.
+
 ## v281 — “📤 Send to customer” checkbox · 7 order-card layouts
 - **New order → “📤 Send to customer”** (above the Create button), **checked every time**. Unchecked → the card is NOT delivered to the customer; it only goes to the order group (the order is saved, the answer says so). Server: `sendToCustomer` field (missing = send, as before).
 - **Order card layout** (new dropdown, next to the colour design): **Basic (classic layout)** = the old card, kept as the default · **Hero photo** · **Info boxes** · **Magazine** · **Receipt** · **Photo + tiles** · **Elegant dark**. All 7 work with all 10 colour designs; the last layout choice is remembered on the device.
