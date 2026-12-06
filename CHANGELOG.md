@@ -1,3 +1,12 @@
+## v285 — Cards take the photo's own shape
+- On all 10 designs the photo frame now **follows the shape of the product photo** (tall, wide or square): no empty bars and no cropping. The text below moves up or down to match, and shrinks to fit when the photo is tall.
+- Design 1 (Classic) keeps its old size for a tall photo; a wide photo now gets a shorter frame, which gives the details more room.
+- File: `public/index.html`.
+
+## v284 — The whole product photo on every card
+- All 10 card designs now show the **entire product photo, never cropped** (tall, wide or square). The photo is fitted inside its frame over a soft blurred copy of itself, so there are no empty bars. (Design 1 Classic already showed the full photo.)
+- File: `public/index.html`.
+
 ## v283 — The big “Card Preview” now shows the real card in the chosen design
 - Changing the **Order card design** now also changes the big **Card Preview** on the page (it shows the exact card image that will be sent, in the chosen layout and colours). It refreshes while you type or change the photo. Not used in edit mode (the old HTML preview stays there).
 - File: `public/index.html`.
