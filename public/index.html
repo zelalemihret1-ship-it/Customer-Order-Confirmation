@@ -134,6 +134,11 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 .cdTn{font-size:12.5px;font-weight:800;line-height:1.15;margin-top:4px}.cdTl{font-size:10.5px;color:#7a7466;font-weight:600}
 .cdTick{display:none;position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#17604b;color:#fff;font-size:13px;align-items:center;justify-content:center}
 .cdTile.on .cdTick{display:flex}
+.cdImg{display:block;width:100%;aspect-ratio:9/16;border-radius:9px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.18);background-size:cover;position:relative}
+.cdImg:not(:has(img))::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:200% 100%;animation:cdSh 1.2s linear infinite}
+.cdImg img{display:block;width:100%;height:100%;object-fit:cover}
+@keyframes cdSh{from{background-position:200% 0}to{background-position:-200% 0}}
+.cdBtnMini{height:44px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 @media (prefers-reduced-motion:reduce){.cdOv,.cdSheet,.cdTile{transition:none}}
 </style>
 </head>
@@ -213,7 +218,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 </div></div>
 
 <div class="card"><h2>Card Preview</h2><div id="preview" class="preview">Fill the form to preview the customer card.</div></div>
-<div class="full" id="cardStyleBox"><div class="cdLabel">🎴 Order card design</div><div class="cdRow"><button type="button" id="cdOpen" class="cdBtn"><span class="cdBtnMini"></span><span class="cdTxt"><span class="cdName">…</span><span class="cdSub"></span></span><span class="cdChip">30 designs ›</span></button><div id="cardThumb" title="Tap to enlarge"><img alt="" style="width:100%;height:100%;object-fit:cover;display:none"><span>…</span></div></div><select id="cardDesign" tabindex="-1" aria-hidden="true" style="display:none"></select><div class="small" style="margin-top:6px;font-size:11.5px">Tap the design to browse all 30. Tap the small card to see it bigger.</div></div>
+<div class="full" id="cardStyleBox"><div class="cdLabel">🎴 Order card design</div><div class="cdRow"><button type="button" id="cdOpen" class="cdBtn"><span class="cdBtnMini"></span><span class="cdTxt"><span class="cdName">…</span><span class="cdSub"></span></span><span class="cdChip">30 designs ›</span></button><div id="cardThumb" title="Tap to enlarge"><img alt="" style="width:100%;height:100%;object-fit:cover;display:none"><span>…</span></div></div><select id="cardDesign" tabindex="-1" aria-hidden="true" style="display:none"></select><div class="small" style="margin-top:6px;font-size:11.5px">Tap the design to browse all 30 (each one has a different layout). Tap the small card to see it bigger.</div></div>
 <label class="full" id="sendCustBox" style="display:flex;align-items:center;gap:10px;background:#f1f7f3;border:1.5px solid #cfe3d7;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:700;color:#153a2e;cursor:pointer"><input type="checkbox" id="sendToCustomer" checked style="width:22px;height:22px;flex:none;accent-color:#17604b"><span>📤 Send to customer<small style="display:block;font-weight:500;color:#6d675d;margin-top:2px">Checked: the card goes to the customer and the order group. Unchecked: the card goes to the order group only.</small></span></label>
 <div class="row"><button class="primary" type="submit">📨 Create & Send Order Card</button><button class="gold" type="button" onclick="previewCard()">Preview</button></div>
 <p id="result"></p><div id="interestBox"></div>
@@ -463,9 +468,9 @@ const CARD_LEVELS=[
  ["🏷 Affordable",[["aff1","Clean Slate",{h1:"#2a323d",h2:"#4d5a6b",ac:"#ffb04a",pg:"#e3e6ea",bd:"#f1f3f6",sec:"#2a323d"}],["aff2","Fresh Mint",{h1:"#0f5b4a",h2:"#2fa386",ac:"#fff0a3",pg:"#dcefe9",bd:"#edf8f4",sec:"#0f5b4a"}],["aff3","Sky Light",{h1:"#1f5f8f",h2:"#4fa3d9",ac:"#fff2a8",pg:"#dfeef8",bd:"#eff7fc",sec:"#1a4f78"}],["aff4","Rose Soft",{h1:"#8a3a5a",h2:"#c76b8f",ac:"#ffe3ee",pg:"#f3e1e8",bd:"#fcf2f6",sec:"#78304e"}],["aff5","Lavender Mist",{h1:"#5a4a8a",h2:"#8f7fc2",ac:"#fff0b8",pg:"#e8e4f2",bd:"#f6f4fb",sec:"#4c3d7a"}],["aff6","Citrus Fresh",{h1:"#4d6b12",h2:"#86b02a",ac:"#fff6a0",pg:"#e8efd5",bd:"#f6faea",sec:"#3f5a0e"}]]]
 ];
 const CARD_THEMES={};CARD_LEVELS.forEach(([,l])=>l.forEach(([id,,t])=>CARD_THEMES[id]=t));
-async function makeCardBasic(v,file){
+async function makeCardBasic(v,file,dz){
  const img=await loadImg(file),c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)throw Error("Canvas image generation is not supported in this browser.");
- const W=1080,pad=64,T=cardTheme(); x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
+ const W=1080,pad=64,T=cardTheme(dz); x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  // card body with soft shadow
  x.save();x.shadowColor="rgba(15,42,33,.28)";x.shadowBlur=36;x.shadowOffsetY=10;x.fillStyle="#fff";rounded(x,24,24,W-48,1872,34);x.restore();
  // header (clipped to the rounded card)
@@ -559,7 +564,7 @@ function cThanks(x,T,Y){const g=x.createLinearGradient(64,Y,1016,Y+74);g.addColo
 const cBase=T=>({lf:19,vf:22,step:34,lh:29,ac:T.ac,hc:T.sec,lc:"#8a7f69",vc:"#14211b",gap:26});
 
 // 2 · HERO PHOTO — full-width photo on top (its height follows the photo's shape) with the product name over it
-CARD_LAYOUTS.hero=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=64,d=cData(v);
+CARD_LAYOUTS.hero=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=64,d=cData(v);
  const H=Math.round(Math.max(520,Math.min(820,W*img.height/img.width)));
  x.fillStyle=T.bd;x.fillRect(0,0,W,1920);cFull(x,img,0,0,W,H,0);
  let g=x.createLinearGradient(0,0,0,260);g.addColorStop(0,"rgba(0,0,0,.68)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,260);
@@ -571,7 +576,7 @@ CARD_LAYOUTS.hero=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=c
  cRun(x,d,{...cBase(T),x:pad,y:H+70,w:W-pad*2,lw:240,style:"bar"},1765);cThanks(x,T,1790);return cOut(c);};
 
 // 3 · INFO BOXES — slim header, a frame shaped like the photo, three separate white cards with coloured title tabs
-CARD_LAYOUTS.boxes=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
+CARD_LAYOUTS.boxes=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=56,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,170);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,170);x.fillStyle=T.ac;x.fillRect(0,166,W,5);
  cBrand(x,T,pad,88,46);x.fillStyle="rgba(255,255,255,.8)";x.font="600 21px Arial";x.fillText("CUSTOMER ORDER CARD",pad,132);cPill(x,v.orderId||"",W-pad,54,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
@@ -582,7 +587,7 @@ CARD_LAYOUTS.boxes=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=
  x.fillStyle=T.sec;x.font="800 19px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1884);x.textAlign="left";return cOut(c);};
 
 // 4 · MAGAZINE — big headline on a dark block, photo (in its own shape) overlapping it, clean ruled sections
-CARD_LAYOUTS.magazine=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=70,d=cData(v);
+CARD_LAYOUTS.magazine=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=70,d=cData(v);
  x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,620);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,620);
  cBrand(x,T,pad,96,30);x.fillStyle="rgba(255,255,255,.7)";x.font="600 20px Arial";x.fillText("CUSTOMER ORDER CARD",pad,134);cPill(x,v.orderId||"",W-pad,58,"rgba(255,255,255,.12)","rgba(255,255,255,.4)","#fff");
@@ -594,7 +599,7 @@ CARD_LAYOUTS.magazine=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew()
  cRun(x,d,{...cBase(T),x:pad,y:480+fh+56,w:W-pad*2,lw:215,style:"lines",line:"#d9d3c5",sep:true},1870);return cOut(c);};
 
 // 5 · RECEIPT — a paper slip with torn edges, the photo in its own shape, dotted lines and a barcode
-CARD_LAYOUTS.receipt=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,X0=170,PW=740,d=cData(v);
+CARD_LAYOUTS.receipt=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,X0=170,PW=740,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  cShadow(x,()=>{x.fillStyle="#fffefa";x.beginPath();x.moveTo(110,50);for(let i=0;i<43;i++){x.lineTo(110+i*20+10,72);x.lineTo(110+i*20+20,50);}x.lineTo(970,1870);for(let i=0;i<43;i++){x.lineTo(970-i*20-10,1848);x.lineTo(970-i*20-20,1870);}x.closePath();x.fill();},.25);
  x.fillStyle=T.sec;x.textAlign="center";x.font="800 46px Arial";x.fillText("AMBAR FURNITURE",W/2,170);x.fillStyle="#8a7f69";x.font="700 20px Arial";x.fillText("— CUSTOMER ORDER CARD —",W/2,208);x.fillStyle=T.sec;x.font="800 34px Arial";x.fillText("ORDER  #"+(v.orderId||""),W/2,266);x.textAlign="left";
@@ -607,7 +612,7 @@ CARD_LAYOUTS.receipt=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),
  x.fillStyle="#8a7f69";x.font="700 17px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1822);x.textAlign="left";return cOut(c);};
 
 // 6 · PHOTO + TILES — photo (in its own shape) on the left with the headline on the right, info in 2-column tiles
-CARD_LAYOUTS.tiles=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
+CARD_LAYOUTS.tiles=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=56,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,150);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,150);x.fillStyle=T.ac;x.fillRect(0,146,W,5);
  cBrand(x,T,pad,92,44);cPill(x,v.orderId||"",W-pad,44,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
@@ -620,7 +625,7 @@ CARD_LAYOUTS.tiles=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=
  cRun(x,d,{...cBase(T),x:pad,y:bot+60,w:W-pad*2,lw:0,style:"tiles",tileBg:"#fff",gap:40},1770);cThanks(x,T,1796);return cOut(c);};
 
 // 7 · ELEGANT DARK — dark card with a gold frame shaped like the photo and a centred headline
-CARD_LAYOUTS.elegant=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,d=cData(v);
+CARD_LAYOUTS.elegant=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
  let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,1920);
  x.strokeStyle=T.ac;x.lineWidth=3;x.beginPath();x.roundRect(34,34,W-68,1852,26);x.stroke();x.strokeStyle="rgba(255,255,255,.2)";x.lineWidth=1.5;x.beginPath();x.roundRect(52,52,W-104,1816,18);x.stroke();
  cBrand(x,T,W/2,146,54,T.ac,"center");x.fillStyle="rgba(255,255,255,.78)";x.font="600 20px Arial";x.textAlign="center";x.fillText("◆   CUSTOMER ORDER CARD   ◆",W/2,194);x.fillStyle="#fff";x.font="800 28px Arial";x.fillText(v.orderId||"",W/2,244);x.textAlign="left";
@@ -630,73 +635,394 @@ CARD_LAYOUTS.elegant=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),
  cRun(x,d,{...cBase(T),x:110,y:ny+88,w:W-220,lw:215,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1790);
  x.fillStyle=T.ac;x.font="800 20px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1850);x.textAlign="left";return cOut(c);};
 
+// ═══ v287: 23 NEW layouts — every one of the 30 designs now has its own structure (not just its own colours) ═══
+function cFullC(x,img,X,Y,W,H,clip){x.save();x.beginPath();clip(x);x.clip();
+ const t=document.createElement("canvas"),tw=Math.max(8,Math.round(W/28)),th=Math.max(8,Math.round(H/28));t.width=tw;t.height=th;const tx=t.getContext("2d");tx.imageSmoothingQuality="high";const cs=Math.max(tw/img.width,th/img.height);tx.drawImage(img,(tw-img.width*cs)/2,(th-img.height*cs)/2,img.width*cs,img.height*cs);
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(t,X,Y,W,H);x.fillStyle="rgba(255,255,255,.28)";x.fillRect(X,Y,W,H);
+ const s=Math.min(W/img.width,H/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
+function cBlur(x,img,X,Y,W,H){const t=document.createElement("canvas"),tw=Math.max(8,Math.round(W/28)),th=Math.max(8,Math.round(H/28));t.width=tw;t.height=th;const tx=t.getContext("2d");tx.imageSmoothingQuality="high";const cs=Math.max(tw/img.width,th/img.height);tx.drawImage(img,(tw-img.width*cs)/2,(th-img.height*cs)/2,img.width*cs,img.height*cs);x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(t,X,Y,W,H);}
+const cTx=(x,t,X,Y,font,color,al)=>{x.font=font;x.fillStyle=color;x.textAlign=al||"left";x.fillText(t,X,Y);x.textAlign="left";};
+const cSerif=(w,px)=>`${w} ${px}px Georgia, "Times New Roman", serif`;
+function cName(x,name,maxW,wt,px,fam){while(px>26){x.font=`${wt} ${px}px ${fam||"Arial"}`;if(x.measureText(name).width<=maxW)break;px-=2;}x.font=`${wt} ${px}px ${fam||"Arial"}`;return px;}
+function cBar(x,id,X,Y,Wd,h,col){x.fillStyle=col;id=String(id||"ORDER");let bx=X,i=0;while(bx<X+Wd-6){const w=1+((id.charCodeAt(i%id.length)+i*7)%4);x.fillRect(bx,Y,w*2,h);bx+=w*2+3;i++;}}
+function cK(fn,o,bottom,min){const h=fn({...o,k:1},false)-o.y,k=Math.max(min||.6,Math.min(1,(bottom-o.y)/Math.max(1,h)));return fn({...o,k},true);}
+// stacked rows (small label over value) with section titles
+function cStack(x,secs,o,draw){let y=o.y;const k=o.k||1,vf=(o.vf||24)*k;
+ for(const [t,rows] of secs){
+  if(t){if(draw){x.fillStyle=o.hc;x.font=`800 ${21*k}px Arial`;x.textAlign="left";x.fillText(t.toUpperCase(),o.x,y);x.fillStyle=o.ac;x.fillRect(o.x,y+10*k,56,4);}y+=42*k;}
+  for(const [lab,val] of rows){x.font=`700 ${vf}px Arial`;const ls=cWrap(x,val,o.w);
+   if(draw){x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${15*k}px Arial`;x.fillText(lab.toUpperCase(),o.x,y);x.fillStyle=o.vc;x.font=`700 ${vf}px Arial`;ls.forEach((s,i)=>x.fillText(s,o.x,y+27*k+i*29*k));}
+   y+=27*k+(ls.length-1)*29*k+34*k;}
+  y+=(o.gap||14)*k;}
+ return y;}
+// label left, value right
+function cKV(x,rows,o,draw){let y=o.y;const k=o.k||1,vf=(o.vf||22)*k,lf=(o.lf||18)*k,lh=29*k,st=(o.step||36)*k;
+ for(const [lab,val] of rows){x.font=`600 ${vf}px Arial`;const ls=cWrap(x,val,o.w-o.lw);
+  if(draw){x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${lf}px Arial`;x.fillText(lab.toUpperCase(),o.x,y);x.fillStyle=o.vc;x.font=`600 ${vf}px Arial`;ls.forEach((s,i)=>x.fillText(s,o.x+o.lw,y+i*lh));
+   if(o.sep){x.strokeStyle=o.line;x.lineWidth=1;x.beginPath();x.moveTo(o.x,y+(ls.length-1)*lh+st*.38);x.lineTo(o.x+o.w,y+(ls.length-1)*lh+st*.38);x.stroke();}}
+  y+=(ls.length-1)*lh+st;}
+ return y;}
+function cTable(x,secs,o,draw){let y=o.y;const k=o.k||1,vf=22*k,lf=17*k,lh=29*k,pv=13*k;
+ for(const [t,rows] of secs){const hh=52*k;
+  if(draw){x.fillStyle=o.hb;x.fillRect(o.x,y,o.w,hh);x.fillStyle=o.hf;x.font=`800 ${21*k}px Arial`;x.textAlign="left";x.fillText(t.toUpperCase(),o.x+22,y+hh*.67);}
+  y+=hh;
+  rows.forEach(([lab,val],i)=>{x.font=`600 ${vf}px Arial`;const ls=cWrap(x,val,o.w-o.lw-40),rh=(ls.length-1)*lh+vf+pv*2;
+   if(draw){x.fillStyle=i%2?o.z2:o.z1;x.fillRect(o.x,y,o.w,rh);
+    if(o.grid){x.strokeStyle=o.gc;x.lineWidth=1.5;x.strokeRect(o.x,y,o.w,rh);x.beginPath();x.moveTo(o.x+o.lw,y);x.lineTo(o.x+o.lw,y+rh);x.stroke();}
+    x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${lf}px Arial`;x.fillText(lab.toUpperCase(),o.x+22,y+pv+vf*.85);x.fillStyle=o.vc;x.font=`600 ${vf}px Arial`;ls.forEach((s,j)=>x.fillText(s,o.x+o.lw+22,y+pv+vf*.85+j*lh));}
+   y+=rh;});
+  y+=(o.gap||22)*k;}
+ return y;}
+function cTime(x,secs,o,draw){let y=o.y;const k=o.k||1,vf=22*k,lh=29*k,st=36*k,x0=o.x+16,tx=o.x+62,top=y-8*k,dots=[];let last=top;
+ for(const [t,rows] of secs){dots.push(y-8*k);last=y-8*k;
+  if(draw){x.fillStyle=o.hc;x.font=`800 ${24*k}px Arial`;x.textAlign="left";x.fillText(t.toUpperCase(),tx,y);}
+  y+=44*k;
+  for(const [lab,val] of rows){x.font=`600 ${vf}px Arial`;const ls=cWrap(x,val,o.w-62-o.lw);
+   if(draw){x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${17*k}px Arial`;x.fillText(lab.toUpperCase(),tx,y);x.fillStyle=o.vc;x.font=`600 ${vf}px Arial`;ls.forEach((s,i)=>x.fillText(s,tx+o.lw,y+i*lh));}
+   y+=(ls.length-1)*lh+st;}
+  y+=22*k;}
+ if(draw){x.strokeStyle=o.ac;x.lineWidth=4;x.beginPath();x.moveTo(x0,top);x.lineTo(x0,last);x.stroke();dots.forEach(dy=>{x.fillStyle=o.ac;x.beginPath();x.arc(x0,dy,15*k,0,7);x.fill();x.fillStyle=o.dot;x.beginPath();x.arc(x0,dy,6*k,0,7);x.fill();});}
+ return y;}
+function cChips(x,secs,o,draw){let y=o.y;const k=o.k||1,vf=22*k,lf=14*k,h=78*k,g=12*k;
+ for(const [t,rows] of secs){
+  if(draw){x.fillStyle=o.hc;x.font=`800 ${21*k}px Arial`;x.textAlign="left";x.fillText(t.toUpperCase(),o.x,y);x.fillStyle=o.ac;x.fillRect(o.x,y+10*k,56,4);}
+  y+=44*k;let cx=o.x,rowH=0;
+  for(const [lab,val] of rows){x.font=`700 ${vf}px Arial`;let w=x.measureText(val).width;x.font=`800 ${lf}px Arial`;w=Math.max(w,x.measureText(lab.toUpperCase()).width)+44;let ls=[val];
+   if(w>o.w){x.font=`700 ${vf}px Arial`;ls=cWrap(x,val,o.w-44);w=o.w;}
+   const hh=h+(ls.length-1)*29*k;
+   if(cx>o.x&&cx+w>o.x+o.w+1){y+=rowH+g;cx=o.x;rowH=0;}
+   if(draw){x.fillStyle=o.cb;x.beginPath();x.roundRect(cx,y,w,hh,hh>h?22*k:hh/2);x.fill();x.strokeStyle=o.cs;x.lineWidth=2;x.stroke();x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${lf}px Arial`;x.fillText(lab.toUpperCase(),cx+22,y+27*k);x.fillStyle=o.vc;x.font=`700 ${vf}px Arial`;ls.forEach((s,i)=>x.fillText(s,cx+22,y+57*k+i*29*k));}
+   cx+=w+g;rowH=Math.max(rowH,hh);}
+  y+=rowH+g+16*k;}
+ return y;}
+function cTwoCols(x,secs,o,bottom){const gap=40,cw=(o.w-gap)/2,L=[secs[0]].filter(Boolean),R=secs.slice(1);
+ const run=(k,draw)=>Math.max(cStack(x,L,{...o,w:cw,k},draw),cStack(x,R,{...o,x:o.x+cw+gap,w:cw,k},draw));
+ const h=run(1,false)-o.y,k=Math.max(.6,Math.min(1,(bottom-o.y)/Math.max(1,h)));return run(k,true);}
+const cDark=(x,T,W)=>{x.fillStyle="#080c16";x.fillRect(0,0,W,1920);};
+
+// 8 · MINIMAL — white, serif, hairlines
+CARD_LAYOUTS.minimal=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle="#fbfaf6";x.fillRect(0,0,W,1920);x.strokeStyle=T.h2;x.lineWidth=2;x.strokeRect(34,34,W-68,1852);x.strokeStyle="#d9d2bf";x.lineWidth=1;x.strokeRect(46,46,W-92,1828);
+ cTx(x,"A M B A R   F U R N I T U R E",W/2,128,cSerif("700",32),T.h1,"center");cTx(x,"CUSTOMER ORDER CARD  ·  "+(v.orderId||""),W/2,168,"600 17px Arial","#8a7f69","center");x.fillStyle=T.h2;x.fillRect(W/2-40,196,80,3);
+ const b=cBox(img,700,540),fx=(W-b.w)/2;cFull(x,img,fx,240,b.w,b.h,2);x.strokeStyle="#d9d2bf";x.lineWidth=2;x.strokeRect(fx-14,226,b.w+28,b.h+28);
+ const nm=v.product||"Order",ny=240+b.h+100;cName(x,nm,W-200,"italic 700",56,'Georgia, "Times New Roman", serif');cTx(x,nm,W/2,ny,x.font,T.h1,"center");
+ cRun(x,d,{...cBase(T),x:120,y:ny+56,w:W-240,lw:200,style:"lines",right:true,line:"#e6e0d0",sep:true,hc:T.h2,lc:"#8a7f69",vc:"#1b1b1b"},1810);
+ cTx(x,"Thank you for choosing Ambar Furniture",W/2,1852,cSerif("italic 400",22),"#8a7f69","center");return cOut(c);};
+
+// 9 · FRAME — framed picture on a wall with a museum placard
+CARD_LAYOUTS.frame=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.pg);g.addColorStop(1,T.bd);x.fillStyle=g;x.fillRect(0,0,W,1920);
+ cTx(x,"AMBAR FURNITURE",W/2,88,"800 30px Arial",T.sec,"center");cTx(x,"CUSTOMER ORDER CARD",W/2,122,"600 17px Arial","#8a7f69","center");
+ const b=cBox(img,520,400),bw=26,mat=38,ow=b.w+2*(bw+mat),oh=b.h+2*(bw+mat),ox=(W-ow)/2,oy=236;
+ x.strokeStyle="#9a9484";x.lineWidth=2;x.beginPath();x.moveTo(W/2,176);x.lineTo(ox+40,oy+6);x.moveTo(W/2,176);x.lineTo(ox+ow-40,oy+6);x.stroke();x.fillStyle=T.h2;x.beginPath();x.arc(W/2,176,9,0,7);x.fill();
+ cShadow(x,()=>{const gg=x.createLinearGradient(ox,oy,ox+ow,oy+oh);gg.addColorStop(0,T.h2);gg.addColorStop(.5,T.h1);gg.addColorStop(1,T.h2);x.fillStyle=gg;rounded(x,ox,oy,ow,oh,8);},.35);
+ x.strokeStyle=T.ac;x.lineWidth=2;x.strokeRect(ox+8,oy+8,ow-16,oh-16);x.fillStyle="#f8f6f0";x.fillRect(ox+bw,oy+bw,ow-2*bw,oh-2*bw);x.strokeStyle="#e3ddcc";x.lineWidth=2;x.strokeRect(ox+bw+mat-6,oy+bw+mat-6,b.w+12,b.h+12);
+ cFull(x,img,ox+bw+mat,oy+bw+mat,b.w,b.h,0);
+ const py=oy+oh+40,pw=700,px=(W-pw)/2;cShadow(x,()=>{x.fillStyle="#fffdf8";rounded(x,px,py,pw,160,12);},.2);x.strokeStyle=T.h2;x.lineWidth=2;x.beginPath();x.roundRect(px+9,py+9,pw-18,142,6);x.stroke();
+ cName(x,v.product||"Order",pw-80,"700",42,'Georgia, "Times New Roman", serif');cTx(x,v.product||"Order",W/2,py+76,x.font,T.h1,"center");cTx(x,"ORDER  "+(v.orderId||"")+"   ·   AMBAR FURNITURE",W/2,py+118,"700 17px Arial","#8a7f69","center");
+ cTwoCols(x,d,{x:96,y:py+160+56,w:W-192,hc:T.sec,ac:T.h2,lc:"#8a7f69",vc:"#14211b",vf:22,gap:8},1840);return cOut(c);};
+
+// 10 · ARCH — arch-shaped photo, warm and soft
+CARD_LAYOUTS.arch=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.bd);g.addColorStop(1,T.pg);x.fillStyle=g;x.fillRect(0,0,W,1920);
+ x.globalAlpha=.4;x.fillStyle=T.ac;x.beginPath();x.arc(W/2,430,330,0,7);x.fill();x.globalAlpha=1;
+ cTx(x,"AMBAR FURNITURE",W/2,98,cSerif("700",34),T.sec,"center");cTx(x,"C U S T O M E R   O R D E R   C A R D",W/2,134,"600 16px Arial","#8a7f69","center");
+ const aw=540,ah=Math.round(Math.max(480,Math.min(600,aw*img.height/img.width))),ax=(W-aw)/2,ay=180;
+ const arch=o=>ctx=>{ctx.moveTo(ax-o,ay+ah+o);ctx.lineTo(ax-o,ay+aw/2);ctx.arc(ax+aw/2,ay+aw/2,aw/2+o,Math.PI,0);ctx.lineTo(ax+aw+o,ay+ah+o);ctx.closePath();};
+ x.strokeStyle=T.h2;x.lineWidth=3;x.beginPath();arch(24)(x);x.stroke();
+ cShadow(x,()=>{x.fillStyle="#fff";x.beginPath();arch(0)(x);x.fill();},.25);cFullC(x,img,ax,ay,aw,ah,arch(0));
+ const ny=ay+ah+96;cName(x,v.product||"Order",W-180,"700",54,'Georgia, "Times New Roman", serif');cTx(x,v.product||"Order",W/2,ny,x.font,T.h1,"center");
+ cTx(x,"ORDER  "+(v.orderId||""),W/2,ny+40,"700 20px Arial",T.h2,"center");x.fillStyle=T.h2;x.fillRect(W/2-45,ny+60,90,3);
+ cRun(x,d,{...cBase(T),x:150,y:ny+112,w:W-300,lw:200,style:"lines",right:true,line:"#d9d3c5",sep:true,hc:T.h2,lc:"#8a7f69"},1850);return cOut(c);};
+
+// 11 · GLASS — blurred photo background with a frosted info panel
+CARD_LAYOUTS.glass=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ cBlur(x,img,0,0,W,1920);x.fillStyle="rgba(8,14,12,.5)";x.fillRect(0,0,W,1920);
+ cBrand(x,T,64,98,44,"#fff");cTx(x,"CUSTOMER ORDER CARD",64,134,"600 20px Arial","rgba(255,255,255,.75)");cPill(x,v.orderId||"",W-64,52,"rgba(255,255,255,.18)","rgba(255,255,255,.5)","#fff");
+ const b=cBox(img,900,640),fx=(W-b.w)/2;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx-12,176,b.w+24,b.h+24,30);},.5);cFull(x,img,fx,188,b.w,b.h,20);
+ const py=188+b.h+56;x.fillStyle="rgba(255,255,255,.13)";rounded(x,40,py,W-80,1880-py,34);x.strokeStyle="rgba(255,255,255,.38)";x.lineWidth=2;x.beginPath();x.roundRect(40,py,W-80,1880-py,34);x.stroke();
+ x.fillStyle="#fff";cFit(x,v.product||"Order",W-160,800,52);x.fillText(v.product||"Order",80,py+78);x.fillStyle=T.ac;x.fillRect(80,py+98,90,5);
+ cRun(x,d,{...cBase(T),x:80,y:py+158,w:W-160,lw:230,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.62)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:20},1850);return cOut(c);};
+
+// 12 · POLAROID — tilted instant photo with tape on a dotted page
+CARD_LAYOUTS.polaroid=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);x.fillStyle="rgba(0,0,0,.06)";for(let i=0;i<W;i+=40)for(let j=0;j<1920;j+=40){x.beginPath();x.arc(i+20,j+20,2.2,0,7);x.fill();}
+ cBrand(x,T,W/2,96,44,T.sec,"center");cTx(x,"CUSTOMER ORDER CARD",W/2,130,"600 18px Arial","#8a7f69","center");
+ const b=cBox(img,640,520),pw=b.w+64,ph=b.h+64+120,cy=190+ph/2;
+ x.save();x.translate(W/2,cy);x.rotate(-.035);cShadow(x,()=>{x.fillStyle="#fff";x.fillRect(-pw/2,-ph/2,pw,ph);},.35);cFull(x,img,-pw/2+32,-ph/2+32,b.w,b.h,2);
+ cName(x,v.product||"Order",pw-60,"italic 700",44,'Georgia, "Times New Roman", serif');cTx(x,v.product||"Order",0,ph/2-52,x.font,T.sec,"center");
+ x.globalAlpha=.6;x.fillStyle=T.h2;x.save();x.translate(-pw/2+30,-ph/2+6);x.rotate(-.6);x.fillRect(-60,-20,120,40);x.restore();x.save();x.translate(pw/2-30,-ph/2+6);x.rotate(.6);x.fillRect(-60,-20,120,40);x.restore();x.globalAlpha=1;
+ x.restore();
+ x.fillStyle=T.h2;x.beginPath();x.arc(W-130,200,70,0,7);x.fill();cTx(x,"ORDER",W-130,192,"700 15px Arial","rgba(255,255,255,.8)","center");cTx(x,v.orderId||"",W-130,218,"800 20px Arial","#fff","center");
+ const y0=190+ph+60;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,56,y0,968,1850-y0,30);},.14);
+ cRun(x,d,{...cBase(T),x:100,y:y0+66,w:880,lw:230,style:"lines",right:true,line:"#e6e0d0",sep:true,hc:T.h2,gap:22},1820);return cOut(c);};
+
+// 13 · CIRCLE — round photo on a curved header
+CARD_LAYOUTS.circle=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
+ const g=x.createLinearGradient(0,0,W,520);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,380);x.quadraticCurveTo(W/2,520,0,380);x.closePath();x.fill();
+ cBrand(x,T,64,92,40);cPill(x,v.orderId||"",W-64,50,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ const D=500,cx=W/2,cyy=420;cShadow(x,()=>{x.fillStyle="#fff";x.beginPath();x.arc(cx,cyy,D/2+16,0,7);x.fill();},.3);x.strokeStyle=T.ac;x.lineWidth=6;x.beginPath();x.arc(cx,cyy,D/2+30,0,7);x.stroke();
+ cFullC(x,img,cx-D/2,cyy-D/2,D,D,ctx=>ctx.arc(cx,cyy,D/2,0,7));
+ const ny=cyy+D/2+96;x.fillStyle=T.sec;cFit(x,v.product||"Order",W-140,800,56);x.textAlign="center";x.fillText(v.product||"Order",W/2,ny);x.fillStyle=T.h2;x.fillRect(W/2-45,ny+22,90,5);x.textAlign="left";
+ cRun(x,d,{...cBase(T),x:56,y:ny+84,w:W-112,lw:240,style:"box",boxBg:"#fff",tabBg:T.h2,tabFg:"#fff",gap:20},1850);return cOut(c);};
+
+// 14 · STACK — layered paper sheets, photo bleeding to the top of the sheet
+CARD_LAYOUTS.stack=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
+ x.save();x.translate(W/2,960);x.rotate(.045);x.globalAlpha=.5;x.fillStyle=T.h2;x.beginPath();x.roundRect(-455,-860,910,1720,30);x.fill();x.restore();
+ x.save();x.translate(W/2,960);x.rotate(-.03);x.globalAlpha=.55;x.fillStyle="#fff";x.beginPath();x.roundRect(-465,-865,930,1730,30);x.fill();x.restore();
+ const X=60,Y=70,CW=960,CH=1780;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,X,Y,CW,CH,34);},.28);
+ const ph=Math.round(Math.max(420,Math.min(640,CW*img.height/img.width)));cFullC(x,img,X,Y,CW,ph,ctx=>ctx.roundRect(X,Y,CW,ph,[34,34,0,0]));
+ x.fillStyle=T.h1;x.beginPath();x.roundRect(X+30,Y+30,300,56,28);x.fill();cTx(x,"AMBAR FURNITURE",X+54,Y+67,"800 22px Arial",T.ac);
+ const bx=X+CW-110,by=Y+ph;cShadow(x,()=>{x.fillStyle=T.h2;x.beginPath();x.arc(bx,by,80,0,7);x.fill();},.3);x.strokeStyle=T.ac;x.lineWidth=4;x.beginPath();x.arc(bx,by,68,0,7);x.stroke();
+ cTx(x,"ORDER",bx,by-8,"700 14px Arial","rgba(255,255,255,.8)","center");cTx(x,v.orderId||"",bx,by+20,"800 20px Arial","#fff","center");
+ const ny=Y+ph+84;x.fillStyle=T.sec;cFit(x,v.product||"Order",CW-280,800,52);x.fillText(v.product||"Order",X+50,ny);x.fillStyle=T.h2;x.fillRect(X+50,ny+20,90,5);
+ cRun(x,d,{...cBase(T),x:X+50,y:ny+76,w:CW-100,lw:230,style:"lines",right:true,line:"#e6e0d0",sep:true,hc:T.h2,gap:20},Y+CH-40);return cOut(c);};
+
+// 15 · DIAGONAL — slanted header, photo and headline side by side
+CARD_LAYOUTS.diagonal=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=64,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
+ let g=x.createLinearGradient(0,0,W,600);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,610);x.lineTo(0,430);x.closePath();x.fill();
+ x.strokeStyle=T.ac;x.lineWidth=9;x.beginPath();x.moveTo(0,442);x.lineTo(W,622);x.stroke();
+ cBrand(x,T,pad,98,42);cPill(x,v.orderId||"",W-pad,50,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ const b=cBox(img,460,560),pw=b.w+24,ph=b.h+24,px=W-pad-pw,py=190;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,px,py,pw,ph,22);},.35);cFull(x,img,px+12,py+12,b.w,b.h,14);
+ cTx(x,"CUSTOMER ORDER CARD",pad,176,"700 20px Arial",T.ac);x.font="800 58px Arial";const ls=cWrap(x,v.product||"Order",px-pad-36).slice(0,4);x.fillStyle="#fff";ls.forEach((t,i)=>x.fillText(t,pad,262+i*68));
+ const ty=262+(ls.length-1)*68+34;x.fillStyle=T.ac;x.fillRect(pad,ty,100,7);
+ cRun(x,d,{...cBase(T),x:pad,y:Math.max(py+ph,ty)+80,w:W-pad*2,lw:240,style:"bar"},1770);cThanks(x,T,1796);return cOut(c);};
+
+// 16 · INVOICE — formal document with a grid table
+CARD_LAYOUTS.invoice=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=56,d=cData(v);
+ x.fillStyle="#fff";x.fillRect(0,0,W,1920);
+ cTx(x,"AMBAR FURNITURE",pad,104,"800 44px Arial",T.h1);cTx(x,"Custom furniture · Addis Ababa",pad,138,"600 19px Arial","#8a7f69");
+ cTx(x,"ORDER CARD",W-pad,98,"800 40px Arial",T.h2,"right");cTx(x,"No. "+(v.orderId||""),W-pad,134,"700 22px Arial","#555","right");
+ x.fillStyle=T.h1;x.fillRect(pad,170,W-pad*2,8);x.fillStyle=T.ac;x.fillRect(pad,178,W-pad*2,3);
+ const b=cBox(img,400,400);x.strokeStyle="#d6cfbd";x.lineWidth=2;x.strokeRect(pad,214,b.w+16,b.h+16);cFull(x,img,pad+8,222,b.w,b.h,0);
+ const rx=pad+b.w+16+44,rw=W-pad-rx;cTx(x,"ITEM",rx,244,"800 16px Arial","#8a7f69");x.font="800 44px Arial";const nl=cWrap(x,v.product||"Order",rw).slice(0,3);x.fillStyle=T.h1;nl.forEach((t,i)=>x.fillText(t,rx,296+i*52));
+ let ry=296+(nl.length-1)*52+50;const meta=[["Ordered for",v.customerName],["Order date",v.orderDate],["Delivery",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):""].filter(Boolean).join(" · ")]];
+ for(const [l,val] of meta){if(!String(val||"").trim())continue;cTx(x,l.toUpperCase(),rx,ry,"800 15px Arial","#8a7f69");x.font="700 24px Arial";cWrap(x,val,rw).slice(0,2).forEach((t,i)=>{x.fillStyle="#14211b";x.fillText(t,rx,ry+28+i*28);});ry+=76;}
+ const yy=Math.max(214+b.h+16,ry)+40;
+ cK((oo,dr)=>cTable(x,d,oo,dr),{x:pad,y:yy,w:W-pad*2,lw:270,hb:T.h1,hf:T.ac,z1:"#fff",z2:"#faf8f3",gc:"#d6cfbd",grid:true,lc:"#8a7f69",vc:"#14211b",gap:20},1830);
+ cTx(x,"THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1874,"800 18px Arial",T.h2,"center");return cOut(c);};
+
+// 17 · DASHBOARD — app-style: photo card + separate info cards in two columns
+CARD_LAYOUTS.dashboard=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);x.fillStyle="#fff";x.fillRect(0,0,W,132);x.fillStyle=T.h2;x.fillRect(0,128,W,5);
+ cBrand(x,T,56,84,40,T.h1);cPill(x,v.orderId||"",W-56,36,T.h2,null,"#fff");
+ const b=cBox(img,928,560),ch=b.h+40;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,56,164,968,ch,26);},.14);cFull(x,img,56+20+(928-b.w)/2,184,b.w,b.h,18);
+ let y=164+ch+70;x.fillStyle=T.sec;cFit(x,v.product||"Order",968,800,54);x.fillText(v.product||"Order",56,y);y+=34;
+ const gap=24,cw=472,so={hc:T.sec,ac:T.h2,lc:"#8a7f69",vc:"#14211b",vf:22,gap:6};
+ const hOf=(s,k)=>cStack(x,[s],{...so,k,x:0,y:0,w:cw-52},false)+40,R=d.slice(1),avail=1850-y;
+ const need=k=>Math.max(hOf(d[0],k),R.reduce((a,s)=>a+hOf(s,k)+gap,-gap));let k=1;while(k>.6&&need(k)>avail)k-=.03;
+ const card=(s,X,Y)=>{const h=hOf(s,k);cShadow(x,()=>{x.fillStyle="#fff";rounded(x,X,Y,cw,h,22);},.12);cStack(x,[s],{...so,k,x:X+26,y:Y+40},true);return h;};
+ card(d[0],56,y);let Y=y;R.forEach(s=>{Y+=card(s,56+cw+gap,Y)+gap;});return cOut(c);};
+
+// 18 · TICKET — boarding-pass style with a tear-off stub
+CARD_LAYOUTS.ticket=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.h1;x.fillRect(0,0,W,1920);
+ const X=70,Y=70,TW=940,TH=1780;const b=cBox(img,820,380),tear=190+b.h+190;
+ cShadow(x,()=>{x.fillStyle="#fffefa";rounded(x,X,Y,TW,TH,36);},.5);
+ x.save();x.beginPath();x.roundRect(X,Y,TW,TH,36);x.clip();const g=x.createLinearGradient(X,Y,X+TW,Y+130);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(X,Y,TW,130);x.fillStyle=T.ac;x.fillRect(X,Y+126,TW,5);x.restore();
+ cBrand(x,T,X+44,Y+80,40);cTx(x,"ORDER TICKET",X+TW-44,Y+52,"700 18px Arial","rgba(255,255,255,.75)","right");cTx(x,"No. "+(v.orderId||""),X+TW-44,Y+98,"800 30px Arial","#fff","right");
+ cFull(x,img,X+60,Y+160,b.w,b.h,18);x.fillStyle=T.sec;cFit(x,v.product||"Order",TW-120,800,50);x.fillText(v.product||"Order",X+60,Y+160+b.h+68);
+ cTx(x,"CUSTOMER ORDER CARD",X+60,Y+160+b.h+104,"700 17px Arial","#8a7f69");
+ const ty=Y+160+b.h+140;x.fillStyle=T.h1;x.beginPath();x.arc(X,ty,36,0,7);x.fill();x.beginPath();x.arc(X+TW,ty,36,0,7);x.fill();
+ x.strokeStyle="#cfc8b8";x.lineWidth=3;x.setLineDash([14,10]);x.beginPath();x.moveTo(X+50,ty);x.lineTo(X+TW-50,ty);x.stroke();x.setLineDash([]);
+ cRun(x,d,{...cBase(T),x:X+60,y:ty+78,w:TW-120,lw:230,style:"lines",right:true,line:"#e6e0d0",sep:true,hc:T.h2,gap:18},Y+TH-190);
+ cBar(x,v.orderId||"ORDER",X+150,Y+TH-150,TW-300,70,T.h1);cTx(x,"THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,Y+TH-40,"800 17px Arial","#8a7f69","center");return cOut(c);};
+
+// 19 · SIDEBAR — coloured vertical side band, content on the right
+CARD_LAYOUTS.sidebar=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,300,1920);x.fillStyle=T.ac;x.fillRect(300,0,8,1920);
+ x.save();x.translate(150,1800);x.rotate(-Math.PI/2);x.fillStyle=T.ac;x.font="800 60px Arial";x.fillText("AMBAR FURNITURE",0,-12);x.fillStyle="rgba(255,255,255,.7)";x.font="600 22px Arial";x.fillText("CUSTOMER ORDER CARD",0,28);x.restore();
+ x.fillStyle="rgba(255,255,255,.14)";rounded(x,40,60,220,74,37);cTx(x,v.orderId||"",150,108,"800 28px Arial","#fff","center");
+ const RX=350,RW=680,b=cBox(img,RW-24,560);cShadow(x,()=>{x.fillStyle="#fff";rounded(x,RX,64,b.w+24,b.h+24,22);},.2);cFull(x,img,RX+12,76,b.w,b.h,14);
+ x.font="800 52px Arial";const ls=cWrap(x,v.product||"Order",RW).slice(0,2);x.fillStyle=T.sec;const ny=64+b.h+24+78;ls.forEach((t,i)=>x.fillText(t,RX,ny+i*60));const ay=ny+(ls.length-1)*60+26;x.fillStyle=T.ac;x.fillRect(RX,ay,100,7);
+ cRun(x,d,{...cBase(T),x:RX,y:ay+66,w:RW,lw:190,style:"bar"},1850);return cOut(c);};
+
+// 20 · RIGHT PHOTO — info on the left, tall photo column on the right
+CARD_LAYOUTS.rightphoto=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,W,150);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,150);x.fillStyle=T.ac;x.fillRect(0,146,W,5);
+ cBrand(x,T,56,88,42);cTx(x,"CUSTOMER ORDER CARD",W-56,70,"600 19px Arial","rgba(255,255,255,.8)","right");cTx(x,v.orderId||"",W-56,112,"800 30px Arial","#fff","right");
+ const b=cBox(img,420,840),RX=W-56-b.w-24;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,RX,200,b.w+24,b.h+24,24);},.22);cFull(x,img,RX+12,212,b.w,b.h,16);
+ const ny=200+b.h+24+36;x.font="800 38px Arial";const ls=cWrap(x,v.product||"Order",b.w-20).slice(0,3),nh=ls.length*46+36;x.fillStyle=T.h1;rounded(x,RX,ny,b.w+24,nh,18);x.fillStyle=T.ac;ls.forEach((t,i)=>x.fillText(t,RX+22,ny+52+i*46));
+ cK((oo,dr)=>cStack(x,d,oo,dr),{x:56,y:232,w:RX-56-44,hc:T.sec,ac:T.h2,lc:"#8a7f69",vc:"#14211b",vf:23,gap:16},1850);return cOut(c);};
+
+// 21 · TIMELINE — vertical line with a dot for each step
+CARD_LAYOUTS.timeline=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,W,130);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,130);
+ cBrand(x,T,56,82,40);cPill(x,v.orderId||"",W-56,34,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ const b=cBox(img,900,520),fx=(W-b.w)/2;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx-10,168,b.w+20,b.h+20,26);},.2);cFull(x,img,fx,178,b.w,b.h,18);
+ x.font="800 34px Arial";const nm=v.product||"Order",nw=x.measureText(nm).width+48;x.fillStyle=T.h1;x.beginPath();x.roundRect(fx+24,178+b.h-76,nw,52,26);x.fill();cTx(x,nm,fx+48,178+b.h-40,"800 34px Arial",T.ac);
+ cK((oo,dr)=>cTime(x,d,oo,dr),{x:90,y:178+b.h+96,w:900,lw:210,hc:T.sec,lc:"#8a7f69",vc:"#14211b",ac:T.h2,dot:"#fff"},1850);return cOut(c);};
+
+// 22 · SIDE TABS — each section is a white block with a coloured side tab
+CARD_LAYOUTS.sidetabs=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,W,130);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,130);x.fillStyle=T.ac;x.fillRect(0,126,W,5);
+ cBrand(x,T,56,82,40);cPill(x,v.orderId||"",W-56,34,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ const b=cBox(img,968,480),fx=(W-b.w)/2;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx-10,164,b.w+20,b.h+20,24);},.18);cFull(x,img,fx,174,b.w,b.h,16);
+ let y=164+b.h+20+66;x.fillStyle=T.sec;cFit(x,v.product||"Order",968,800,50);x.fillText(v.product||"Order",56,y);y+=34;
+ const kv={x:0,w:780,lw:230,lc:"#8a7f69",vc:"#14211b",sep:true,line:"#ece6d6"},hOf=(s,k)=>cKV(x,s[1],{...kv,k,y:0},false)+22*k+8,avail=1850-y,gap=22;
+ const need=k=>d.reduce((a,s)=>a+hOf(s,k)+gap,-gap);let k=1;while(k>.6&&need(k)>avail)k-=.03;
+ const cols=[T.h1,T.h2,T.sec];d.forEach((s,i)=>{const h=Math.max(hOf(s,k),150);
+  cShadow(x,()=>{x.fillStyle="#fff";rounded(x,150,y,874,h,20);},.1);x.fillStyle=cols[i%3];x.beginPath();x.roundRect(56,y,84,h,[20,6,6,20]);x.fill();
+  x.save();x.translate(56+42,y+h/2);x.rotate(-Math.PI/2);cTx(x,s[0].toUpperCase(),0,8,"800 "+Math.round(22*Math.min(1,k+.1))+"px Arial",T.ac,"center");x.restore();
+  cKV(x,s[1],{...kv,k,x:190,y:y+46*k},true);y+=h+gap;});return cOut(c);};
+
+// 23 · CHIPS — information as rounded chips
+CARD_LAYOUTS.chips=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);cBrand(x,T,56,92,42,T.h1);cPill(x,v.orderId||"",W-56,44,T.h2,null,"#fff");cTx(x,"CUSTOMER ORDER CARD",56,128,"600 18px Arial","#8a7f69");
+ const b=cBox(img,968,520);cShadow(x,()=>{x.fillStyle="#fff";rounded(x,56,164,968,b.h+24,34);},.16);cFull(x,img,56+12+(944-b.w)/2,176,b.w,b.h,26);
+ let y=164+b.h+24+72;x.fillStyle=T.sec;cFit(x,v.product||"Order",968,800,54);x.fillText(v.product||"Order",56,y);y+=40;
+ cK((oo,dr)=>cChips(x,d,oo,dr),{x:56,y,w:968,hc:T.sec,ac:T.h2,cb:"#fff",cs:"#e2dccb",lc:"#8a7f69",vc:T.sec},1860);return cOut(c);};
+
+// 24 · CALENDAR — the delivery date is the star
+CARD_LAYOUTS.calendar=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=56,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,W,130);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,130);x.fillStyle=T.ac;x.fillRect(0,126,W,5);
+ cBrand(x,T,pad,82,40);cPill(x,v.orderId||"",W-pad,34,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ const b=cBox(img,968,440);cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,164,968,b.h+24,26);},.18);cFull(x,img,pad+12+(944-b.w)/2,176,b.w,b.h,18);
+ const cy=164+b.h+24+44,dt=new Date(v.deliveryDate),ok=!isNaN(dt),mon=ok?dt.toLocaleString("en",{month:"short"}).toUpperCase():"DELIVERY",day=ok?String(dt.getDate()):"—",wd=ok?dt.toLocaleString("en",{weekday:"long"}):(v.deliveryDate||"");
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,cy,250,270,26);},.2);x.save();x.beginPath();x.roundRect(pad,cy,250,270,26);x.clip();x.fillStyle=T.h2;x.fillRect(pad,cy,250,76);x.restore();
+ cTx(x,mon,pad+125,cy+52,"800 36px Arial","#fff","center");cTx(x,day,pad+125,cy+182,"800 112px Arial",T.sec,"center");cTx(x,wd,pad+125,cy+240,"700 22px Arial","#8a7f69","center");
+ const rx=pad+250+40,rw=W-pad-rx;cTx(x,"DELIVERY",rx,cy+30,"800 17px Arial","#8a7f69");cTx(x,window.fmt12?window.fmt12(v.deliveryTime)||"Time to be confirmed":"",rx,cy+78,"800 46px Arial",T.h2);
+ x.fillStyle=T.sec;cFit(x,v.product||"Order",rw,800,44);x.fillText(v.product||"Order",rx,cy+150);
+ cTx(x,[v.customerName,v.phone].filter(Boolean).join("  ·  "),rx,cy+196,"600 24px Arial","#14211b");cTx(x,v.location||"",rx,cy+234,"600 22px Arial","#8a7f69");
+ cRun(x,d,{...cBase(T),x:pad,y:cy+270+66,w:W-pad*2,lw:240,style:"bar"},1770);cThanks(x,T,1796);return cOut(c);};
+
+// 25 · NEON — dark, glowing outlines
+CARD_LAYOUTS.neon=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ cDark(x,T,W);x.strokeStyle="rgba(255,255,255,.045)";x.lineWidth=1;for(let i=0;i<=W;i+=60){x.beginPath();x.moveTo(i,0);x.lineTo(i,1920);x.stroke();}for(let j=0;j<=1920;j+=60){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke();}
+ const glow=(fn,b)=>{x.save();x.shadowColor=T.ac;x.shadowBlur=b||24;fn();x.restore();};
+ glow(()=>cTx(x,"AMBAR FURNITURE",56,96,"800 44px Arial",T.ac));cTx(x,"CUSTOMER ORDER CARD",56,132,"600 18px Arial","rgba(255,255,255,.6)");
+ glow(()=>{x.strokeStyle=T.ac;x.lineWidth=3;x.beginPath();x.roundRect(W-300,50,244,68,34);x.stroke();},16);cTx(x,v.orderId||"",W-178,95,"800 28px Arial","#fff","center");
+ const b=cBox(img,900,520),fx=(W-b.w)/2;glow(()=>{x.strokeStyle=T.ac;x.lineWidth=4;x.beginPath();x.roundRect(fx-12,176,b.w+24,b.h+24,26);x.stroke();},34);cFull(x,img,fx,188,b.w,b.h,16);
+ const ny=188+b.h+84;x.save();x.shadowColor=T.ac;x.shadowBlur=18;x.fillStyle="#fff";cFit(x,v.product||"Order",W-112,800,54);x.fillText(v.product||"Order",56,ny);x.restore();
+ cRun(x,d,{...cBase(T),x:56,y:ny+44,w:W-112,lw:240,style:"box",boxBg:"rgba(255,255,255,.06)",tabBg:T.ac,tabFg:"#080c16",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",gap:18},1850);return cOut(c);};
+
+// 26 · BOLD — giant outlined number and a hard-edged photo
+CARD_LAYOUTS.bold=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=64,d=cData(v);
+ let g=x.createLinearGradient(0,0,W,1920);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,1920);
+ const num=String(v.orderId||"").split("-")[0]||"0000";x.font="800 340px Arial";x.lineWidth=3;x.strokeStyle="rgba(255,255,255,.16)";x.textAlign="left";x.strokeText(num,pad-8,380);
+ cBrand(x,T,pad,100,38);cTx(x,"CUSTOMER ORDER CARD  ·  "+(v.orderId||""),pad,136,"600 19px Arial","rgba(255,255,255,.7)");
+ const b=cBox(img,560,600),py=330;x.fillStyle=T.ac;x.fillRect(pad+20,py+20,b.w,b.h);cFull(x,img,pad,py,b.w,b.h,0);
+ const rx=pad+b.w+60,rw=W-pad-rx;x.font="800 48px Arial";const ls=cWrap(x,v.product||"Order",rw).slice(0,6);x.fillStyle="#fff";ls.forEach((t,i)=>x.fillText(t,rx,py+60+i*58));x.fillStyle=T.ac;x.fillRect(rx,py+60+(ls.length-1)*58+30,80,8);
+ cRun(x,d,{...cBase(T),x:pad,y:py+b.h+110,w:W-pad*2,lw:240,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1850);return cOut(c);};
+
+// 27 · RIBBON — folded ribbon banner with the product name, zebra table
+CARD_LAYOUTS.ribbon=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);cTx(x,"AMBAR FURNITURE  ·  CUSTOMER ORDER CARD",W/2,70,"800 20px Arial",T.sec,"center");
+ const ry=104,rh=130;x.fillStyle=T.h1;x.beginPath();x.moveTo(20,ry+30);x.lineTo(110,ry+30);x.lineTo(110,ry+rh+30);x.lineTo(20,ry+rh+30);x.lineTo(60,ry+rh/2+30);x.closePath();x.fill();x.beginPath();x.moveTo(W-20,ry+30);x.lineTo(W-110,ry+30);x.lineTo(W-110,ry+rh+30);x.lineTo(W-20,ry+rh+30);x.lineTo(W-60,ry+rh/2+30);x.closePath();x.fill();
+ x.fillStyle="rgba(0,0,0,.35)";x.beginPath();x.moveTo(110,ry+rh);x.lineTo(110,ry+rh+30);x.lineTo(160,ry+rh);x.fill();x.beginPath();x.moveTo(W-110,ry+rh);x.lineTo(W-110,ry+rh+30);x.lineTo(W-160,ry+rh);x.fill();
+ let g=x.createLinearGradient(60,0,W-60,0);g.addColorStop(0,T.h1);g.addColorStop(.5,T.h2);g.addColorStop(1,T.h1);cShadow(x,()=>{x.fillStyle=g;x.fillRect(110,ry,W-220,rh);},.3);
+ x.fillStyle="#fff";cFit(x,v.product||"Order",W-340,800,56);x.textAlign="center";x.fillText(v.product||"Order",W/2,ry+rh/2+20);x.textAlign="left";
+ const b=cBox(img,860,370),fx=(W-b.w)/2,py=ry+rh+70;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx-12,py,b.w+24,b.h+24,18);},.22);cFull(x,img,fx,py+12,b.w,b.h,10);
+ x.save();x.translate(fx-12,py+30);x.rotate(-.12);x.fillStyle=T.ac;x.beginPath();x.roundRect(-20,-24,230,48,8);x.fill();cTx(x,"ORDER "+(v.orderId||""),95,8,"800 20px Arial",T.h1,"center");x.restore();
+ cK((oo,dr)=>cTable(x,d,oo,dr),{x:56,y:py+b.h+24+54,w:968,lw:260,hb:T.h2,hf:"#fff",z1:"#fff",z2:T.pg,lc:"#8a7f69",vc:"#14211b",gap:20},1850);return cOut(c);};
+
+// 28 · COLOR BLOCKS — big colour block with headline, photo overlapping the edge
+CARD_LAYOUTS.blocks=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=64,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);let g=x.createLinearGradient(0,0,W,900);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,760);
+ x.globalAlpha=.14;x.fillStyle=T.ac;x.beginPath();x.arc(W-120,160,300,0,7);x.fill();x.globalAlpha=1;
+ cBrand(x,T,pad,98,38);cPill(x,v.orderId||"",W-pad,50,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");cTx(x,"CUSTOMER ORDER CARD",pad,150,"600 19px Arial","rgba(255,255,255,.7)");
+ x.font="800 84px Arial";let ls=cWrap(x,v.product||"Order",W-pad*2);if(ls.length>3){x.font="800 64px Arial";ls=cWrap(x,v.product||"Order",W-pad*2).slice(0,3);}x.fillStyle="#fff";const fs=parseInt(x.font.match(/(\d+)px/)[1]);ls.slice(0,3).forEach((t,i)=>x.fillText(t,pad,300+i*(fs+12)));
+ const ay=300+(Math.min(ls.length,3)-1)*(fs+12)+36;x.fillStyle=T.ac;x.fillRect(pad,ay,120,8);
+ const b=cBox(img,540,430),py=Math.max(ay+70,430),pw=b.w+28,px=W-pad-pw;cShadow(x,()=>{x.fillStyle="#fff";rounded(x,px,py,pw,b.h+28,26);},.4);cFull(x,img,px+14,py+14,b.w,b.h,18);
+ const fx=pad,fw=px-pad-36;let fy=py+60;for(const [l,val] of [["Ordered for",v.customerName],["Phone",v.phone],["Delivery",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):""].filter(Boolean).join(" · ")]]){if(!String(val||"").trim())continue;cTx(x,l.toUpperCase(),fx,fy,"800 16px Arial",T.ac);x.font="700 27px Arial";cWrap(x,val,fw).slice(0,2).forEach((t,i)=>{x.fillStyle="#fff";x.fillText(t,fx,fy+34+i*32);});fy+=104;}
+ cRun(x,d,{...cBase(T),x:pad,y:Math.max(py+b.h+28,760)+66,w:W-pad*2,lw:240,style:"bar"},1850);return cOut(c);};
+
+// 29 · WAVE — waves, round photo and a quick-facts band
+CARD_LAYOUTS.wave=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,pad=56,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
+ const wave=(y0,amp,ph)=>{for(let i=0;i<=W;i+=12)x.lineTo(i,y0+amp*Math.sin(i/W*Math.PI*2+ph));};
+ cBrand(x,T,pad,98,38,T.h1);cTx(x,"CUSTOMER ORDER CARD",pad,132,"600 18px Arial","#8a7f69");
+ x.font="800 56px Arial";const ls=cWrap(x,v.product||"Order",460).slice(0,4);x.fillStyle=T.sec;ls.forEach((t,i)=>x.fillText(t,pad,250+i*66));
+ x.fillStyle=T.h2;x.beginPath();x.roundRect(pad,250+(ls.length-1)*66+36,230,56,28);x.fill();cTx(x,"No. "+(v.orderId||""),pad+115,250+(ls.length-1)*66+74,"800 24px Arial","#fff","center");
+ const D=400,cx=W-pad-D/2-10,cyy=330;cShadow(x,()=>{x.fillStyle="#fff";x.beginPath();x.arc(cx,cyy,D/2+14,0,7);x.fill();},.25);cFullC(x,img,cx-D/2,cyy-D/2,D,D,ctx=>ctx.arc(cx,cyy,D/2,0,7));
+ let g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.beginPath();x.moveTo(0,640);wave(640,26,0);x.lineTo(W,830);for(let i=W;i>=0;i-=12)x.lineTo(i,830+26*Math.sin(i/W*Math.PI*2+1.4));x.closePath();x.fill();
+ const facts=[["Ordered for",v.customerName],["Order date",v.orderDate],["Delivery",v.deliveryDate]].filter(f=>String(f[1]||"").trim()),fw=(W-pad*2)/Math.max(1,facts.length);
+ facts.forEach(([l,val],i)=>{const fx=pad+i*fw;cTx(x,l.toUpperCase(),fx,712,"800 15px Arial",T.ac);x.font="700 26px Arial";cWrap(x,val,fw-20).slice(0,2).forEach((t,j)=>{x.fillStyle="#fff";x.fillText(t,fx,748+j*30);});});
+ cTwoCols(x,d,{x:pad,y:920,w:W-pad*2,hc:T.sec,ac:T.h2,lc:"#8a7f69",vc:"#14211b",vf:22,gap:8},1780);
+ x.fillStyle=T.h1;x.beginPath();x.moveTo(0,1850);wave(1850,14,.6);x.lineTo(W,1920);x.lineTo(0,1920);x.closePath();x.fill();cTx(x,"THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1896,"800 18px Arial",T.ac,"center");return cOut(c);};
+
+// 30 · TAG — hang-tag with a hole and string
+CARD_LAYOUTS.tag=async(v,file,dz)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(dz),W=1080,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);const X0=120,X1=960,Y0=190,Y1=1860,ch=96;
+ const shape=ctx=>{ctx.moveTo(X0+ch,Y0);ctx.lineTo(X1-ch,Y0);ctx.lineTo(X1,Y0+ch);ctx.lineTo(X1,Y1-30);ctx.quadraticCurveTo(X1,Y1,X1-30,Y1);ctx.lineTo(X0+30,Y1);ctx.quadraticCurveTo(X0,Y1,X0,Y1-30);ctx.lineTo(X0,Y0+ch);ctx.closePath();};
+ x.strokeStyle=T.h2;x.lineWidth=8;x.lineCap="round";x.beginPath();x.moveTo(W/2,Y0+64);x.bezierCurveTo(W/2-10,Y0-90,W/2+200,Y0-40,W/2+300,30);x.stroke();x.lineCap="butt";
+ cShadow(x,()=>{x.fillStyle="#fffefa";x.beginPath();shape(x);x.fill();},.3);
+ x.save();x.beginPath();shape(x);x.clip();let g=x.createLinearGradient(X0,Y0,X1,Y0+300);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(X0,Y0,X1-X0,290);x.fillStyle=T.ac;x.fillRect(X0,Y0+286,X1-X0,6);x.restore();
+ x.fillStyle=T.pg;x.beginPath();x.arc(W/2,Y0+64,30,0,7);x.fill();x.strokeStyle="rgba(0,0,0,.25)";x.lineWidth=3;x.stroke();
+ cBrand(x,T,W/2,Y0+170,44,T.ac,"center");cTx(x,"CUSTOMER ORDER TAG  ·  "+(v.orderId||""),W/2,Y0+218,"700 19px Arial","rgba(255,255,255,.78)","center");
+ const b=cBox(img,600,340),fx=(W-b.w)/2;cFull(x,img,fx,Y0+330,b.w,b.h,14);x.strokeStyle="#e0dacd";x.lineWidth=2;x.beginPath();x.roundRect(fx-8,Y0+322,b.w+16,b.h+16,18);x.stroke();
+ const ny=Y0+330+b.h+80;x.fillStyle=T.sec;cFit(x,v.product||"Order",X1-X0-100,800,48);x.textAlign="center";x.fillText(v.product||"Order",W/2,ny);x.textAlign="left";
+ cRun(x,d,{...cBase(T),x:X0+60,y:ny+64,w:X1-X0-120,lw:210,style:"lines",right:true,line:"#e6e0d0",sep:true,hc:T.h2,gap:18},Y1-120);
+ cBar(x,v.orderId||"ORDER",X0+160,Y1-96,X1-X0-320,52,T.h1);return cOut(c);};
+
 // v282: 10 ready-made card DESIGNS (each = a layout + its colours). One chooser, small preview that updates when the design changes.
 const CARD_DESIGNS=[
- ["d1","basic","hq0"],
- ["d2","hero","lux2"],
- ["d3","boxes","pre1"],
- ["d4","magazine","hq1"],
- ["d5","receipt","bud1"],
- ["d6","tiles","aff2"],
- ["d7","elegant","lux1"],
- ["d8","boxes","bud1"],
- ["d9","hero","pre2"],
- ["d10","magazine","bud2"],
- ["d11","elegant","lux3"],
- ["d12","hero","lux4"],
- ["d13","magazine","lux5"],
- ["d14","elegant","lux6"],
- ["d15","elegant","pre3"],
- ["d16","magazine","pre4"],
- ["d17","tiles","pre5"],
- ["d18","receipt","pre6"],
- ["d19","boxes","hq2"],
- ["d20","receipt","hq3"],
- ["d21","hero","hq4"],
- ["d22","tiles","hq5"],
- ["d23","tiles","bud3"],
- ["d24","hero","bud4"],
- ["d25","boxes","bud5"],
- ["d26","basic","aff1"],
- ["d27","boxes","aff3"],
- ["d28","magazine","aff4"],
- ["d29","receipt","aff5"],
- ["d30","hero","aff6"]
-].map(([id,lay,th])=>{const g=CARD_LEVELS.find(([,l])=>l.some(t=>t[0]===th)),tn=g[1].find(t=>t[0]===th)[1],ln=({basic:"Classic",hero:"Hero",boxes:"Boxes",magazine:"Magazine",receipt:"Receipt",tiles:"Tiles",elegant:"Elegant"})[lay];return [id,id.slice(1)+" · "+ln+" · "+tn,lay,th,g[0],ln,tn];});
+ ["d1","basic","hq0","✨ Classic & Elegant"],
+ ["d7","elegant","lux1","✨ Classic & Elegant"],
+ ["d4","magazine","hq1","✨ Classic & Elegant"],
+ ["d8","minimal","aff1","✨ Classic & Elegant"],
+ ["d9","frame","hq3","✨ Classic & Elegant"],
+ ["d10","arch","lux3","✨ Classic & Elegant"],
+ ["d2","hero","lux2","🖼 Photo first"],
+ ["d11","glass","pre6","🖼 Photo first"],
+ ["d12","polaroid","aff4","🖼 Photo first"],
+ ["d13","circle","pre3","🖼 Photo first"],
+ ["d14","stack","aff5","🖼 Photo first"],
+ ["d15","diagonal","bud5","🖼 Photo first"],
+ ["d3","boxes","pre1","📋 Clear & structured"],
+ ["d6","tiles","aff2","📋 Clear & structured"],
+ ["d5","receipt","bud1","📋 Clear & structured"],
+ ["d16","invoice","hq0","📋 Clear & structured"],
+ ["d17","dashboard","pre5","📋 Clear & structured"],
+ ["d18","ticket","lux5","📋 Clear & structured"],
+ ["d19","sidebar","hq4","🧭 Modern layouts"],
+ ["d20","rightphoto","hq5","🧭 Modern layouts"],
+ ["d21","timeline","aff3","🧭 Modern layouts"],
+ ["d22","sidetabs","bud2","🧭 Modern layouts"],
+ ["d23","chips","aff6","🧭 Modern layouts"],
+ ["d24","calendar","bud3","🧭 Modern layouts"],
+ ["d25","neon","pre4","🎨 Bold & creative"],
+ ["d26","bold","lux6","🎨 Bold & creative"],
+ ["d27","ribbon","lux4","🎨 Bold & creative"],
+ ["d28","blocks","bud4","🎨 Bold & creative"],
+ ["d29","wave","pre2","🎨 Bold & creative"],
+ ["d30","tag","hq2","🎨 Bold & creative"]
+].map(([id,lay,th,grp])=>{const tn=CARD_LEVELS.flatMap(g=>g[1]).find(t=>t[0]===th)[1],ln={basic:"Classic",hero:"Hero photo",boxes:"Info boxes",magazine:"Magazine",receipt:"Receipt",tiles:"Photo + tiles",elegant:"Elegant dark",minimal:"Minimal",frame:"Framed",arch:"Arch",glass:"Glass",polaroid:"Polaroid",circle:"Round photo",stack:"Paper stack",diagonal:"Diagonal",invoice:"Invoice",dashboard:"Dashboard",ticket:"Ticket",sidebar:"Side band",rightphoto:"Side photo",timeline:"Timeline",sidetabs:"Side tabs",chips:"Chips",calendar:"Calendar",neon:"Neon",bold:"Bold",ribbon:"Ribbon",blocks:"Color blocks",wave:"Waves",tag:"Hang tag"}[lay];return [id,ln+" · "+tn,lay,th,grp,ln,tn];});
 const cardDesignSel=document.getElementById("cardDesign");
 cardDesignSel.innerHTML=CARD_DESIGNS.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("");
 try{const sv=localStorage.getItem("cardDesign");if(CARD_DESIGNS.some(d=>d[0]===sv))cardDesignSel.value=sv;}catch(_){}
 const curDesign=()=>CARD_DESIGNS.find(d=>d[0]===cardDesignSel.value)||CARD_DESIGNS[0];
-function cardTheme(){return CARD_THEMES[curDesign()[3]]||CARD_THEMES.hq0;}
-async function makeCard(v,file){const L=curDesign()[2];return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file):makeCardBasic(v,file);}
+function cardTheme(dz){const d=dz||curDesign();return CARD_THEMES[d[3]]||CARD_THEMES.hq0;}
+async function makeCard(v,file,dz){const d=dz||curDesign(),L=d[2];return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file,d):makeCardBasic(v,file,d);}
 let cardPrevUrl="",cardPrevTick=0,cardPhotoBlob=null,liveTimer=0;const CARD_EDIT=!!new URLSearchParams(location.search).get("edit");
 function scheduleLive(){clearTimeout(liveTimer);liveTimer=setTimeout(renderCardPreview,450);}
-async function samplePhoto(){if(cardPhotoBlob)return cardPhotoBlob;const c=document.createElement("canvas");c.width=900;c.height=700;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,900,700);g.addColorStop(0,"#c9a27a");g.addColorStop(1,"#6b4a2e");x.fillStyle=g;x.fillRect(0,0,900,700);x.fillStyle="rgba(255,255,255,.32)";x.fillRect(250,150,400,400);cardPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));return cardPhotoBlob;}
+async function samplePhoto(){if(cardPhotoBlob)return cardPhotoBlob;const c=document.createElement("canvas");c.width=900;c.height=1100;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,900,1100);g.addColorStop(0,"#e8dccb");g.addColorStop(1,"#c9b79c");x.fillStyle=g;x.fillRect(0,0,900,1100);x.fillStyle="#7a5232";x.fillRect(250,120,400,820);x.fillStyle="#8d6340";x.fillRect(262,132,376,796);x.fillStyle="#6b4527";x.fillRect(448,132,4,796);x.fillStyle="#d8b46a";x.fillRect(425,520,12,70);x.fillRect(463,520,12,70);x.fillStyle="rgba(0,0,0,.18)";x.fillRect(250,940,400,22);cardPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));return cardPhotoBlob;}
 async function renderCardPreview(){const my=++cardPrevTick,th=document.getElementById("cardThumb"),im=th.querySelector("img"),sp=th.querySelector("span");sp.style.display="";sp.textContent="…";
  try{const v=vals();v.orderId=v.orderId||"0000-00T";v.product=v.product||"Product";const f=photoInput.files&&photoInput.files[0]?photoInput.files[0]:await samplePhoto();const b=await makeCard(v,f);if(my!==cardPrevTick)return;if(cardPrevUrl)URL.revokeObjectURL(cardPrevUrl);cardPrevUrl=URL.createObjectURL(b);im.src=cardPrevUrl;im.style.display="block";sp.style.display="none";
   if(!CARD_EDIT){preview.innerHTML='<img class="live-card" alt="Order card preview" style="display:block;width:100%;max-width:460px;margin:0 auto;border-radius:14px;box-shadow:0 10px 30px rgba(15,42,33,.25)" src="'+cardPrevUrl+'">';window.__liveCard=true;}}
  catch(e){sp.textContent="!";}}
 cardDesignSel.addEventListener("change",()=>{try{localStorage.setItem("cardDesign",cardDesignSel.value);}catch(_){}renderCardPreview();});
 
-// v286: modern design gallery (30 designs) — the hidden <select id="cardDesign"> stays the single source of truth
+// v287: modern design gallery — REAL previews of all 30 designs (drawn on first open, then remembered)
 (function(){
  const sel=cardDesignSel,btn=document.getElementById("cdOpen");if(!btn)return;
- const mini=(d,big)=>{const t=CARD_THEMES[d[3]],L=d[2];
-  const hd=L==="hero"?"46%":L==="magazine"?"34%":L==="receipt"?"0":L==="elegant"?"100%":"22%";
-  const bg=L==="elegant"?'linear-gradient(160deg,'+t.h1+','+t.h2+')':L==="receipt"||L==="boxes"||L==="tiles"?t.pg:t.bd;
-  const head=L==="receipt"?'':'<i class="cdH" style="height:'+hd+';background:linear-gradient(135deg,'+t.h1+','+t.h2+');'+(L==="elegant"?'opacity:0':'')+'"></i>';
-  const lines=L==="elegant"?'rgba(255,255,255,.55)':'#b9b2a0';
-  return '<div class="cdMini'+(big?' big':'')+'" style="background:'+bg+(L==="elegant"?';box-shadow:inset 0 0 0 2px '+t.ac:'')+'">'+head+(L==="hero"?'<u style="background:'+t.ac+'"></u>':'<u style="background:'+t.ac+'"></u>')+
-   '<span class="cdPh" style="background:'+(L==="elegant"?t.ac:'#fff')+'"></span>'+(L==="receipt"?'<span class="cdPaper"></span>':'')+
-   '<em class="cdL" style="background:'+lines+'"></em><em class="cdL s" style="background:'+lines+'"></em><em class="cdL" style="background:'+lines+'"></em></div>';};
- const paintBtn=()=>{const d=curDesign();btn.querySelector(".cdBtnMini").innerHTML=mini(d);btn.querySelector(".cdName").textContent=d[1];btn.querySelector(".cdSub").textContent=d[4]+" · "+d[5]+" layout";};
- const open=()=>{const cur=sel.value,groups=[...new Set(CARD_DESIGNS.map(d=>d[4]))];
+ const SV={orderId:"0412-07T",product:"Three-Door Wardrobe",length:"180",width:"60",height:"210",material:"MDF · Oak veneer",color:"Walnut Brown",style:"Modern",design:"Slim panel",handle:"Gold bar",door:"3 sliding doors",partition:"4 shelves + hanging rail",drawer:"2 drawers",additionalFeatures:"Soft-close hinges, LED light",customerName:"Hanna Bekele",phone:"+251 91 234 5678",location:"Bole, Addis Ababa",telegramUsername:"@hanna_b",payment:"42,000",advance:"15,000",orderDate:"2026-12-01",completionDate:"2026-12-20",deliveryType:"By Ambar Delivery",deliveryService:"Economy",deliveryFee:"800",deliveryDate:"2026-12-22",deliveryTime:"15:30"};
+ const cache={};
+ async function thumb(d){if(cache[d[0]])return cache[d[0]];const f=await samplePhoto(),blob=await makeCard(SV,f,d),im=await loadImg(blob),c=document.createElement("canvas");c.width=216;c.height=384;c.getContext("2d").drawImage(im,0,0,216,384);return cache[d[0]]=c.toDataURL("image/jpeg",.82);}
+ const sw=d=>{const t=CARD_THEMES[d[3]];return 'linear-gradient(135deg,'+t.h1+','+t.h2+')';};
+ const paintBtn=()=>{const d=curDesign();btn.querySelector(".cdBtnMini").style.background=sw(d);btn.querySelector(".cdName").textContent=d[5];btn.querySelector(".cdSub").textContent=d[6]+" · "+d[4].replace(/^\S+\s/,"");};
+ const open=()=>{const cur=sel.value,groups=[...new Set(CARD_DESIGNS.map(d=>d[4]))];let alive=true;
   const o=document.createElement("div");o.className="cdOv";
-  o.innerHTML='<div class="cdSheet" role="dialog" aria-label="Order card design"><div class="cdGrab"></div><div class="cdTop"><div><div class="cdTitle">Order card design</div><div class="cdCount">'+CARD_DESIGNS.length+' designs · tap one to choose</div></div><button type="button" class="cdX" aria-label="Close">✕</button></div><div class="cdBody">'+
-   groups.map(g=>'<div class="cdGroup">'+g+'</div><div class="cdGrid">'+CARD_DESIGNS.filter(d=>d[4]===g).map(d=>'<button type="button" class="cdTile'+(d[0]===cur?' on':'')+'" data-id="'+d[0]+'">'+mini(d,true)+'<span class="cdTn">'+d[6]+'</span><span class="cdTl">'+d[1].split(" · ")[0]+' · '+d[5]+'</span><b class="cdTick">✓</b></button>').join("")+'</div>').join("")+'</div></div>';
-  const close=()=>{o.classList.remove("in");setTimeout(()=>o.remove(),180);};
+  o.innerHTML='<div class="cdSheet" role="dialog" aria-label="Order card design"><div class="cdGrab"></div><div class="cdTop"><div><div class="cdTitle">Order card design</div><div class="cdCount">'+CARD_DESIGNS.length+' different designs · tap one to choose</div></div><button type="button" class="cdX" aria-label="Close">✕</button></div><div class="cdBody">'+
+   groups.map(g=>'<div class="cdGroup">'+g+'</div><div class="cdGrid">'+CARD_DESIGNS.filter(d=>d[4]===g).map(d=>'<button type="button" class="cdTile'+(d[0]===cur?' on':'')+'" data-id="'+d[0]+'"><span class="cdImg" style="background:'+sw(d)+'">'+(cache[d[0]]?'<img alt="" src="'+cache[d[0]]+'">':'')+'</span><span class="cdTn">'+d[5]+'</span><span class="cdTl">'+d[6]+'</span><b class="cdTick">✓</b></button>').join("")+'</div>').join("")+'</div></div>';
+  const close=()=>{alive=false;o.classList.remove("in");setTimeout(()=>o.remove(),180);};
   o.addEventListener("click",e=>{if(e.target===o||e.target.closest(".cdX")){close();return;}const t=e.target.closest(".cdTile");if(!t)return;sel.value=t.dataset.id;sel.dispatchEvent(new Event("change"));paintBtn();close();});
-  document.body.appendChild(o);requestAnimationFrame(()=>{o.classList.add("in");const on=o.querySelector(".cdTile.on");if(on)on.scrollIntoView({block:"center"});});};
+  document.body.appendChild(o);requestAnimationFrame(()=>{o.classList.add("in");const on=o.querySelector(".cdTile.on");if(on)on.scrollIntoView({block:"center"});});
+  (async()=>{const order=[...CARD_DESIGNS].sort((a,b)=>(b[0]===cur)-(a[0]===cur));
+   for(const d of order){if(!alive)return;if(cache[d[0]])continue;try{const u=await thumb(d);if(!alive)return;const t=o.querySelector('.cdTile[data-id="'+d[0]+'"] .cdImg');if(t&&!t.querySelector("img")){t.innerHTML='<img alt="" src="'+u+'">';}}catch(e){}await new Promise(r=>setTimeout(r,0));}})();};
  btn.addEventListener("click",open);paintBtn();
 })();
 document.getElementById("cardThumb").addEventListener("click",()=>{const im=document.querySelector("#cardThumb img");if(!im||!im.src)return;const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(9,22,17,.8);display:flex;align-items:center;justify-content:center;padding:14px";o.innerHTML='<img src="'+im.src+'" style="max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5)">';o.onclick=()=>o.remove();document.body.appendChild(o);});
