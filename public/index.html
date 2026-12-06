@@ -133,7 +133,8 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 <label>Partition<input name="partition"></label>
 <label>Drawer<input name="drawer"></label>
 <label class="full">Additional features<textarea name="additionalFeatures" id="additionalFeatures" maxlength="1000" rows="3" placeholder="Type any additional features of this product (optional)…"></textarea></label>
-<div class="full photo-picker"><label>Product Photo</label><div class="photo-box" id="photoDropZone"><div class="photo-actions"><label class="photo-button" for="productPhoto">📷 Choose Product Photos</label><input id="productPhoto" name="productPhoto" type="file" accept="image/*" multiple required hidden><span id="photoName" class="photo-name">No photo selected</span></div><div id="photoStatus" class="small" aria-live="polite">Choose one or several photos from your phone or PC. All image formats supported by your browser. You can also drag and drop on PC.</div><img id="selectedPhotoPreview" class="photo-preview" alt="Selected product preview" hidden><div id="photoThumbs" class="photo-thumbs" hidden></div></div></div>
+<div class="full photo-picker"><label>Product Photo</label><div class="photo-box" id="photoDropZone"><div class="photo-actions"><label class="photo-button" for="productPhoto">📷 Choose Product Photos</label><button type="button" class="photo-button" id="fromCollBtn" style="border:0;font:inherit;font-weight:800;background:#fff;color:#153a2e;border:1.5px solid #153a2e;box-shadow:none">🖼 Select from Collection</button><input id="productPhoto" name="productPhoto" type="file" accept="image/*" multiple required hidden><span id="photoName" class="photo-name">No photo selected</span></div><div id="photoStatus" class="small" aria-live="polite">Choose one or several photos from your phone or PC. All image formats supported by your browser. You can also drag and drop on PC.</div><img id="selectedPhotoPreview" class="photo-preview" alt="Selected product preview" hidden><div id="photoThumbs" class="photo-thumbs" hidden></div></div></div>
+<div class="full" id="cardStyleBox"><label for="cardLayout">Order card layout</label><select id="cardLayout"></select><label for="cardStyle" style="margin-top:10px">Color design (grouped by level)</label><select id="cardStyle"></select><div id="cardStylePrev" style="display:flex;height:34px;border-radius:10px;overflow:hidden;margin-top:8px;border:1px solid #e0dacd"></div><div class="small" style="margin-top:6px">Choose how the order card sent to the customer looks. Layout = how the card is arranged (Basic is the classic one). Color design = its colors.</div></div>
 </div></div>
 <div class="card" style="border:2px dashed #b8860b"><h2 id="pmHead" role="button" tabindex="0" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:0" onclick="pmToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pmToggle()}">🏷 Product model <span id="pmArrow" style="font-size:14px">▼ Tap to open</span></h2><div id="pmBody" style="display:none"><div style="font-size:12.5px;color:#8a6d00;font-weight:700;margin:6px 0 8px">🔒 Internal — NOT shown on the card and NOT sent to the customer. Used as the product model in the workshop.</div>
 <input type="hidden" name="productModel" id="productModel">
@@ -175,6 +176,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 </div></div>
 
 <div class="card"><h2>Card Preview</h2><div id="preview" class="preview">Fill the form to preview the customer card.</div></div>
+<label class="full" id="sendCustBox" style="display:flex;align-items:center;gap:10px;background:#f1f7f3;border:1.5px solid #cfe3d7;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:700;color:#153a2e;cursor:pointer"><input type="checkbox" id="sendToCustomer" checked style="width:22px;height:22px;flex:none;accent-color:#17604b"><span>📤 Send to customer<small style="display:block;font-weight:500;color:#6d675d;margin-top:2px">Checked: the card goes to the customer and the order group. Unchecked: the card goes to the order group only.</small></span></label>
 <div class="row"><button class="primary" type="submit">📨 Create & Send Order Card</button><button class="gold" type="button" onclick="previewCard()">Preview</button></div>
 <p id="result"></p><div id="interestBox"></div>
 </form>
@@ -389,17 +391,56 @@ function previewCard(){
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();}
 function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);no(Error("Unable to read selected photo."))};i.src=u;});}
 function drawWrap(ctx,text,x,y,max){const words=String(text).split(/\s+/);let line="";for(const word of words){const t=line?line+" "+word:word;if(ctx.measureText(t).width>max&&line){ctx.fillText(line,x,y);line=word;y+=32;}else line=t;}if(line){ctx.fillText(line,x,y);y+=40;}return y;}
-async function makeCard(v,file){
+
+// v280: "Select from Collection" — pick photos from Photo Collections (max 8); they are put into the Product Photo field exactly like photos chosen from the phone
+(function(){
+ const btn=document.getElementById("fromCollBtn");if(!btn)return;
+ const st=document.createElement("style");st.textContent=".cpOv{position:fixed;inset:0;z-index:9999;background:rgba(9,22,17,.55);display:flex;align-items:flex-end;justify-content:center}.cpSh{background:#fff;width:100%;max-width:720px;max-height:90vh;display:flex;flex-direction:column;border-radius:24px 24px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}.cpSh h3{margin:6px 0 2px;font-size:18px;color:#153a2e}.cpCh{display:flex;gap:6px;overflow-x:auto;padding:8px 0}.cpCh button{flex:none;border:1.5px solid #e0dacd;background:#fff;color:#153a2e;border-radius:999px;padding:7px 13px;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer}.cpCh button.on{background:#153a2e;color:#fff;border-color:#153a2e}.cpGr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:auto;padding:4px 2px 8px;flex:1}.cpGr div{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#eee;cursor:pointer;border:3px solid transparent}.cpGr img{width:100%;height:100%;object-fit:cover;display:block}.cpGr div.sel{border-color:#17604b}.cpGr div.sel::after{content:'✓';position:absolute;top:5px;left:5px;width:24px;height:24px;border-radius:50%;background:#17604b;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:14px}.cpAct{display:flex;gap:8px;margin-top:8px}.cpAct button{flex:1;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer;background:#eeece5;color:#153a2e}.cpAct button.go{background:linear-gradient(135deg,#0f3d30,#17604b);color:#fff}.cpAct button:disabled{opacity:.5}.cpMsg{font-size:13px;color:#6d675d;padding:18px 6px;text-align:center}";document.head.appendChild(st);
+ btn.addEventListener("click",async()=>{
+  const ov=document.createElement("div");ov.className="cpOv";ov.innerHTML='<div class="cpSh"><h3>🖼 Select from Collection</h3><div class="small" id="cpInfo">Choose up to 8 photos. The first one you tap is the main photo.</div><div class="cpCh" id="cpCh"></div><div class="cpGr" id="cpGr"></div><div class="cpAct"><button type="button" id="cpX">Cancel</button><button type="button" class="go" id="cpGo" disabled>Use photos</button></div></div>';document.body.appendChild(ov);
+  const $=id=>ov.querySelector("#"+id),close=()=>ov.remove(),sel=[];let tab="",photos=[];
+  ov.addEventListener("click",e=>{if(e.target===ov)close();});$("cpX").onclick=close;
+  const paint=()=>{const types=[...new Set(photos.map(p=>p.ptype))];if(!tab||!types.includes(tab))tab=types[0]||"";
+   $("cpCh").innerHTML=types.map(t=>'<button type="button" data-t="'+t.replace(/"/g,"&quot;")+'" class="'+(t===tab?"on":"")+'">'+t.replace(/</g,"&lt;")+'</button>').join("");
+   $("cpGr").innerHTML=photos.filter(p=>p.ptype===tab).map(p=>'<div data-id="'+p.id+'" class="'+(sel.includes(p.id)?"sel":"")+'"><img loading="lazy" alt="" src="/api/collections/photo/'+p.id+'.jpg"></div>').join("")||'<div class="cpMsg" style="grid-column:1/-1;border:0;aspect-ratio:auto;cursor:default">No photos in the collection yet.</div>';
+   $("cpGo").disabled=!sel.length;$("cpGo").textContent=sel.length?"Use "+sel.length+" photo"+(sel.length>1?"s":""):"Use photos";};
+  $("cpCh").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(b){tab=b.dataset.t;paint();}});
+  $("cpGr").addEventListener("click",e=>{const d=e.target.closest("div[data-id]");if(!d)return;const id=d.dataset.id,i=sel.indexOf(id);if(i>=0)sel.splice(i,1);else if(sel.length<8)sel.push(id);else $("cpInfo").textContent="Maximum 8 photos.";paint();});
+  $("cpGr").innerHTML='<div class="cpMsg" style="grid-column:1/-1">Loading…</div>';
+  try{const r=await fetch("/api/collections"),j=await r.json();if(!j.ok)throw Error(j.error||"Could not open the collection.");photos=j.photos||[];paint();}catch(e){$("cpGr").innerHTML='<div class="cpMsg" style="grid-column:1/-1">❌ '+String(e.message||e).replace(/</g,"&lt;")+'</div>';}
+  $("cpGo").onclick=async()=>{$("cpGo").disabled=true;$("cpGo").textContent="Adding…";
+   try{const dt=new DataTransfer();let n=1;for(const id of sel){const b=await (await fetch("/api/collections/photo/"+id+".jpg")).blob();dt.items.add(new File([b],"collection-"+(n++)+".jpg",{type:b.type||"image/jpeg"}));}
+    photoInput.files=dt.files;photoInput.dispatchEvent(new Event("change",{bubbles:true}));close();}
+   catch(e){$("cpInfo").textContent="❌ Could not add the photos: "+(e.message||e);$("cpGo").disabled=false;$("cpGo").textContent="Try again";}};
+ });
+})();
+
+// v280: order-card designs, grouped by level (h1→h2 header gradient · ac accent · pg page background · bd card body · sec section titles)
+const CARD_LEVELS=[
+ ["👑 Luxury",[["lux1","Royal Gold",{h1:"#1c1606",h2:"#46350c",ac:"#e8c45f",pg:"#ece4cf",bd:"#faf5e6",sec:"#3a2c08"}],["lux2","Black & Gold",{h1:"#0b0b0c",h2:"#2a2a2d",ac:"#d4af37",pg:"#e4e2dc",bd:"#f6f4ee",sec:"#1b1b1d"}]]],
+ ["💎 Premium",[["pre1","Midnight Blue",{h1:"#0d1b3d",h2:"#1f3f85",ac:"#9cc0ff",pg:"#e3e9f4",bd:"#f1f5fc",sec:"#10224d"}],["pre2","Deep Plum",{h1:"#2d1236",h2:"#5d2c73",ac:"#f0bdff",pg:"#ebe1ee",bd:"#f8f1fa",sec:"#33153f"}]]],
+ ["🏅 High quality",[["hq0","Classic Ambar (default)",{h1:"#0f2f25",h2:"#1b4d3d",ac:"#ffa939",pg:"#e9e5da",bd:"#f6f3ec",sec:"#153a2e"}],["hq1","Forest Green",{h1:"#14301f",h2:"#2f6b3f",ac:"#f2c35e",pg:"#e1e9de",bd:"#eef4ec",sec:"#17361f"}]]],
+ ["🪙 Budget",[["bud1","Warm Terracotta",{h1:"#6b2d17",h2:"#ab5630",ac:"#ffd9a3",pg:"#efe0d5",bd:"#f9efe8",sec:"#6b2d17"}],["bud2","Ocean Teal",{h1:"#0b4a52",h2:"#1b7f8a",ac:"#ffd67e",pg:"#dbeaec",bd:"#eaf4f5",sec:"#0c4a52"}]]],
+ ["🏷 Affordable",[["aff1","Clean Slate",{h1:"#2a323d",h2:"#4d5a6b",ac:"#ffb04a",pg:"#e3e6ea",bd:"#f1f3f6",sec:"#2a323d"}],["aff2","Fresh Mint",{h1:"#0f5b4a",h2:"#2fa386",ac:"#fff0a3",pg:"#dcefe9",bd:"#edf8f4",sec:"#0f5b4a"}]]]
+];
+const CARD_THEMES={};CARD_LEVELS.forEach(([,l])=>l.forEach(([id,,t])=>CARD_THEMES[id]=t));
+const cardStyleSel=document.getElementById("cardStyle");
+cardStyleSel.innerHTML=CARD_LEVELS.map(([g,l])=>'<optgroup label="'+g+'">'+l.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("")+'</optgroup>').join("");
+try{const sv=localStorage.getItem("cardStyle");cardStyleSel.value=CARD_THEMES[sv]?sv:"hq0";}catch(_){cardStyleSel.value="hq0";}
+function cardTheme(){return CARD_THEMES[cardStyleSel.value]||CARD_THEMES.hq0;}
+function paintCardPrev(){const t=cardTheme();document.getElementById("cardStylePrev").innerHTML='<i style="flex:3;background:linear-gradient(90deg,'+t.h1+','+t.h2+')"></i><i style="flex:1;background:'+t.ac+'"></i><i style="flex:2;background:'+t.pg+'"></i><i style="flex:2;background:'+t.bd+'"></i>';}
+cardStyleSel.addEventListener("change",()=>{paintCardPrev();try{localStorage.setItem("cardStyle",cardStyleSel.value);}catch(_){}});paintCardPrev();
+async function makeCardBasic(v,file){
  const img=await loadImg(file),c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)throw Error("Canvas image generation is not supported in this browser.");
- const W=1080,pad=64; x.fillStyle="#e9e5da";x.fillRect(0,0,W,1920);
+ const W=1080,pad=64,T=cardTheme(); x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  // card body with soft shadow
  x.save();x.shadowColor="rgba(15,42,33,.28)";x.shadowBlur=36;x.shadowOffsetY=10;x.fillStyle="#fff";rounded(x,24,24,W-48,1872,34);x.restore();
  // header (clipped to the rounded card)
  x.save();x.beginPath();x.roundRect(24,24,W-48,1872,34);x.clip();
- const g=x.createLinearGradient(24,24,W-24,204);g.addColorStop(0,"#0f2f25");g.addColorStop(1,"#1b4d3d");x.fillStyle=g;x.fillRect(24,24,W-48,180);
- x.fillStyle="#ffa939";x.fillRect(24,200,W-48,5);
- x.fillStyle="#f6f3ec";x.fillRect(24,205,W-48,1691);x.restore();
- x.fillStyle="#ffa939";x.font="800 50px Arial";x.fillText("AMBAR FURNITURE",pad,98);
+ const g=x.createLinearGradient(24,24,W-24,204);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(24,24,W-48,180);
+ x.fillStyle=T.ac;x.fillRect(24,200,W-48,5);
+ x.fillStyle=T.bd;x.fillRect(24,205,W-48,1691);x.restore();
+ x.fillStyle=T.ac;x.font="800 50px Arial";x.fillText("AMBAR FURNITURE",pad,98);
  x.fillStyle="rgba(244,239,227,.82)";x.font="600 22px Arial";x.fillText("CUSTOMER ORDER CARD",pad,142);
  x.fillStyle="rgba(255,255,255,.14)";rounded(x,786,66,230,72,36);x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=2;x.beginPath();x.roundRect(786,66,230,72,36);x.stroke();
  x.fillStyle="#fff";x.font="800 28px Arial";x.textAlign="center";x.fillText(v.orderId||"",901,113);x.textAlign="left";
@@ -408,15 +449,148 @@ async function makeCard(v,file){
  const maxW=W-pad*2-36,maxH=540,scale=Math.min(maxW/img.width,maxH/img.height),iw=img.width*scale,ih=img.height*scale;
  x.save();x.beginPath();x.roundRect(pad+18,246,maxW,maxH,16);x.clip();x.drawImage(img,pad+18+(maxW-iw)/2,246+(maxH-ih)/2,iw,ih);x.restore();
  let y=852;
- const section=t=>{x.fillStyle="#ffa939";rounded(x,pad,y-22,7,28,3);x.fillStyle="#153a2e";x.font="800 22px Arial";x.fillText(t.toUpperCase(),pad+22,y);y+=42;};
+ const section=t=>{x.fillStyle=T.ac;rounded(x,pad,y-22,7,28,3);x.fillStyle=T.sec;x.font="800 22px Arial";x.fillText(t.toUpperCase(),pad+22,y);y+=42;};
  const line=(k,val)=>{if(!String(val??"").trim())return;const text=String(val);x.fillStyle="#8a7f69";x.font="800 19px Arial";x.fillText(k.toUpperCase(),pad,y);x.fillStyle="#14211b";x.font="600 22px Arial";let yy=y;const max=850;const words=text.split(/\s+/);let line="";for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width>max&&line){x.fillText(line,pad+190,yy);yy+=29;line=w}else line=t}if(line)x.fillText(line,pad+190,yy);y=Math.max(y+32,yy+38)};
  const divider=()=>{x.strokeStyle="#e0dacd";x.lineWidth=2;x.beginPath();x.moveTo(pad,y);x.lineTo(W-pad,y);x.stroke();y+=30};
  section("Product information");line("Product",v.product);const size=(v.length||v.width||v.height)?`L ${v.length||"—"} × W ${v.width||"—"} × H ${v.height||"—"} cm`:"";line("Size",size);["Material","Color","Style","Design","Handle","Door","Partition","Drawer"].forEach(k=>line(k,v[k.toLowerCase()]));line("Extra features",v.additionalFeatures);
  divider();section("Customer information");line("Name",v.customerName);line("Phone",v.phone);line("Location",v.location);line("Telegram",v.telegramUsername);
  divider();section("Delivery & payment");line("Payment",v.payment?`${v.payment} Birr`:"");line("Advance",v.advance?`${v.advance} Birr`:"");line("Order date",v.orderDate);line("Completion date",v.completionDate);line("Delivery type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType);if(v.deliveryType==="By Ambar Delivery")line("Delivery fee",v.deliveryFee?`${v.deliveryFee} Birr`:"");line("Delivery date & time",[v.deliveryDate,window.fmt12(v.deliveryTime)].filter(Boolean).join(" · "));
- const tg=x.createLinearGradient(pad,1790,W-pad,1864);tg.addColorStop(0,"#0f2f25");tg.addColorStop(1,"#1b4d3d");x.fillStyle=tg;rounded(x,pad,1790,W-pad*2,74,18);x.fillStyle="#ffa939";x.font="800 22px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1837);x.textAlign="left";
+ const tg=x.createLinearGradient(pad,1790,W-pad,1864);tg.addColorStop(0,T.h1);tg.addColorStop(1,T.h2);x.fillStyle=tg;rounded(x,pad,1790,W-pad*2,74,18);x.fillStyle=T.ac;x.font="800 22px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1837);x.textAlign="left";
  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("Could not generate card image.")),"image/jpeg",0.95));
 }
+// ═══ v281: order-card LAYOUTS (7: the old "Basic" + 6 new). Every layout uses the chosen colour design (cardTheme) ═══
+const CARD_LAYOUT_LIST=[["basic","Basic (classic layout)"],["hero","Hero photo"],["boxes","Info boxes"],["magazine","Magazine"],["receipt","Receipt"],["tiles","Photo + tiles"],["elegant","Elegant dark"]];
+const CARD_LAYOUTS={};
+function cNew(){const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)throw Error("Canvas image generation is not supported in this browser.");x.textBaseline="alphabetic";return [c,x];}
+function cOut(c){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("Could not generate card image.")),"image/jpeg",0.95));}
+function cWrap(x,t,max){const o=[];let l="";for(const a of String(t).split(/\s+/)){const m=l?l+" "+a:a;if(x.measureText(m).width>max&&l){o.push(l);l=a}else l=m}if(l)o.push(l);return o;}
+function cCover(x,img,X,Y,W,H,r){x.save();x.beginPath();x.roundRect(X,Y,W,H,r);x.clip();const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
+function cFit(x,t,max,wt,px){while(px>26){x.font=`${wt} ${px}px Arial`;if(x.measureText(t).width<=max)break;px-=2;}x.font=`${wt} ${px}px Arial`;return px;}
+function cShadow(x,fn,a){x.save();x.shadowColor=`rgba(15,30,25,${a||.2})`;x.shadowBlur=30;x.shadowOffsetY=8;fn();x.restore();}
+function cData(v){
+ const size=(v.length||v.width||v.height)?`L ${v.length||"—"} × W ${v.width||"—"} × H ${v.height||"—"} cm`:"";
+ const P=[["Product",v.product],["Size",size],...["Material","Color","Style","Design","Handle","Door","Partition","Drawer"].map(k=>[k,v[k.toLowerCase()]]),["Extra features",v.additionalFeatures]];
+ const C=[["Name",v.customerName],["Phone",v.phone],["Location",v.location],["Telegram",v.telegramUsername]];
+ const D=[["Payment",v.payment?`${v.payment} Birr`:""],["Advance",v.advance?`${v.advance} Birr`:""],["Order date",v.orderDate],["Completion date",v.completionDate],["Delivery type",v.deliveryType==="By Ambar Delivery"&&v.deliveryService?`${v.deliveryType} – ${v.deliveryService}`:v.deliveryType]];
+ if(v.deliveryType==="By Ambar Delivery")D.push(["Delivery fee",v.deliveryFee?`${v.deliveryFee} Birr`:""]);
+ D.push(["Delivery date & time",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):v.deliveryTime].filter(Boolean).join(" · ")]);
+ return [["Product information",P],["Customer information",C],["Delivery & payment",D]].map(([t,r])=>[t,r.filter(([,val])=>String(val??"").trim())]).filter(([,r])=>r.length);
+}
+// one section; style: bar | box | lines | tiles. draw=false only measures. Returns the y below the section.
+function cSec(x,title,rows,o,draw){
+ const k=o.k,lf=o.lf*k,vf=o.vf*k,step=o.step*k,lh=o.lh*k;let y=o.y;
+ const vw=o.w-o.lw-(o.style==="box"?48:0);
+ const lines=v=>{x.font=`600 ${vf}px Arial`;return cWrap(x,v,o.style==="lines"&&o.right?o.w-o.lw-10:vw);};
+ if(o.style==="tiles"){
+  if(draw){x.fillStyle=o.ac;rounded(x,o.x,y-20*k,7,26*k,3);x.fillStyle=o.hc;x.font=`800 ${21*k}px Arial`;x.textAlign="left";x.fillText(title.toUpperCase(),o.x+20,y);}
+  y+=22*k;const g=14*k,tw=(o.w-g)/2;let col=0,rowTop=y;const th=84*k;
+  for(const [lab,val] of rows){x.font=`700 ${23*k}px Arial`;const long=x.measureText(val).width>tw-40||val.length>34;
+   if(long&&col===1){col=0;rowTop+=th+g;}
+   const w=long?o.w:tw,tx=o.x+(col?tw+g:0);let vl=cWrap(x,val,w-40);const h=th+(long?(vl.length-1)*28*k:0);
+   if(draw){cShadow(x,()=>{x.fillStyle=o.tileBg;rounded(x,tx,rowTop,w,h,16*k);},.1);x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${15*k}px Arial`;x.fillText(lab.toUpperCase(),tx+20,rowTop+28*k);x.fillStyle=o.vc;x.font=`700 ${23*k}px Arial`;vl.forEach((t,i)=>x.fillText(t,tx+20,rowTop+60*k+i*28*k));}
+   if(long){col=0;rowTop+=h+g;}else if(col===0)col=1;else{col=0;rowTop+=th+g;}}
+  if(col===1)rowTop+=th+g;return rowTop-g+0;
+ }
+ let bh=0,hh=0;
+ if(o.style==="box"){hh=54*k;let rh=0;for(const [,val] of rows)rh+=(lines(val).length-1)*lh+step;bh=hh+14*k+rh+12*k;
+  if(draw){cShadow(x,()=>{x.fillStyle=o.boxBg;rounded(x,o.x,y,o.w,bh,22*k);},.14);x.save();x.beginPath();x.roundRect(o.x,y,o.w,bh,22*k);x.clip();x.fillStyle=o.tabBg;x.fillRect(o.x,y,o.w,hh);x.restore();x.fillStyle=o.tabFg;x.font=`800 ${23*k}px Arial`;x.textAlign="left";x.fillText(title.toUpperCase(),o.x+26,y+hh*.66);}
+  y+=hh+14*k+step*.62;
+ }else if(o.style==="lines"){
+  if(draw){x.fillStyle=o.hc;x.font=`800 ${21*k}px Arial`;x.textAlign="left";x.fillText(title.toUpperCase(),o.x,y);x.strokeStyle=o.line;x.lineWidth=2;if(o.dash)x.setLineDash([8,8]);x.beginPath();x.moveTo(o.x,y+12*k);x.lineTo(o.x+o.w,y+12*k);x.stroke();x.setLineDash([]);}
+  y+=44*k;
+ }else{ // bar
+  if(draw){x.fillStyle=o.ac;rounded(x,o.x,y-22*k,7,28*k,3);x.fillStyle=o.hc;x.font=`800 ${22*k}px Arial`;x.textAlign="left";x.fillText(title.toUpperCase(),o.x+22,y);}
+  y+=42*k;
+ }
+ const pad=o.style==="box"?26:0;
+ for(const [lab,val] of rows){const vl=lines(val);
+  if(draw){x.textAlign="left";x.fillStyle=o.lc;x.font=`800 ${lf}px Arial`;x.fillText(lab.toUpperCase(),o.x+pad,y);x.fillStyle=o.vc;x.font=`600 ${vf}px Arial`;
+   vl.forEach((t,i)=>{if(o.style==="lines"&&o.right){x.textAlign="right";x.fillText(t,o.x+o.w,y+i*lh);x.textAlign="left";}else x.fillText(t,o.x+pad+o.lw,y+i*lh);});
+   if(o.style==="lines"&&o.sep){x.strokeStyle=o.line;x.lineWidth=1;if(o.dash)x.setLineDash([3,6]);x.beginPath();x.moveTo(o.x,y+(vl.length-1)*lh+step*.36);x.lineTo(o.x+o.w,y+(vl.length-1)*lh+step*.36);x.stroke();x.setLineDash([]);}}
+  y+=(vl.length-1)*lh+step;}
+ if(o.style==="box")return o.y+bh;
+ return y-step*.35;
+}
+function cSecs(x,secs,o,draw){let y=o.y;for(const [t,r] of secs){y=cSec(x,t,r,{...o,y},draw)+(o.gap||24)*o.k;}return y;}
+function cRun(x,secs,o,bottom){const h=cSecs(x,secs,{...o,k:1},false)-o.y,k=Math.max(.68,Math.min(1,(bottom-o.y)/h));return cSecs(x,secs,{...o,k},true);}
+function cBrand(x,T,X,Y,size,color,align){x.fillStyle=color||T.ac;x.font=`800 ${size}px Arial`;x.textAlign=align||"left";x.fillText("AMBAR FURNITURE",X,Y);x.textAlign="left";}
+function cPill(x,txt,R,Y,fill,stroke,color){x.font="800 28px Arial";const w=x.measureText(txt).width+56;x.fillStyle=fill;x.beginPath();x.roundRect(R-w,Y,w,62,31);x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke();}x.fillStyle=color;x.textAlign="center";x.fillText(txt,R-w/2,Y+42);x.textAlign="left";}
+function cThanks(x,T,Y){const g=x.createLinearGradient(64,Y,1016,Y+74);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;rounded(x,64,Y,952,74,18);x.fillStyle=T.ac;x.font="800 22px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",540,Y+47);x.textAlign="left";}
+const cBase=T=>({lf:19,vf:22,step:34,lh:29,ac:T.ac,hc:T.sec,lc:"#8a7f69",vc:"#14211b",gap:26});
+
+// 2 · HERO PHOTO — full-width photo on top with the product name over it
+CARD_LAYOUTS.hero=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=64,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);cCover(x,img,0,0,W,780,0);
+ let g=x.createLinearGradient(0,0,0,260);g.addColorStop(0,"rgba(0,0,0,.68)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,260);
+ g=x.createLinearGradient(0,470,0,780);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.84)");x.fillStyle=g;x.fillRect(0,470,W,310);
+ cBrand(x,T,pad,98,46);cPill(x,v.orderId||"",W-pad,52,"rgba(255,255,255,.16)","rgba(255,255,255,.55)","#fff");
+ x.fillStyle=T.ac;x.font="700 22px Arial";x.fillText("CUSTOMER ORDER CARD",pad,676);
+ x.fillStyle="#fff";cFit(x,v.product||"Order",W-pad*2,800,66);x.fillText(v.product||"Order",pad,745);
+ x.fillStyle=T.ac;x.fillRect(0,780,W,8);
+ cRun(x,d,{...cBase(T),x:pad,y:850,w:W-pad*2,lw:240,style:"bar"},1765);cThanks(x,T,1790);return cOut(c);};
+
+// 3 · INFO BOXES — slim header, rounded photo, three separate white cards with coloured title tabs
+CARD_LAYOUTS.boxes=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
+ let g=x.createLinearGradient(0,0,W,170);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,170);x.fillStyle=T.ac;x.fillRect(0,166,W,5);
+ cBrand(x,T,pad,88,46);x.fillStyle="rgba(255,255,255,.8)";x.font="600 21px Arial";x.fillText("CUSTOMER ORDER CARD",pad,132);cPill(x,v.orderId||"",W-pad,54,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,200,W-pad*2,530,26);},.22);cCover(x,img,pad+10,210,W-pad*2-20,510,18);
+ x.font="800 26px Arial";const pn=v.product||"Order",pw=x.measureText(pn).width+44;x.fillStyle=T.h1;x.beginPath();x.roundRect(pad+28,660,pw,46,23);x.fill();x.fillStyle=T.ac;x.fillText(pn,pad+50,692);
+ cRun(x,d,{...cBase(T),x:pad,y:760,w:W-pad*2,lw:240,style:"box",boxBg:"#fff",tabBg:T.h2,tabFg:T.ac,gap:22},1838);
+ x.fillStyle=T.sec;x.font="800 19px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1884);x.textAlign="left";return cOut(c);};
+
+// 4 · MAGAZINE — big headline on a dark block, photo overlapping it, clean ruled sections
+CARD_LAYOUTS.magazine=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=70,d=cData(v);
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
+ let g=x.createLinearGradient(0,0,W,620);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,620);
+ cBrand(x,T,pad,96,30);x.fillStyle="rgba(255,255,255,.7)";x.font="600 20px Arial";x.fillText("CUSTOMER ORDER CARD",pad,134);cPill(x,v.orderId||"",W-pad,58,"rgba(255,255,255,.12)","rgba(255,255,255,.4)","#fff");
+ let px=88;const name=v.product||"Order";x.font=`800 ${px}px Arial`;let ls=cWrap(x,name,W-pad*2);if(ls.length>2){px=66;x.font=`800 ${px}px Arial`;ls=cWrap(x,name,W-pad*2).slice(0,2);}
+ x.fillStyle="#fff";ls.slice(0,2).forEach((t,i)=>x.fillText(t,pad,300+i*(px+10)));
+ const ay=300+(Math.min(ls.length,2)-1)*(px+10)+44;x.fillStyle=T.ac;x.fillRect(pad,ay,130,7);
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,480,W-pad*2,470,24);},.3);cCover(x,img,pad+12,492,W-pad*2-24,446,14);
+ cRun(x,d,{...cBase(T),x:pad,y:1010,w:W-pad*2,lw:215,style:"lines",line:"#d9d3c5",sep:true},1870);return cOut(c);};
+
+// 5 · RECEIPT — a paper slip with torn edges, centred photo, dotted lines and a barcode
+CARD_LAYOUTS.receipt=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,X0=170,PW=740,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
+ cShadow(x,()=>{x.fillStyle="#fffefa";x.beginPath();x.moveTo(110,50);for(let i=0;i<43;i++){x.lineTo(110+i*20+10,72);x.lineTo(110+i*20+20,50);}x.lineTo(970,1870);for(let i=0;i<43;i++){x.lineTo(970-i*20-10,1848);x.lineTo(970-i*20-20,1870);}x.closePath();x.fill();},.25);
+ x.fillStyle=T.sec;x.textAlign="center";x.font="800 46px Arial";x.fillText("AMBAR FURNITURE",W/2,170);x.fillStyle="#8a7f69";x.font="700 20px Arial";x.fillText("— CUSTOMER ORDER CARD —",W/2,208);x.fillStyle=T.sec;x.font="800 34px Arial";x.fillText("ORDER  #"+(v.orderId||""),W/2,266);x.textAlign="left";
+ x.strokeStyle="#cfc8b8";x.lineWidth=2;x.setLineDash([10,8]);x.beginPath();x.moveTo(X0,298);x.lineTo(X0+PW,298);x.stroke();x.setLineDash([]);
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,300,330,480,480,14);},.18);cCover(x,img,306,336,468,468,10);
+ x.strokeStyle="#cfc8b8";x.setLineDash([10,8]);x.beginPath();x.moveTo(X0,846);x.lineTo(X0+PW,846);x.stroke();x.setLineDash([]);
+ cRun(x,d,{...cBase(T),x:X0,y:896,w:PW,lw:190,style:"lines",right:true,line:"#cfc8b8",sep:true,dash:true,gap:20},1700);
+ let bx=X0+110;x.fillStyle=T.h1;const id=String(v.orderId||"ORDER");for(let i=0;i<64&&bx<X0+PW-110;i++){const w=1+((id.charCodeAt(i%id.length)+i*7)%4);x.fillRect(bx,1722,w*2,60);bx+=w*2+3;}
+ x.fillStyle="#8a7f69";x.font="700 17px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1822);x.textAlign="left";return cOut(c);};
+
+// 6 · PHOTO + TILES — photo on the left with the headline on the right, info in 2-column tiles
+CARD_LAYOUTS.tiles=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
+ x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
+ let g=x.createLinearGradient(0,0,W,150);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,150);x.fillStyle=T.ac;x.fillRect(0,146,W,5);
+ cBrand(x,T,pad,92,44);cPill(x,v.orderId||"",W-pad,44,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,190,470,470,26);},.25);cCover(x,img,pad+8,198,454,454,20);
+ const RX=pad+505,RW=W-pad-RX;x.font="800 17px Arial";const tag="CUSTOMER ORDER CARD",tw=x.measureText(tag).width+34;x.fillStyle=T.ac;x.beginPath();x.roundRect(RX,198,tw,38,19);x.fill();x.fillStyle=T.h1;x.fillText(tag,RX+17,224);
+ x.font="800 46px Arial";let pl=cWrap(x,v.product||"Order",RW).slice(0,3);x.fillStyle=T.sec;pl.forEach((t,i)=>x.fillText(t,RX,300+i*54));
+ let ry=300+(pl.length-1)*54+34;x.fillStyle=T.ac;x.fillRect(RX,ry,90,6);ry+=52;
+ for(const [lab,val] of [["Ordered for",v.customerName],["Order date",v.orderDate],["Delivery date",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):""].filter(Boolean).join(" · ")]]){if(!String(val||"").trim()||ry>610)continue;x.fillStyle="#8a7f69";x.font="800 15px Arial";x.fillText(lab.toUpperCase(),RX,ry);x.fillStyle="#14211b";x.font="700 27px Arial";x.fillText(cWrap(x,val,RW)[0],RX,ry+34);ry+=84;}
+ cRun(x,d,{...cBase(T),x:pad,y:720,w:W-pad*2,lw:0,style:"tiles",tileBg:"#fff",gap:40},1770);cThanks(x,T,1796);return cOut(c);};
+
+// 7 · ELEGANT DARK — dark card with a gold frame, framed photo and centred headline
+CARD_LAYOUTS.elegant=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,d=cData(v);
+ let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,1920);
+ x.strokeStyle=T.ac;x.lineWidth=3;x.beginPath();x.roundRect(34,34,W-68,1852,26);x.stroke();x.strokeStyle="rgba(255,255,255,.2)";x.lineWidth=1.5;x.beginPath();x.roundRect(52,52,W-104,1816,18);x.stroke();
+ cBrand(x,T,W/2,146,54,T.ac,"center");x.fillStyle="rgba(255,255,255,.78)";x.font="600 20px Arial";x.textAlign="center";x.fillText("◆   CUSTOMER ORDER CARD   ◆",W/2,194);x.fillStyle="#fff";x.font="800 28px Arial";x.fillText(v.orderId||"",W/2,244);x.textAlign="left";
+ x.fillStyle=T.ac;x.beginPath();x.roundRect(164,290,752,512,16);x.fill();cCover(x,img,172,298,736,496,10);
+ x.textAlign="center";x.fillStyle="#fff";cFit(x,v.product||"Order",W-220,800,46);x.fillText(v.product||"Order",W/2,872);x.fillStyle=T.ac;x.fillRect(W/2-70,896,140,4);x.textAlign="left";
+ cRun(x,d,{...cBase(T),x:110,y:960,w:W-220,lw:215,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1790);
+ x.fillStyle=T.ac;x.font="800 20px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1850);x.textAlign="left";return cOut(c);};
+
+const cardLayoutSel=document.getElementById("cardLayout");
+cardLayoutSel.innerHTML=CARD_LAYOUT_LIST.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("");
+try{const sv=localStorage.getItem("cardLayout");cardLayoutSel.value=CARD_LAYOUTS[sv]||sv==="basic"?sv:"basic";}catch(_){cardLayoutSel.value="basic";}
+cardLayoutSel.addEventListener("change",()=>{try{localStorage.setItem("cardLayout",cardLayoutSel.value);}catch(_){}});
+if(new URLSearchParams(location.search).get("edit")){const sb=document.getElementById("sendCustBox");if(sb)sb.style.display="none";}
+async function makeCard(v,file){const L=cardLayoutSel.value;return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file):makeCardBasic(v,file);}
+
 const deliveryFeeField=document.getElementById("deliveryFeeField"),deliveryServiceField=document.getElementById("deliveryServiceField");
 function syncDelivery(){
  const isDelivery=form.elements.deliveryType.value==="By Ambar Delivery";
@@ -431,7 +605,7 @@ form.addEventListener("input",e=>{if(e.target!==photoInput)previewCard();});
 form.addEventListener("submit",async e=>{
  e.preventDefault();if(productSelect.value==="__other"){const n=productOther.value.trim();if(n){addProductOption(n);saveCustomProduct(n);}}syncProduct();if(!productValue.value){result.textContent="❌ Please choose the product (or type it if you chose Other).";(productSelect.value==="__other"?productOther:productSelect).focus();return;}const f=photoInput.files?.[0],v=vals();if(!String(v.orderId||"").trim()){result.textContent="❌ Choose the Customer ID first (the Order ID is made automatically).";form.elements.orderId.focus();return;}if(!f){result.textContent="❌ Please select the product photo.";photoInput.focus();return;}if(!v.telegramChatId?.trim()&&!v.telegramUsername?.trim()&&!(v.telegramPhone||v.phone||"").replace(/\D/g,"").match(/\d{8,}/)){result.textContent="❌ Enter the customer\u2019s Telegram @username or phone number.";form.elements.telegramUsername.focus();return;}
  const btn=form.querySelector('button[type="submit"]');const custId=(document.getElementById("customerIdField")||{}).value||"";const interestBox0=document.getElementById("interestBox");if(interestBox0)interestBox0.innerHTML="";btn.disabled=true;result.textContent="Generating image card…";
- try{const png=await makeCard(v,f),fd=new FormData(form);fd.append("cardImage",png,`ambar-order-${v.orderId||"card"}.jpg`);btn.textContent="Sending order card…";const r=await fetch("/api/orders",{method:"POST",body:fd}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Delivery failed.");result.innerHTML=d.delivered?("✅ "+esc(d.warning||("Order card sent to the customer from "+(d.sentFrom||"your Telegram account")+"."))+(d.cardUrl?` <a href="${d.cardUrl}" target="_blank" download>Download card</a>`:"")):("⚠️ "+esc(d.warning||"Order saved, but the card was not delivered.")+(d.cardUrl?` <a href="${d.cardUrl}" target="_blank" download>Download card</a>`:""));showInterestBox(custId);form.reset();if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;photoPreview.hidden=true;photoPreview.style.display="none";photoPreview.removeAttribute("src");photoStatus.textContent="Choose any photo format supported by your browser (image/*).";photoName.textContent="No photo selected";previewCard();}catch(err){result.textContent="❌ "+err.message;}finally{btn.disabled=false;btn.textContent="📨 Create & Send Order Card";}
+ try{const png=await makeCard(v,f),fd=new FormData(form);fd.append("cardImage",png,`ambar-order-${v.orderId||"card"}.jpg`);fd.append("sendToCustomer",(document.getElementById("sendToCustomer")||{}).checked===false?"0":"1");btn.textContent="Sending order card…";const r=await fetch("/api/orders",{method:"POST",body:fd}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Delivery failed.");result.innerHTML=d.groupOnly?("✅ "+esc(d.warning||"Order saved. Card sent to the order group only.")+(d.cardUrl?` <a href="${d.cardUrl}" target="_blank" download>Download card</a>`:"")):d.delivered?("✅ "+esc(d.warning||("Order card sent to the customer from "+(d.sentFrom||"your Telegram account")+"."))+(d.cardUrl?` <a href="${d.cardUrl}" target="_blank" download>Download card</a>`:"")):("⚠️ "+esc(d.warning||"Order saved, but the card was not delivered.")+(d.cardUrl?` <a href="${d.cardUrl}" target="_blank" download>Download card</a>`:""));showInterestBox(custId);form.reset();if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;photoPreview.hidden=true;photoPreview.style.display="none";photoPreview.removeAttribute("src");photoStatus.textContent="Choose any photo format supported by your browser (image/*).";photoName.textContent="No photo selected";previewCard();}catch(err){result.textContent="❌ "+err.message;}finally{btn.disabled=false;btn.textContent="📨 Create & Send Order Card";}
 });
 previewCard();
 </script>
