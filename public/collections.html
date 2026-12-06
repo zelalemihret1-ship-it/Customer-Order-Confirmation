@@ -355,12 +355,24 @@ function newCol(){
   sel.onchange=()=>{$("ncName").style.display=sel.value==="__other"?"block":"none";};}
 $("bClear").onclick=()=>{S.sel.clear();paint();};
 
+// v288: ONE modern AMBAR FURNITURE watermark at the top of every NEW collection photo (burned in when uploading)
+function wmTop(x,W,H){const u=Math.min(W,H)/1080,cx=W/2;x.save();x.scale(u,u);const w=W/u;
+ const g=x.createLinearGradient(0,0,0,230);g.addColorStop(0,"rgba(8,12,11,.5)");g.addColorStop(1,"rgba(8,12,11,0)");x.fillStyle=g;x.fillRect(0,0,w,230);
+ const bw=500,bh=80,X=w/2-bw/2,Y=40;x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=26;x.shadowOffsetY=6;x.fillStyle="rgba(14,17,16,.5)";x.beginPath();x.roundRect(X,Y,bw,bh,bh/2);x.fill();x.shadowColor="transparent";
+ const bg=x.createLinearGradient(X,Y,X+bw,Y);bg.addColorStop(0,"rgba(255,255,255,.5)");bg.addColorStop(.5,"rgba(255,255,255,.12)");bg.addColorStop(1,"rgba(243,217,138,.7)");x.strokeStyle=bg;x.lineWidth=2;x.beginPath();x.roundRect(X+1,Y+1,bw-2,bh-2,bh/2-1);x.stroke();
+ x.fillStyle="#f3d98a";x.beginPath();x.arc(X+40,Y+bh/2,7,0,7);x.fill();
+ x.textBaseline="alphabetic";x.fillStyle="#fff";x.font="800 32px Arial";const w1=wmSp(x,"AMBAR",X+66,Y+51,9);
+ x.fillStyle="rgba(255,255,255,.4)";x.fillRect(X+66+w1+22,Y+22,2,36);
+ x.fillStyle="#f3d98a";x.font="600 22px Arial";wmSp(x,"FURNITURE",X+66+w1+46,Y+49,8);
+ const lg=x.createLinearGradient(w/2-130,0,w/2+130,0);lg.addColorStop(0,"rgba(243,217,138,0)");lg.addColorStop(.5,"rgba(243,217,138,.95)");lg.addColorStop(1,"rgba(243,217,138,0)");x.fillStyle=lg;x.fillRect(w/2-130,Y+bh+14,260,3);x.restore();}
+function wmSp(x,t,X,Y,sp){let cx=X;for(const ch of t){x.fillText(ch,cx,Y);cx+=x.measureText(ch).width+sp;}return cx-X-sp;}
+
 // ── add photos: every photo is shrunk in the phone first, then uploaded one by one ──
 function shrink(file){return new Promise((ok,no)=>{
   const fr=new FileReader();fr.onerror=()=>no(new Error("Could not read "+file.name));
   fr.onload=()=>{const im=new Image();im.onerror=()=>no(new Error(file.name+" is not a picture I can open."));
     im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.84));};
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{wmTop(x,c.width,c.height);}catch(_){}ok(c.toDataURL("image/jpeg",.86));};
     im.src=fr.result;};
   fr.readAsDataURL(file);});}
 $("addBtn").onclick=()=>$("addFile").click();
