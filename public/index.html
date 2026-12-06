@@ -134,7 +134,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 <label>Drawer<input name="drawer"></label>
 <label class="full">Additional features<textarea name="additionalFeatures" id="additionalFeatures" maxlength="1000" rows="3" placeholder="Type any additional features of this product (optional)…"></textarea></label>
 <div class="full photo-picker"><label>Product Photo</label><div class="photo-box" id="photoDropZone"><div class="photo-actions"><label class="photo-button" for="productPhoto">📷 Choose Product Photos</label><button type="button" class="photo-button" id="fromCollBtn" style="border:0;font:inherit;font-weight:800;background:#fff;color:#153a2e;border:1.5px solid #153a2e;box-shadow:none">🖼 Select from Collection</button><input id="productPhoto" name="productPhoto" type="file" accept="image/*" multiple required hidden><span id="photoName" class="photo-name">No photo selected</span></div><div id="photoStatus" class="small" aria-live="polite">Choose one or several photos from your phone or PC. All image formats supported by your browser. You can also drag and drop on PC.</div><img id="selectedPhotoPreview" class="photo-preview" alt="Selected product preview" hidden><div id="photoThumbs" class="photo-thumbs" hidden></div></div></div>
-<div class="full" id="cardStyleBox"><label for="cardLayout">Order card layout</label><select id="cardLayout"></select><label for="cardStyle" style="margin-top:10px">Color design (grouped by level)</label><select id="cardStyle"></select><div id="cardStylePrev" style="display:flex;height:34px;border-radius:10px;overflow:hidden;margin-top:8px;border:1px solid #e0dacd"></div><div class="small" style="margin-top:6px">Choose how the order card sent to the customer looks. Layout = how the card is arranged (Basic is the classic one). Color design = its colors.</div></div>
+
 </div></div>
 <div class="card" style="border:2px dashed #b8860b"><h2 id="pmHead" role="button" tabindex="0" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:0" onclick="pmToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pmToggle()}">🏷 Product model <span id="pmArrow" style="font-size:14px">▼ Tap to open</span></h2><div id="pmBody" style="display:none"><div style="font-size:12.5px;color:#8a6d00;font-weight:700;margin:6px 0 8px">🔒 Internal — NOT shown on the card and NOT sent to the customer. Used as the product model in the workshop.</div>
 <input type="hidden" name="productModel" id="productModel">
@@ -176,6 +176,7 @@ body>main{width:min(100%,1040px);margin-inline:auto}body>main .card{min-width:0}
 </div></div>
 
 <div class="card"><h2>Card Preview</h2><div id="preview" class="preview">Fill the form to preview the customer card.</div></div>
+<div class="full" id="cardStyleBox" style="display:flex;gap:12px;align-items:center;background:#fbf9f4;border:1.5px solid #e6dfcf;border-radius:12px;padding:9px 12px;margin:0 0 10px"><div style="flex:1;min-width:0"><label for="cardDesign" style="margin:0 0 4px;font-size:13px;font-weight:800;color:#153a2e">🎴 Order card design</label><select id="cardDesign" style="padding:9px 10px;font-size:14px"></select><div class="small" style="margin-top:4px;font-size:11.5px">Tap the small card to see it bigger.</div></div><div id="cardThumb" title="Tap to enlarge" style="flex:none;width:68px;aspect-ratio:9/16;border-radius:8px;overflow:hidden;background:#ece8dd;border:1px solid #d9d2bf;cursor:zoom-in;display:flex;align-items:center;justify-content:center;font-size:10px;color:#8a8478"><img alt="" style="width:100%;height:100%;object-fit:cover;display:none"><span>…</span></div></div>
 <label class="full" id="sendCustBox" style="display:flex;align-items:center;gap:10px;background:#f1f7f3;border:1.5px solid #cfe3d7;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:700;color:#153a2e;cursor:pointer"><input type="checkbox" id="sendToCustomer" checked style="width:22px;height:22px;flex:none;accent-color:#17604b"><span>📤 Send to customer<small style="display:block;font-weight:500;color:#6d675d;margin-top:2px">Checked: the card goes to the customer and the order group. Unchecked: the card goes to the order group only.</small></span></label>
 <div class="row"><button class="primary" type="submit">📨 Create & Send Order Card</button><button class="gold" type="button" onclick="previewCard()">Preview</button></div>
 <p id="result"></p><div id="interestBox"></div>
@@ -424,12 +425,6 @@ const CARD_LEVELS=[
  ["🏷 Affordable",[["aff1","Clean Slate",{h1:"#2a323d",h2:"#4d5a6b",ac:"#ffb04a",pg:"#e3e6ea",bd:"#f1f3f6",sec:"#2a323d"}],["aff2","Fresh Mint",{h1:"#0f5b4a",h2:"#2fa386",ac:"#fff0a3",pg:"#dcefe9",bd:"#edf8f4",sec:"#0f5b4a"}]]]
 ];
 const CARD_THEMES={};CARD_LEVELS.forEach(([,l])=>l.forEach(([id,,t])=>CARD_THEMES[id]=t));
-const cardStyleSel=document.getElementById("cardStyle");
-cardStyleSel.innerHTML=CARD_LEVELS.map(([g,l])=>'<optgroup label="'+g+'">'+l.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("")+'</optgroup>').join("");
-try{const sv=localStorage.getItem("cardStyle");cardStyleSel.value=CARD_THEMES[sv]?sv:"hq0";}catch(_){cardStyleSel.value="hq0";}
-function cardTheme(){return CARD_THEMES[cardStyleSel.value]||CARD_THEMES.hq0;}
-function paintCardPrev(){const t=cardTheme();document.getElementById("cardStylePrev").innerHTML='<i style="flex:3;background:linear-gradient(90deg,'+t.h1+','+t.h2+')"></i><i style="flex:1;background:'+t.ac+'"></i><i style="flex:2;background:'+t.pg+'"></i><i style="flex:2;background:'+t.bd+'"></i>';}
-cardStyleSel.addEventListener("change",()=>{paintCardPrev();try{localStorage.setItem("cardStyle",cardStyleSel.value);}catch(_){}});paintCardPrev();
 async function makeCardBasic(v,file){
  const img=await loadImg(file),c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)throw Error("Canvas image generation is not supported in this browser.");
  const W=1080,pad=64,T=cardTheme(); x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
@@ -584,12 +579,28 @@ CARD_LAYOUTS.elegant=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),
  cRun(x,d,{...cBase(T),x:110,y:960,w:W-220,lw:215,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1790);
  x.fillStyle=T.ac;x.font="800 20px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1850);x.textAlign="left";return cOut(c);};
 
-const cardLayoutSel=document.getElementById("cardLayout");
-cardLayoutSel.innerHTML=CARD_LAYOUT_LIST.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("");
-try{const sv=localStorage.getItem("cardLayout");cardLayoutSel.value=CARD_LAYOUTS[sv]||sv==="basic"?sv:"basic";}catch(_){cardLayoutSel.value="basic";}
-cardLayoutSel.addEventListener("change",()=>{try{localStorage.setItem("cardLayout",cardLayoutSel.value);}catch(_){}});
+// v282: 10 ready-made card DESIGNS (each = a layout + its colours). One chooser, small preview that updates when the design changes.
+const CARD_DESIGNS=[
+ ["d1","1 · Classic (basic layout)","basic","hq0"],["d2","2 · Hero · Black & Gold","hero","lux2"],["d3","3 · Boxes · Midnight Blue","boxes","pre1"],["d4","4 · Magazine · Forest","magazine","hq1"],["d5","5 · Receipt · Terracotta","receipt","bud1"],
+ ["d6","6 · Tiles · Fresh Mint","tiles","aff2"],["d7","7 · Elegant · Royal Gold","elegant","lux1"],["d8","8 · Boxes · Warm Terracotta","boxes","bud1"],["d9","9 · Hero · Deep Plum","hero","pre2"],["d10","10 · Magazine · Ocean Teal","magazine","bud2"]
+];
+const cardDesignSel=document.getElementById("cardDesign");
+cardDesignSel.innerHTML=CARD_DESIGNS.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join("");
+try{const sv=localStorage.getItem("cardDesign");if(CARD_DESIGNS.some(d=>d[0]===sv))cardDesignSel.value=sv;}catch(_){}
+const curDesign=()=>CARD_DESIGNS.find(d=>d[0]===cardDesignSel.value)||CARD_DESIGNS[0];
+function cardTheme(){return CARD_THEMES[curDesign()[3]]||CARD_THEMES.hq0;}
+async function makeCard(v,file){const L=curDesign()[2];return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file):makeCardBasic(v,file);}
+let cardPrevUrl="",cardPrevTick=0,cardPhotoBlob=null;
+async function samplePhoto(){if(cardPhotoBlob)return cardPhotoBlob;const c=document.createElement("canvas");c.width=900;c.height=700;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,900,700);g.addColorStop(0,"#c9a27a");g.addColorStop(1,"#6b4a2e");x.fillStyle=g;x.fillRect(0,0,900,700);x.fillStyle="rgba(255,255,255,.32)";x.fillRect(250,150,400,400);cardPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));return cardPhotoBlob;}
+async function renderCardPreview(){const my=++cardPrevTick,th=document.getElementById("cardThumb"),im=th.querySelector("img"),sp=th.querySelector("span");sp.style.display="";sp.textContent="…";
+ try{const v=vals();v.orderId=v.orderId||"0000-00T";v.product=v.product||"Product";const f=photoInput.files&&photoInput.files[0]?photoInput.files[0]:await samplePhoto();const b=await makeCard(v,f);if(my!==cardPrevTick)return;if(cardPrevUrl)URL.revokeObjectURL(cardPrevUrl);cardPrevUrl=URL.createObjectURL(b);im.src=cardPrevUrl;im.style.display="block";sp.style.display="none";}
+ catch(e){sp.textContent="!";}}
+cardDesignSel.addEventListener("change",()=>{try{localStorage.setItem("cardDesign",cardDesignSel.value);}catch(_){}renderCardPreview();});
+document.getElementById("cardThumb").addEventListener("click",()=>{const im=document.querySelector("#cardThumb img");if(!im||!im.src)return;const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(9,22,17,.8);display:flex;align-items:center;justify-content:center;padding:14px";o.innerHTML='<img src="'+im.src+'" style="max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5)">';o.onclick=()=>o.remove();document.body.appendChild(o);});
+photoInput.addEventListener("change",()=>setTimeout(renderCardPreview,50));
+setTimeout(renderCardPreview,400);
+form.addEventListener("reset",()=>setTimeout(renderCardPreview,100));
 if(new URLSearchParams(location.search).get("edit")){const sb=document.getElementById("sendCustBox");if(sb)sb.style.display="none";}
-async function makeCard(v,file){const L=cardLayoutSel.value;return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file):makeCardBasic(v,file);}
 
 const deliveryFeeField=document.getElementById("deliveryFeeField"),deliveryServiceField=document.getElementById("deliveryServiceField");
 function syncDelivery(){
