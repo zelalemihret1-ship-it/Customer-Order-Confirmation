@@ -383,6 +383,7 @@ const photoDropZone=document.getElementById("photoDropZone"), photoName=document
 ["dragleave","drop"].forEach(ev=>photoDropZone.addEventListener(ev,e=>{e.preventDefault();photoDropZone.style.borderColor="";}));
 photoDropZone.addEventListener("drop",e=>{const fs=[...(e.dataTransfer.files||[])].filter(f=>(f.type||"").startsWith("image/")).slice(0,8);if(!fs.length)return;try{const dt=new DataTransfer();fs.forEach(f=>dt.items.add(f));photoInput.files=dt.files;}catch(_){}photoInput.dispatchEvent(new Event("change"));});
 function previewCard(){
+ if(window.__liveCard&&typeof scheduleLive==="function"){scheduleLive();return;} // v283: once the real card is shown, typing just refreshes it
  const v=vals(),f=photoInput.files?.[0],size=(v.length||v.width||v.height)?`L ${v.length||"—"}cm × W ${v.width||"—"}cm × H ${v.height||"—"}cm`:"";
  const product=[field("Product",v.product),field("Size",size),...(["material","color","style","design","handle","door","partition","drawer"].map(k=>field(k[0].toUpperCase()+k.slice(1),v[k]))),field("Additional features",v.additionalFeatures)].filter(Boolean).join("");
  const customer=[field("Name",v.customerName),field("Phone",v.phone),field("Location",v.location),field("Telegram",v.telegramUsername)].filter(Boolean).join("");
@@ -590,10 +591,12 @@ try{const sv=localStorage.getItem("cardDesign");if(CARD_DESIGNS.some(d=>d[0]===s
 const curDesign=()=>CARD_DESIGNS.find(d=>d[0]===cardDesignSel.value)||CARD_DESIGNS[0];
 function cardTheme(){return CARD_THEMES[curDesign()[3]]||CARD_THEMES.hq0;}
 async function makeCard(v,file){const L=curDesign()[2];return CARD_LAYOUTS[L]?CARD_LAYOUTS[L](v,file):makeCardBasic(v,file);}
-let cardPrevUrl="",cardPrevTick=0,cardPhotoBlob=null;
+let cardPrevUrl="",cardPrevTick=0,cardPhotoBlob=null,liveTimer=0;const CARD_EDIT=!!new URLSearchParams(location.search).get("edit");
+function scheduleLive(){clearTimeout(liveTimer);liveTimer=setTimeout(renderCardPreview,450);}
 async function samplePhoto(){if(cardPhotoBlob)return cardPhotoBlob;const c=document.createElement("canvas");c.width=900;c.height=700;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,900,700);g.addColorStop(0,"#c9a27a");g.addColorStop(1,"#6b4a2e");x.fillStyle=g;x.fillRect(0,0,900,700);x.fillStyle="rgba(255,255,255,.32)";x.fillRect(250,150,400,400);cardPhotoBlob=await new Promise(r=>c.toBlob(r,"image/jpeg",.8));return cardPhotoBlob;}
 async function renderCardPreview(){const my=++cardPrevTick,th=document.getElementById("cardThumb"),im=th.querySelector("img"),sp=th.querySelector("span");sp.style.display="";sp.textContent="…";
- try{const v=vals();v.orderId=v.orderId||"0000-00T";v.product=v.product||"Product";const f=photoInput.files&&photoInput.files[0]?photoInput.files[0]:await samplePhoto();const b=await makeCard(v,f);if(my!==cardPrevTick)return;if(cardPrevUrl)URL.revokeObjectURL(cardPrevUrl);cardPrevUrl=URL.createObjectURL(b);im.src=cardPrevUrl;im.style.display="block";sp.style.display="none";}
+ try{const v=vals();v.orderId=v.orderId||"0000-00T";v.product=v.product||"Product";const f=photoInput.files&&photoInput.files[0]?photoInput.files[0]:await samplePhoto();const b=await makeCard(v,f);if(my!==cardPrevTick)return;if(cardPrevUrl)URL.revokeObjectURL(cardPrevUrl);cardPrevUrl=URL.createObjectURL(b);im.src=cardPrevUrl;im.style.display="block";sp.style.display="none";
+  if(!CARD_EDIT){preview.innerHTML='<img class="live-card" alt="Order card preview" style="display:block;width:100%;max-width:460px;margin:0 auto;border-radius:14px;box-shadow:0 10px 30px rgba(15,42,33,.25)" src="'+cardPrevUrl+'">';window.__liveCard=true;}}
  catch(e){sp.textContent="!";}}
 cardDesignSel.addEventListener("change",()=>{try{localStorage.setItem("cardDesign",cardDesignSel.value);}catch(_){}renderCardPreview();});
 document.getElementById("cardThumb").addEventListener("click",()=>{const im=document.querySelector("#cardThumb img");if(!im||!im.src)return;const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(9,22,17,.8);display:flex;align-items:center;justify-content:center;padding:14px";o.innerHTML='<img src="'+im.src+'" style="max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5)">';o.onclick=()=>o.remove();document.body.appendChild(o);});
