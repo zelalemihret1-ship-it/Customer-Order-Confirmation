@@ -1,7 +1,10 @@
 ## v288 — 100 order-card designs · modern AMBAR FURNITURE watermark
 - The **Order card design** gallery grows from 30 to **100 designs** (20 in each of the 5 groups: ✨ Classic & Elegant · 🖼 Photo first · 📋 Clear & structured · 🧭 Modern layouts · 🎨 Bold & creative). 70 new designs reuse the 30 layouts with **35 new modern colour themes** (Nordic Ink, Matte Black, Arctic Steel, Oak & Cream, Cobalt Pop, Teal Luxe, Royal Navy Gold, Espresso Cream …). The gallery still shows a real mini-picture of every design.
 - **Every card now carries a modern AMBAR FURNITURE watermark**: a large, soft diagonal lockup (text only, no logo mark: spaced AMBAR / FURNITURE) over a fine diagonal pattern, light enough to keep all text readable. It is applied in one place (`makeCard`), so it appears on the live preview, gallery thumbnails and the card sent to the customer, in all 100 designs.
-- File: `public/index.html`.
+- Big watermark text made fainter.
+- Repeated pattern now reads “AMBAR FURNITURE” (one clean phrase per tile).
+- **Collections:** every NEW photo gets ONE modern watermark at the top (soft dark fade, frosted pill with gold dot · AMBAR | FURNITURE, gold glow line) — no overall watermark. Burned in when uploading; photos added before this update are unchanged.
+- Files: `public/index.html`, `public/collections.html`.
 
 ## v287 — 30 order-card designs with 30 DIFFERENT layouts (not just colours)
 - Every one of the 30 designs now has its **own structure**. Kept from before: Classic, Hero photo, Info boxes, Magazine, Receipt, Photo + tiles, Elegant dark. **23 new:** Minimal (serif) · Framed (picture frame + museum plate) · Arch · Glass (blurred photo + frosted panel) · Polaroid · Round photo · Paper stack · Diagonal · Invoice (grid table) · Dashboard (separate info cards) · Ticket (tear-off stub + barcode) · Side band · Side photo · Timeline · Side tabs · Chips · Calendar (delivery date as a calendar tile) · Neon · Bold (giant order number) · Ribbon · Color blocks · Waves · Hang tag.
