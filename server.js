@@ -3177,6 +3177,8 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     await saveOrderRecord(order); // delivery failures must never discard an order
 
     let sentFrom = "", failure = "", pollNote = "", directFailure = "";
+    // v281: "Send to customer" (checked by default). Unchecked → the card is NOT delivered to the customer; it only goes to the order group.
+    const sendToCustomer = String(req.body?.sendToCustomer ?? "1") !== "0";
     // v193h: the card goes to the CUSTOMER'S USER CHAT, in the name of the admin — not from the bot:
     //   1) the admin's own connected Telegram account (the card + 🔗/✅/❌/💬 buttons in the admin ↔ customer chat),
     //   2) Telegram Business (the main admin's chat with the customer),
@@ -3186,7 +3188,7 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     //   4) the card alone from the admin's account (no buttons possible) with the reason shown.
     let buttonsReason = "";
     // v229: the admin's OWN connected account goes FIRST (the card is sent by you); Telegram Business is only the backup.
-    if (!order.sent && account?.ready) {
+    if (sendToCustomer && !order.sent && account?.ready) {
       try {
         const r = await sendCardViaUserAccount(order, cardImage.path);
         order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card";
@@ -3194,13 +3196,13 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
         try { rememberCustomer({ id: r.chatId, username: String(order.telegramUsername || "").replace(/^@/, ""), first_name: order.customerName }, { id: r.chatId }, ""); } catch {}
       } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Your account: " + (error.inlineError || error.message); }
     }
-    if (!order.sent && myConn) {
+    if (sendToCustomer && !order.sent && myConn) {
       try {
         const sent = await sendCardAsAdmin(order.telegramChatId, cardImage.path, order, myConn);
         order.sender = "admin_business_account"; order.buttonsLine = "✅ Confirm / Reject / Comment buttons delivered with the card"; order.telegramMessageId = sent.message_id; order.sent = true; sentFrom = "your Telegram account (Telegram Business, with the 3 buttons)";
       } catch (error) { buttonsReason += (buttonsReason ? " | " : "") + "Business: " + (error.raw || error.message); }
     }
-    if (!order.sent && account?.ready) {
+    if (sendToCustomer && !order.sent && account?.ready) {
       try {
         const r = await sendPlainCardViaUserAccount(order, cardImage.path);
         order.sender = "admin_user_account"; order.telegramChatId = r.chatId; order.telegramMessageId = r.message_id; order.sent = true; sentFrom = account.label + " (card only)";
@@ -3210,13 +3212,17 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
     }
     if (!order.sent && buttonsReason) failure = (failure ? failure + " | " : "") + buttonsReason;
     order.customerDelivered = !!order.sent;
-    order.deliveryNote = order.sent ? "" : failure;
+    order.deliveryNote = order.sent ? "" : (sendToCustomer ? failure : "Not sent to the customer (Send to customer was unchecked) — order group only.");
+    if (!sendToCustomer) order.groupOnly = true;
     const audit = await sendAuditCopies(order, cardImage.path).catch(e => ({ delivered: 0, failed: ["all"], error: e.message }));
     const ordGroup = groupFor(order, "order");
     const auditNote = ordGroup
       ? (audit.delivered ? ` Order confirmation posted to the assigned order group (${groupLabel(ordGroup)}).` : ` Order confirmation NOT posted to the assigned order group: ${order.auditError || "check the group in Home → Telegram groups"}.`)
       : " ⚠ Cross-check copy NOT posted: no order confirmation group is assigned. Choose your group in Home → Telegram groups.";
     await saveOrderRecord(order);
+    if (!sendToCustomer) {
+      return res.json({ ok: true, delivered: false, customerDelivered: false, groupOnly: true, order, cardUrl: order.cardImage, auditCopies: audit.delivered, warning: `Order ${order.orderId} saved. The card was NOT sent to the customer ("Send to customer" was unchecked) — it went to the order group only.${auditNote}${await sheetWarning()}` });
+    }
     if (order.sent) {
       const toAdmin = allAdminChatIds(order).includes(String(order.telegramChatId || ""));
       const who = `${order.customerName || "the customer"} (${order.telegramUsername || "chat id " + order.telegramChatId})`;
