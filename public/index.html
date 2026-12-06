@@ -440,11 +440,11 @@ async function makeCardBasic(v,file){
  x.fillStyle="rgba(244,239,227,.82)";x.font="600 22px Arial";x.fillText("CUSTOMER ORDER CARD",pad,142);
  x.fillStyle="rgba(255,255,255,.14)";rounded(x,786,66,230,72,36);x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=2;x.beginPath();x.roundRect(786,66,230,72,36);x.stroke();
  x.fillStyle="#fff";x.font="800 28px Arial";x.textAlign="center";x.fillText(v.orderId||"",901,113);x.textAlign="left";
- // Product image panel
- x.save();x.shadowColor="rgba(0,0,0,.14)";x.shadowBlur=20;x.shadowOffsetY=6;x.fillStyle="#fff";rounded(x,pad,226,W-pad*2,580,24);x.restore();
- const maxW=W-pad*2-36,maxH=540,scale=Math.min(maxW/img.width,maxH/img.height),iw=img.width*scale,ih=img.height*scale;
- x.save();x.beginPath();x.roundRect(pad+18,246,maxW,maxH,16);x.clip();x.drawImage(img,pad+18+(maxW-iw)/2,246+(maxH-ih)/2,iw,ih);x.restore();
- let y=852;
+ // Product image panel — v285: shaped like the photo (same size as before for a tall photo)
+ const bx=cBox(img,W-pad*2-36,540),pw=bx.w+36,ph=bx.h+40,px0=(W-pw)/2;
+ x.save();x.shadowColor="rgba(0,0,0,.14)";x.shadowBlur=20;x.shadowOffsetY=6;x.fillStyle="#fff";rounded(x,px0,226,pw,ph,24);x.restore();
+ x.save();x.beginPath();x.roundRect(px0+18,246,bx.w,bx.h,16);x.clip();x.drawImage(img,px0+18,246,bx.w,bx.h);x.restore();
+ let y=226+ph+46;
  const section=t=>{x.fillStyle=T.ac;rounded(x,pad,y-22,7,28,3);x.fillStyle=T.sec;x.font="800 22px Arial";x.fillText(t.toUpperCase(),pad+22,y);y+=42;};
  const line=(k,val)=>{if(!String(val??"").trim())return;const text=String(val);x.fillStyle="#8a7f69";x.font="800 19px Arial";x.fillText(k.toUpperCase(),pad,y);x.fillStyle="#14211b";x.font="600 22px Arial";let yy=y;const max=850;const words=text.split(/\s+/);let line="";for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width>max&&line){x.fillText(line,pad+190,yy);yy+=29;line=w}else line=t}if(line)x.fillText(line,pad+190,yy);y=Math.max(y+32,yy+38)};
  const divider=()=>{x.strokeStyle="#e0dacd";x.lineWidth=2;x.beginPath();x.moveTo(pad,y);x.lineTo(W-pad,y);x.stroke();y+=30};
@@ -460,7 +460,14 @@ const CARD_LAYOUTS={};
 function cNew(){const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)throw Error("Canvas image generation is not supported in this browser.");x.textBaseline="alphabetic";return [c,x];}
 function cOut(c){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("Could not generate card image.")),"image/jpeg",0.95));}
 function cWrap(x,t,max){const o=[];let l="";for(const a of String(t).split(/\s+/)){const m=l?l+" "+a:a;if(x.measureText(m).width>max&&l){o.push(l);l=a}else l=m}if(l)o.push(l);return o;}
-function cCover(x,img,X,Y,W,H,r){x.save();x.beginPath();x.roundRect(X,Y,W,H,r);x.clip();const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
+function cFull(x,img,X,Y,W,H,r){x.save();x.beginPath();x.roundRect(X,Y,W,H,r);x.clip();const s=Math.max(W/img.width,H/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
+// v284: the WHOLE product photo is always shown (never cropped): fitted inside the frame over a soft blurred copy of itself
+function cFull(x,img,X,Y,W,H,r){x.save();x.beginPath();x.roundRect(X,Y,W,H,r);x.clip();
+ const t=document.createElement("canvas"),tw=Math.max(8,Math.round(W/28)),th=Math.max(8,Math.round(H/28));t.width=tw;t.height=th;const tx=t.getContext("2d");tx.imageSmoothingQuality="high";const cs=Math.max(tw/img.width,th/img.height);tx.drawImage(img,(tw-img.width*cs)/2,(th-img.height*cs)/2,img.width*cs,img.height*cs);
+ x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(t,X,Y,W,H);x.fillStyle="rgba(255,255,255,.28)";x.fillRect(X,Y,W,H);
+ const s=Math.min(W/img.width,H/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,X+(W-w)/2,Y+(H-h)/2,w,h);x.restore();}
+// v285: frame size that follows the PHOTO's own shape (fitted inside maxW × maxH, never cropped)
+function cBox(img,maxW,maxH){const k=Math.min(maxW/img.width,maxH/img.height);return {w:Math.round(img.width*k),h:Math.round(Math.max(200,img.height*k))};}
 function cFit(x,t,max,wt,px){while(px>26){x.font=`${wt} ${px}px Arial`;if(x.measureText(t).width<=max)break;px-=2;}x.font=`${wt} ${px}px Arial`;return px;}
 function cShadow(x,fn,a){x.save();x.shadowColor=`rgba(15,30,25,${a||.2})`;x.shadowBlur=30;x.shadowOffsetY=8;fn();x.restore();}
 function cData(v){
@@ -514,28 +521,30 @@ function cPill(x,txt,R,Y,fill,stroke,color){x.font="800 28px Arial";const w=x.me
 function cThanks(x,T,Y){const g=x.createLinearGradient(64,Y,1016,Y+74);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;rounded(x,64,Y,952,74,18);x.fillStyle=T.ac;x.font="800 22px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",540,Y+47);x.textAlign="left";}
 const cBase=T=>({lf:19,vf:22,step:34,lh:29,ac:T.ac,hc:T.sec,lc:"#8a7f69",vc:"#14211b",gap:26});
 
-// 2 · HERO PHOTO — full-width photo on top with the product name over it
+// 2 · HERO PHOTO — full-width photo on top (its height follows the photo's shape) with the product name over it
 CARD_LAYOUTS.hero=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=64,d=cData(v);
- x.fillStyle=T.bd;x.fillRect(0,0,W,1920);cCover(x,img,0,0,W,780,0);
+ const H=Math.round(Math.max(520,Math.min(820,W*img.height/img.width)));
+ x.fillStyle=T.bd;x.fillRect(0,0,W,1920);cFull(x,img,0,0,W,H,0);
  let g=x.createLinearGradient(0,0,0,260);g.addColorStop(0,"rgba(0,0,0,.68)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,260);
- g=x.createLinearGradient(0,470,0,780);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.84)");x.fillStyle=g;x.fillRect(0,470,W,310);
+ g=x.createLinearGradient(0,H-310,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.84)");x.fillStyle=g;x.fillRect(0,H-310,W,310);
  cBrand(x,T,pad,98,46);cPill(x,v.orderId||"",W-pad,52,"rgba(255,255,255,.16)","rgba(255,255,255,.55)","#fff");
- x.fillStyle=T.ac;x.font="700 22px Arial";x.fillText("CUSTOMER ORDER CARD",pad,676);
- x.fillStyle="#fff";cFit(x,v.product||"Order",W-pad*2,800,66);x.fillText(v.product||"Order",pad,745);
- x.fillStyle=T.ac;x.fillRect(0,780,W,8);
- cRun(x,d,{...cBase(T),x:pad,y:850,w:W-pad*2,lw:240,style:"bar"},1765);cThanks(x,T,1790);return cOut(c);};
+ x.fillStyle=T.ac;x.font="700 22px Arial";x.fillText("CUSTOMER ORDER CARD",pad,H-104);
+ x.fillStyle="#fff";cFit(x,v.product||"Order",W-pad*2,800,66);x.fillText(v.product||"Order",pad,H-35);
+ x.fillStyle=T.ac;x.fillRect(0,H,W,8);
+ cRun(x,d,{...cBase(T),x:pad,y:H+70,w:W-pad*2,lw:240,style:"bar"},1765);cThanks(x,T,1790);return cOut(c);};
 
-// 3 · INFO BOXES — slim header, rounded photo, three separate white cards with coloured title tabs
+// 3 · INFO BOXES — slim header, a frame shaped like the photo, three separate white cards with coloured title tabs
 CARD_LAYOUTS.boxes=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,170);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,170);x.fillStyle=T.ac;x.fillRect(0,166,W,5);
  cBrand(x,T,pad,88,46);x.fillStyle="rgba(255,255,255,.8)";x.font="600 21px Arial";x.fillText("CUSTOMER ORDER CARD",pad,132);cPill(x,v.orderId||"",W-pad,54,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
- cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,200,W-pad*2,530,26);},.22);cCover(x,img,pad+10,210,W-pad*2-20,510,18);
- x.font="800 26px Arial";const pn=v.product||"Order",pw=x.measureText(pn).width+44;x.fillStyle=T.h1;x.beginPath();x.roundRect(pad+28,660,pw,46,23);x.fill();x.fillStyle=T.ac;x.fillText(pn,pad+50,692);
- cRun(x,d,{...cBase(T),x:pad,y:760,w:W-pad*2,lw:240,style:"box",boxBg:"#fff",tabBg:T.h2,tabFg:T.ac,gap:22},1838);
+ const b=cBox(img,W-pad*2-20,600),fw=b.w+20,fh=b.h+20,fx=(W-fw)/2;
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx,200,fw,fh,26);},.22);cFull(x,img,fx+10,210,b.w,b.h,18);
+ x.font="800 26px Arial";const pn=v.product||"Order",pw=x.measureText(pn).width+44;x.fillStyle=T.h1;x.beginPath();x.roundRect(fx+28,200+fh-70,pw,46,23);x.fill();x.fillStyle=T.ac;x.fillText(pn,fx+50,200+fh-38);
+ cRun(x,d,{...cBase(T),x:pad,y:200+fh+36,w:W-pad*2,lw:240,style:"box",boxBg:"#fff",tabBg:T.h2,tabFg:T.ac,gap:22},1838);
  x.fillStyle=T.sec;x.font="800 19px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1884);x.textAlign="left";return cOut(c);};
 
-// 4 · MAGAZINE — big headline on a dark block, photo overlapping it, clean ruled sections
+// 4 · MAGAZINE — big headline on a dark block, photo (in its own shape) overlapping it, clean ruled sections
 CARD_LAYOUTS.magazine=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=70,d=cData(v);
  x.fillStyle=T.bd;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,620);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,620);
@@ -543,41 +552,45 @@ CARD_LAYOUTS.magazine=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew()
  let px=88;const name=v.product||"Order";x.font=`800 ${px}px Arial`;let ls=cWrap(x,name,W-pad*2);if(ls.length>2){px=66;x.font=`800 ${px}px Arial`;ls=cWrap(x,name,W-pad*2).slice(0,2);}
  x.fillStyle="#fff";ls.slice(0,2).forEach((t,i)=>x.fillText(t,pad,300+i*(px+10)));
  const ay=300+(Math.min(ls.length,2)-1)*(px+10)+44;x.fillStyle=T.ac;x.fillRect(pad,ay,130,7);
- cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,480,W-pad*2,470,24);},.3);cCover(x,img,pad+12,492,W-pad*2-24,446,14);
- cRun(x,d,{...cBase(T),x:pad,y:1010,w:W-pad*2,lw:215,style:"lines",line:"#d9d3c5",sep:true},1870);return cOut(c);};
+ const b=cBox(img,W-pad*2-24,560),fw=b.w+24,fh=b.h+24,fx=(W-fw)/2;
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx,480,fw,fh,24);},.3);cFull(x,img,fx+12,492,b.w,b.h,14);
+ cRun(x,d,{...cBase(T),x:pad,y:480+fh+56,w:W-pad*2,lw:215,style:"lines",line:"#d9d3c5",sep:true},1870);return cOut(c);};
 
-// 5 · RECEIPT — a paper slip with torn edges, centred photo, dotted lines and a barcode
+// 5 · RECEIPT — a paper slip with torn edges, the photo in its own shape, dotted lines and a barcode
 CARD_LAYOUTS.receipt=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,X0=170,PW=740,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  cShadow(x,()=>{x.fillStyle="#fffefa";x.beginPath();x.moveTo(110,50);for(let i=0;i<43;i++){x.lineTo(110+i*20+10,72);x.lineTo(110+i*20+20,50);}x.lineTo(970,1870);for(let i=0;i<43;i++){x.lineTo(970-i*20-10,1848);x.lineTo(970-i*20-20,1870);}x.closePath();x.fill();},.25);
  x.fillStyle=T.sec;x.textAlign="center";x.font="800 46px Arial";x.fillText("AMBAR FURNITURE",W/2,170);x.fillStyle="#8a7f69";x.font="700 20px Arial";x.fillText("— CUSTOMER ORDER CARD —",W/2,208);x.fillStyle=T.sec;x.font="800 34px Arial";x.fillText("ORDER  #"+(v.orderId||""),W/2,266);x.textAlign="left";
  x.strokeStyle="#cfc8b8";x.lineWidth=2;x.setLineDash([10,8]);x.beginPath();x.moveTo(X0,298);x.lineTo(X0+PW,298);x.stroke();x.setLineDash([]);
- cShadow(x,()=>{x.fillStyle="#fff";rounded(x,300,330,480,480,14);},.18);cCover(x,img,306,336,468,468,10);
- x.strokeStyle="#cfc8b8";x.setLineDash([10,8]);x.beginPath();x.moveTo(X0,846);x.lineTo(X0+PW,846);x.stroke();x.setLineDash([]);
- cRun(x,d,{...cBase(T),x:X0,y:896,w:PW,lw:190,style:"lines",right:true,line:"#cfc8b8",sep:true,dash:true,gap:20},1700);
+ const b=cBox(img,480,520),fx=(W-b.w)/2;
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,fx-6,324,b.w+12,b.h+12,14);},.18);cFull(x,img,fx,330,b.w,b.h,10);
+ const ly=330+b.h+36;x.strokeStyle="#cfc8b8";x.setLineDash([10,8]);x.beginPath();x.moveTo(X0,ly);x.lineTo(X0+PW,ly);x.stroke();x.setLineDash([]);
+ cRun(x,d,{...cBase(T),x:X0,y:ly+50,w:PW,lw:190,style:"lines",right:true,line:"#cfc8b8",sep:true,dash:true,gap:20},1700);
  let bx=X0+110;x.fillStyle=T.h1;const id=String(v.orderId||"ORDER");for(let i=0;i<64&&bx<X0+PW-110;i++){const w=1+((id.charCodeAt(i%id.length)+i*7)%4);x.fillRect(bx,1722,w*2,60);bx+=w*2+3;}
  x.fillStyle="#8a7f69";x.font="700 17px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1822);x.textAlign="left";return cOut(c);};
 
-// 6 · PHOTO + TILES — photo on the left with the headline on the right, info in 2-column tiles
+// 6 · PHOTO + TILES — photo (in its own shape) on the left with the headline on the right, info in 2-column tiles
 CARD_LAYOUTS.tiles=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,pad=56,d=cData(v);
  x.fillStyle=T.pg;x.fillRect(0,0,W,1920);
  let g=x.createLinearGradient(0,0,W,150);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,150);x.fillStyle=T.ac;x.fillRect(0,146,W,5);
  cBrand(x,T,pad,92,44);cPill(x,v.orderId||"",W-pad,44,"rgba(255,255,255,.14)","rgba(255,255,255,.4)","#fff");
- cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,190,470,470,26);},.25);cCover(x,img,pad+8,198,454,454,20);
- const RX=pad+505,RW=W-pad-RX;x.font="800 17px Arial";const tag="CUSTOMER ORDER CARD",tw=x.measureText(tag).width+34;x.fillStyle=T.ac;x.beginPath();x.roundRect(RX,198,tw,38,19);x.fill();x.fillStyle=T.h1;x.fillText(tag,RX+17,224);
- x.font="800 46px Arial";let pl=cWrap(x,v.product||"Order",RW).slice(0,3);x.fillStyle=T.sec;pl.forEach((t,i)=>x.fillText(t,RX,300+i*54));
- let ry=300+(pl.length-1)*54+34;x.fillStyle=T.ac;x.fillRect(RX,ry,90,6);ry+=52;
- for(const [lab,val] of [["Ordered for",v.customerName],["Order date",v.orderDate],["Delivery date",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):""].filter(Boolean).join(" · ")]]){if(!String(val||"").trim()||ry>610)continue;x.fillStyle="#8a7f69";x.font="800 15px Arial";x.fillText(lab.toUpperCase(),RX,ry);x.fillStyle="#14211b";x.font="700 27px Arial";x.fillText(cWrap(x,val,RW)[0],RX,ry+34);ry+=84;}
- cRun(x,d,{...cBase(T),x:pad,y:720,w:W-pad*2,lw:0,style:"tiles",tileBg:"#fff",gap:40},1770);cThanks(x,T,1796);return cOut(c);};
+ const b=cBox(img,454,520),fw=b.w+16,fh=b.h+16;
+ cShadow(x,()=>{x.fillStyle="#fff";rounded(x,pad,190,fw,fh,26);},.25);cFull(x,img,pad+8,198,b.w,b.h,20);
+ const RX=pad+fw+36,RW=W-pad-RX,bot=190+fh;x.font="800 17px Arial";const tag="CUSTOMER ORDER CARD",tw=x.measureText(tag).width+34;x.fillStyle=T.ac;x.beginPath();x.roundRect(RX,198,tw,38,19);x.fill();x.fillStyle=T.h1;x.fillText(tag,RX+17,224);
+ x.font="800 44px Arial";let pl=cWrap(x,v.product||"Order",RW).slice(0,3);x.fillStyle=T.sec;pl.forEach((t,i)=>x.fillText(t,RX,298+i*52));
+ let ry=298+(pl.length-1)*52+32;x.fillStyle=T.ac;x.fillRect(RX,ry,90,6);ry+=50;
+ for(const [lab,val] of [["Ordered for",v.customerName],["Order date",v.orderDate],["Delivery date",[v.deliveryDate,window.fmt12?window.fmt12(v.deliveryTime):""].filter(Boolean).join(" · ")]]){if(!String(val||"").trim()||ry+34>bot)continue;x.fillStyle="#8a7f69";x.font="800 15px Arial";x.fillText(lab.toUpperCase(),RX,ry);x.fillStyle="#14211b";x.font="700 27px Arial";x.fillText(cWrap(x,val,RW)[0],RX,ry+34);ry+=80;}
+ cRun(x,d,{...cBase(T),x:pad,y:bot+60,w:W-pad*2,lw:0,style:"tiles",tileBg:"#fff",gap:40},1770);cThanks(x,T,1796);return cOut(c);};
 
-// 7 · ELEGANT DARK — dark card with a gold frame, framed photo and centred headline
+// 7 · ELEGANT DARK — dark card with a gold frame shaped like the photo and a centred headline
 CARD_LAYOUTS.elegant=async(v,file)=>{const img=await loadImg(file),[c,x]=cNew(),T=cardTheme(),W=1080,d=cData(v);
  let g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,T.h1);g.addColorStop(1,T.h2);x.fillStyle=g;x.fillRect(0,0,W,1920);
  x.strokeStyle=T.ac;x.lineWidth=3;x.beginPath();x.roundRect(34,34,W-68,1852,26);x.stroke();x.strokeStyle="rgba(255,255,255,.2)";x.lineWidth=1.5;x.beginPath();x.roundRect(52,52,W-104,1816,18);x.stroke();
  cBrand(x,T,W/2,146,54,T.ac,"center");x.fillStyle="rgba(255,255,255,.78)";x.font="600 20px Arial";x.textAlign="center";x.fillText("◆   CUSTOMER ORDER CARD   ◆",W/2,194);x.fillStyle="#fff";x.font="800 28px Arial";x.fillText(v.orderId||"",W/2,244);x.textAlign="left";
- x.fillStyle=T.ac;x.beginPath();x.roundRect(164,290,752,512,16);x.fill();cCover(x,img,172,298,736,496,10);
- x.textAlign="center";x.fillStyle="#fff";cFit(x,v.product||"Order",W-220,800,46);x.fillText(v.product||"Order",W/2,872);x.fillStyle=T.ac;x.fillRect(W/2-70,896,140,4);x.textAlign="left";
- cRun(x,d,{...cBase(T),x:110,y:960,w:W-220,lw:215,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1790);
+ const b=cBox(img,736,540),fw=b.w+16,fh=b.h+16,fx=(W-fw)/2;
+ x.fillStyle=T.ac;x.beginPath();x.roundRect(fx,290,fw,fh,16);x.fill();cFull(x,img,fx+8,298,b.w,b.h,10);
+ const ny=290+fh+66;x.textAlign="center";x.fillStyle="#fff";cFit(x,v.product||"Order",W-220,800,46);x.fillText(v.product||"Order",W/2,ny);x.fillStyle=T.ac;x.fillRect(W/2-70,ny+24,140,4);x.textAlign="left";
+ cRun(x,d,{...cBase(T),x:110,y:ny+88,w:W-220,lw:215,style:"lines",hc:T.ac,lc:"rgba(255,255,255,.55)",vc:"#fff",line:"rgba(255,255,255,.2)",sep:true,gap:22},1790);
  x.fillStyle=T.ac;x.font="800 20px Arial";x.textAlign="center";x.fillText("THANK YOU FOR CHOOSING AMBAR FURNITURE",W/2,1850);x.textAlign="left";return cOut(c);};
 
 // v282: 10 ready-made card DESIGNS (each = a layout + its colours). One chooser, small preview that updates when the design changes.
