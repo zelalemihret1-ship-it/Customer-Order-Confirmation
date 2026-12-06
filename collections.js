@@ -221,27 +221,21 @@ function register(app, ctx) {
     }
     throw last || new Error("Customer not found on Telegram.");
   }
-  // v279: the message is a styled Telegram (HTML) card: brand line · your text · one block per PRODUCT with a CLASS badge (icon + level bar + tagline) and icon lines. Price only when "Include price" is on.
+  // v280: simple, professional customer message — brand line · your text · per product: name, Class line, then clean "label — value" lines (price only when "Include price" is on)
   const H = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const CLASS_STYLE = { "Luxury": ["👑", "Finest finish"], "Premium": ["💎", "Superior quality"], "High quality": ["🏅", "Built to last"], "Budget": ["🪙", "Smart value"], "Cheap / Affordable": ["🏷", "Great price"] };
-  const TYPE_ICON = { "Shoe Shelf": "👟", "Console Table": "🪑", "Chest Drawer": "🗄", "Center Table": "🛋", "TV Stand": "📺", "Dining Table": "🍽", "Coffee Table": "☕", "Wardrobe": "🚪", "Bed": "🛏", "Sofa": "🛋", "Cabinet": "🗄", "Mirror": "🪞" };
-  const classBadge = cls => {
-    const n = CLASSES.indexOf(cls) + 1; if (!n) return "";
-    const [icon, tag] = CLASS_STYLE[cls];
-    return `${icon} <b>CLASS ${n} · ${H(cls.toUpperCase())}</b>\n${"▰".repeat(6 - n)}${"▱".repeat(n - 1)}  <i>${tag}</i>`;
-  };
+  const CLASS_ICON = { "Luxury": "👑", "Premium": "💎", "High quality": "🏅", "Budget": "🪙", "Cheap / Affordable": "🏷" };
+  const classLine = cls => { const n = CLASSES.indexOf(cls) + 1; return n ? `${CLASS_ICON[cls]} <b>Class ${n}</b> · ${H(cls)}` : ""; };
   const prettyPrice = v => { const t = String(v || "").trim(); return /^[\d.,\s]+$/.test(t) ? (Number(t.replace(/[,\s]/g, "")) ? Number(t.replace(/[,\s]/g, "")).toLocaleString("en-US") : t) + " Birr" : t; };
-  const RULE = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈";
   const textFor = (shared, items, includePrice) => {
     const blocks = [], seen = new Set();
     for (const p of items) {
       const k = p.gid || p.id; if (seen.has(k)) continue; seen.add(k);
       const name = (db.photos.find(x => (x.gid || x.id) === k && x.note) || {}).note || p.ptype || "", d = db.products[k] || {};
       const lb = labelsOf(p.ptype), nm = x => x[0].replace(/\s*\(.*\)$/, "");
-      const rows = [d.style ? "🎨 " + H(nm(lb.style)) + ": <b>" + H(d.style) + "</b>" : "", d.size ? "📐 " + H(nm(lb.size)) + ": <b>" + H(d.size) + "</b>" : "", d.capacity ? "📦 " + H(nm(lb.capacity)) + ": <b>" + H(d.capacity) + "</b>" : "", d.feature ? "✨ " + H(nm(lb.feature)) + ": <b>" + H(d.feature) + "</b>" : "", includePrice && d.price ? "💰 Price: <b>" + H(prettyPrice(d.price)) + "</b>" : ""].filter(Boolean);
-      blocks.push([`${TYPE_ICON[p.ptype] || "🪑"} <b>${H(String(name).toUpperCase())}</b>`, classBadge(d.cls), rows.length ? RULE : "", ...rows].filter(Boolean).join("\n"));
+      const rows = [d.style ? [nm(lb.style), d.style] : null, d.size ? [nm(lb.size), d.size] : null, d.capacity ? [nm(lb.capacity), d.capacity] : null, d.feature ? [nm(lb.feature), d.feature] : null, includePrice && d.price ? ["Price", prettyPrice(d.price)] : null].filter(Boolean).map(([l, v]) => `▪ ${H(l)} — <b>${H(v)}</b>`);
+      blocks.push([`<b>${H(name)}</b>`, classLine(d.cls) || null, rows.length ? "" : null, ...rows].filter(x => x !== null).join("\n"));
     }
-    return ["<b>✦ AMBAR FURNITURE ✦</b>", shared ? H(shared) : "", ...blocks, "🤎 <i>Ambar Furniture</i>"].filter(Boolean).join("\n\n");
+    return [`<b>AMBAR FURNITURE</b>`, shared ? H(shared) : "", ...blocks].filter(Boolean).join("\n\n");
   };
   const visibleLen = t => t.replace(/<[^>]+>/g, "").replace(/&amp;|&lt;|&gt;/g, "x").length;
   const chunkText = (t, max) => { const out = []; let cur = ""; for (const part of t.split("\n\n")) { const add = (cur ? "\n\n" : "") + part; if (cur && cur.length + add.length > max) { out.push(cur); cur = part; } else cur += add; } if (cur) out.push(cur); return out; };
