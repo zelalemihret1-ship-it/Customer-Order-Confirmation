@@ -1,3 +1,7 @@
+## v283 — The big “Card Preview” now shows the real card in the chosen design
+- Changing the **Order card design** now also changes the big **Card Preview** on the page (it shows the exact card image that will be sent, in the chosen layout and colours). It refreshes while you type or change the photo. Not used in edit mode (the old HTML preview stays there).
+- File: `public/index.html`.
+
 ## v282 — One compact “Order card design” chooser (10 designs) with a live preview, placed last
 - The two dropdowns (layout + “Color design (grouped by level)”) are replaced by ONE small section **🎴 Order card design** with **10 ready-made designs** (each is a layout + its colours): 1 Classic (the old basic layout) · 2 Hero Black & Gold · 3 Boxes Midnight Blue · 4 Magazine Forest · 5 Receipt Terracotta · 6 Tiles Fresh Mint · 7 Elegant Royal Gold · 8 Boxes Warm Terracotta · 9 Hero Deep Plum · 10 Magazine Ocean Teal.
 - It sits at the end of the form, right before **📤 Send to customer**, and shows a **small live card preview** that refreshes when the design (or the photo) changes; tap it to see it bigger. Default = 1 Classic; the last choice is remembered on the device.
