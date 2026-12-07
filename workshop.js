@@ -367,17 +367,21 @@ function register(app, ctx) {
     const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. SH4-E3
     const allIds = b.pieces.map(pid), shown = allIds.slice(0, 15), idLines = shown.length ? shown.map((id, k) => "<b>" + esc(clip(id, 60)) + "</b>" + (k < shown.length - 1 || allIds.length > shown.length ? "," : (total > 1 ? " ·" : ""))) : ["<b>Product</b>"];
     if (allIds.length > shown.length) idLines.push("… +" + (allIds.length - shown.length) + " more ·");
-    if (total > 1) idLines.push("quantity = " + total);
+    if (total > 1) idLines.push("Qty  #" + total);
     const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
-    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
-      ...idLines, // v290: one Product ID per line, then "quantity = N"
-      i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
+    const stat = [
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
       done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
-      gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false,
+      gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false].filter(Boolean);
+    const bd = t => "<b>" + t + "</b>"; // v292: details in bold
+    return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
+      ...idLines, // v290: one Product ID per line, then "Qty  #N"
+      i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
-      i.material ? "🧱 Material: " + esc(clip(i.material, 60)) : false, i.color ? "🎨 Color: " + esc(clip(i.color, 40)) : false, i.handle ? "🔧 Handle: " + esc(clip(i.handle, 60)) : false, i.capacity ? "👟 Capacity: " + esc(clip(i.capacity, 40)) : false,
-      i.note ? "📝 " + esc(clip(i.note, 300)) : false, "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
+      i.material ? bd("🧱 Material: " + esc(clip(i.material, 60))) : false, i.color ? bd("🎨 Color: " + esc(clip(i.color, 40))) : false, i.handle ? bd("🔧 Handle: " + esc(clip(i.handle, 60))) : false, i.capacity ? bd("👟 Capacity: " + esc(clip(i.capacity, 40))) : false,
+      i.note ? "📝 " + esc(clip(i.note, 300)) : false,
+      stat.length ? "----------------------------------------" : false, ...stat,
+      "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
   }
   const kbMain = b => {
     const n = pendingIdx(b).length;
