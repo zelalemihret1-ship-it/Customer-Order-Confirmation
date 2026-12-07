@@ -310,6 +310,10 @@ function register(app, ctx) {
     res.json(j ? { ok: true, job: jobView(j) } : { ok: false, error: "This send is no longer listed." });
   });
 
-  return { count: () => db.photos.length };
+  // v297: Start all new — Photo Collections are erased too (the list of photos, groups and product details). The photo files themselves stay on the server so a backup restore can bring everything back.
+  const zeroSnapshot = () => JSON.parse(JSON.stringify(db));
+  async function zeroWipe() { await ready; const n = { photos: db.photos.length }; db = { photos: [], products: {}, custom: [], log: [] }; await save(); return n; }
+  async function zeroRestore(snap) { if (!snap || typeof snap !== "object" || !Array.isArray(snap.photos)) return false; await ready; db = { photos: snap.photos.filter(p => okId(p.id)), products: snap.products && typeof snap.products === "object" && !Array.isArray(snap.products) ? snap.products : {}, custom: Array.isArray(snap.custom) ? snap.custom : [], log: Array.isArray(snap.log) ? snap.log : [] }; await save(); return true; }
+  return { count: () => db.photos.length, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
