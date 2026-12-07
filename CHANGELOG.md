@@ -1,3 +1,9 @@
+## v294 — See & edit the workshop message before sending · a layout for every product type
+- **Prepare for the workshop** now ends with **👁 Workshop message — preview**: the exact message the workshop will get (IDs, Qty, Product, Measurement L/W/H, bold details). It updates live while you change measurements, quantities, capacity/seats…, material, colour, handle or note — that is how you edit the layout.
+- **Review all products:** every product has **👁 See the workshop message** (opens the real message for each measurement) and **✏️ Edit layout / details**.
+- **Every product type has its own extra detail** (was Shoe Shelf only): Shoe Shelf 👟 Capacity · Dining Table 🪑 Seats · Coffee / Center / Console Table Top · Chest Drawer 🗄 Drawers · TV Stand 📺 TV size · Wardrobe 🚪 Doors · Bed 🛏 Mattress · Sofa 🛋 Seats · Cabinet 🚪 Doors · Mirror 🪞 Frame — with quick choices, in the add/edit product form, the prepare cards, product lists and all workshop messages. (Stored in the same `capacity` field, so old products keep working.)
+- Files: `workshop.js` (new route `POST /api/workshop/catalog/preview`), `public/workshop.html`.
+
 ## v293 — Workshop message: Product + Measurement lines
 - `Type:` is now **bold `Product: Shoe Shelf`**; **Measurement** is bold and shown as L-120 cm / W-35 cm / H-125 cm on separate lines (a measurement that is not three numbers stays on one line).
 - File: `workshop.js`.
