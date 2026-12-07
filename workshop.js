@@ -104,6 +104,7 @@ function register(app, ctx) {
   // v295: fixes common spelling mistakes in the product details of the workshop message (handel → handle …); the free-text Note is never changed
   const SPELL = { handel: "handle", handl: "handle", hanlde: "handle", handels: "handles", steal: "steel", stell: "steel", stele: "steel", whit: "white", wite: "white", whight: "white", blak: "black", balck: "black", bleck: "black", brawn: "brown", browm: "brown", gren: "green", grean: "green", gery: "grey", oack: "oak", wallnut: "walnut", walnat: "walnut", glas: "glass", marbel: "marble", marbl: "marble", golde: "gold", gole: "gold", wardrop: "wardrobe", wardrob: "wardrobe", dinning: "dining", cabnet: "cabinet", cabinate: "cabinet", drower: "drawer", drawr: "drawer", drowers: "drawers", drawars: "drawers", mirorr: "mirror", miror: "mirror", woden: "wooden", metel: "metal", lether: "leather", creem: "cream", biege: "beige", begie: "beige", silvar: "silver", bronz: "bronze", copar: "copper", natrual: "natural", tabel: "table", tabl: "table", dors: "doors", seter: "seater", kolor: "color", mateial: "material", materail: "material" };
   const fixSpell = t => String(t == null ? "" : t).replace(/[A-Za-z]+/g, w => { const f = SPELL[w.toLowerCase()]; if (!f) return w; return w === w.toUpperCase() && w.length > 1 ? f.toUpperCase() : w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f; });
+  const specLab = ptype => { const sp = TYPE_SPECS[ptype]; return sp ? sp[0] + " <b>" + sp[1] + ":</b>" : "📌 <b>Detail:</b>"; };
   const specLine = (ptype, v) => { const sp = TYPE_SPECS[ptype]; return sp ? sp[0] + " " + sp[1] + ": " + v : "📌 Detail: " + v; };
   const PRESET = {
     material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
@@ -402,7 +403,7 @@ function register(app, ctx) {
       ...idLines, // v290: one Product ID per line, then "Qty  #N"
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       "", i.ptype ? bd("Product: " + esc(fixSpell(clip(i.ptype, 40)))) : false, ...measLines(i.desc),
-      i.material ? "🧱 Material: " + esc(fixSpell(clip(i.material, 60))) : false, i.color ? "🎨 Color: " + esc(fixSpell(clip(i.color, 40))) : false, i.handle ? "🔧 Handle: " + esc(fixSpell(clip(i.handle, 60))) : false, i.capacity ? esc(specLine(i.ptype, fixSpell(clip(i.capacity, 40)))) : false,
+      i.material ? "🧱 " + bd("Material:") + " " + esc(fixSpell(clip(i.material, 60))) : false, i.color ? "🎨 " + bd("Color:") + " " + esc(fixSpell(clip(i.color, 40))) : false, i.handle ? "🔧 " + bd("Handle:") + " " + esc(fixSpell(clip(i.handle, 60))) : false, i.capacity ? specLab(i.ptype) + " " + esc(fixSpell(clip(i.capacity, 40))) : false, // v296: label bold, value plain
       i.note ? "" : false, i.note ? "📝 " + esc(clip(i.note, 300)) : false,
       stat.length ? "----------------------------------------" : false, ...stat,
       "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
