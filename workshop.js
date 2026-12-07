@@ -86,6 +86,22 @@ function register(app, ctx) {
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
   const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
+  // v294: the extra detail each product type needs (stored in the product's "capacity" field): [emoji, label, placeholder, quick choices]
+  const TYPE_SPECS = {
+    "Shoe Shelf": ["👟", "Capacity", "36 pairs", ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]],
+    "Dining Table": ["🪑", "Seats", "6 seats", ["4 seats", "6 seats", "8 seats", "10 seats", "12 seats"]],
+    "Coffee Table": ["☕", "Top", "Glass top", ["Glass top", "Wood top", "Marble top", "Round top"]],
+    "Center Table": ["🪵", "Top", "Glass top", ["Glass top", "Wood top", "Marble top", "Round top"]],
+    "Console Table": ["🪵", "Top", "Wood top", ["Wood top", "Glass top", "Marble top"]],
+    "Chest Drawer": ["🗄", "Drawers", "5 drawers", ["3 drawers", "4 drawers", "5 drawers", "6 drawers", "7 drawers"]],
+    "TV Stand": ["📺", "TV size", "up to 65 inch", ["up to 43 inch", "up to 55 inch", "up to 65 inch", "up to 75 inch"]],
+    "Wardrobe": ["🚪", "Doors", "3 doors", ["2 doors", "3 doors", "4 doors", "5 doors", "6 doors"]],
+    "Bed": ["🛏", "Mattress", "160*200 cm", ["90*190 cm", "120*200 cm", "140*200 cm", "160*200 cm", "180*200 cm"]],
+    "Sofa": ["🛋", "Seats", "3 seater", ["1 seater", "2 seater", "3 seater", "4 seater", "5 seater", "L-shape"]],
+    "Cabinet": ["🚪", "Doors", "2 doors", ["1 door", "2 doors", "3 doors", "4 doors"]],
+    "Mirror": ["🪞", "Frame", "Gold frame", ["Gold frame", "Black frame", "Wood frame", "Frameless"]]
+  };
+  const specLine = (ptype, v) => { const sp = TYPE_SPECS[ptype]; return sp ? sp[0] + " " + sp[1] + ": " + v : "📌 Detail: " + v; };
   const PRESET = {
     material: ["MDF", "Plywood", "Solid wood", "Laminate", "Melamine", "Veneer", "Glass", "Metal"],
     color: ["White", "Black", "Walnut", "Oak", "Grey", "Beige", "Brown", "Wenge", "Gold", "Natural wood"],
@@ -197,7 +213,7 @@ function register(app, ctx) {
     return capLines([...L, ...(d.length ? ["ADDITIONAL TEXTS:", ...d] : []), ...tail], 1000);
   }
   function readymadeCaption(p, cust, note) {
-    const L = ["<b>AMBAR FURNITURE</b>", p.custom ? "🎨 <b>CUSTOM PRODUCT</b>" : "📦 <b>READYMADE PRODUCT</b> · STANDARD", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : "", "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : "", p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : "", p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : "", p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : "", p.note ? "📝 " + esc(clip(p.note, 200)) : "", ...custLines(cust, null)];
+    const L = ["<b>AMBAR FURNITURE</b>", p.custom ? "🎨 <b>CUSTOM PRODUCT</b>" : "📦 <b>READYMADE PRODUCT</b> · STANDARD", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : "", "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : "", p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : "", p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : "", p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : "", p.note ? "📝 " + esc(clip(p.note, 200)) : "", ...custLines(cust, null)];
     const nn = v => Math.max(0, Number(v) || 0), pl = pay && typeof pay === "object" ? [nn(pay.total) > 0 ? "🏷 Product balance: " + nn(pay.total) + " Birr" : false, nn(pay.advance) > 0 ? "💵 Advance: " + nn(pay.advance) + " Birr" : false, pay.balance !== undefined && pay.balance !== "" ? "💰 Remaining balance: " + nn(pay.balance) + " Birr" : false, nn(pay.fee) > 0 ? "🚚 Delivery fee: " + nn(pay.fee) + " Birr" : false].filter(Boolean) : [];
     if (pl.length) L.push("", ...pl); // v220
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
@@ -206,12 +222,12 @@ function register(app, ctx) {
 
   // v188: workshop post (with the "Finished product" button) and finishing post (with the "Finished" button)
   function jobCaption(p, stage, n, total, by) {
-    const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "👟 Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
+    const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
     return capLines(L, 1000);
   }
   const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
   function soldCaption(p, cust, note, by, pay) {
-    const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? "Capacity: " + esc(clip(p.capacity, 40)) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
+    const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
     return capLines([...L, ...tail, "", "Sold by " + esc(clip(by, 60))], 1000);
   }
@@ -383,7 +399,7 @@ function register(app, ctx) {
       ...idLines, // v290: one Product ID per line, then "Qty  #N"
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       "", i.ptype ? bd("Product: " + esc(clip(i.ptype, 40))) : false, ...measLines(i.desc),
-      i.material ? bd("🧱 Material: " + esc(clip(i.material, 60))) : false, i.color ? bd("🎨 Color: " + esc(clip(i.color, 40))) : false, i.handle ? bd("🔧 Handle: " + esc(clip(i.handle, 60))) : false, i.capacity ? bd("👟 Capacity: " + esc(clip(i.capacity, 40))) : false,
+      i.material ? bd("🧱 Material: " + esc(clip(i.material, 60))) : false, i.color ? bd("🎨 Color: " + esc(clip(i.color, 40))) : false, i.handle ? bd("🔧 Handle: " + esc(clip(i.handle, 60))) : false, i.capacity ? bd(esc(specLine(i.ptype, clip(i.capacity, 40)))) : false,
       i.note ? "📝 " + esc(clip(i.note, 300)) : false,
       stat.length ? "----------------------------------------" : false, ...stat,
       "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
@@ -552,7 +568,7 @@ function register(app, ctx) {
       stock: allProducts().filter(p => (p.status === "workflow" || p.status === "stock") && p.wsSaved).map(compactProduct), // v187: the products prepared in Workshop (Standard / Custom), in Workflow or already in Stock
       sentProducts: allProducts().filter(p => db.psent[p.id] && (owner || db.psent[p.id].key === keyOf(actor)) && Number(db.psent[p.id].ts || 0) >= sentFromOf(actor)).map(compactProduct).sort((a, b) => Number(b.sent.ts || 0) - Number(a.sent.ts || 0)).slice(0, 150),
       workflow: (typeof R().inProgress === "function" ? R().inProgress() : []).filter(p => !/CUS|ORD/i.test(String(p.orderType || ""))).map(p => ({ id: p.id, code: p.code, model: p.model, desc: p.desc, ptype: p.ptype, photo: p.photo })),
-      ptypes: PTYPES, presets: presetsView(), nextIds: Object.fromEntries(PTYPES.map(t => [t, peekIds(1, t)[0] || ""])),
+      ptypes: PTYPES, specs: TYPE_SPECS, presets: presetsView(), nextIds: Object.fromEntries(PTYPES.map(t => [t, peekIds(1, t)[0] || ""])),
       sentFrom: sentFromOf(actor),
       sent: db.sent.filter(x => (owner || x.key === keyOf(actor)) && Number(x.ts || 0) >= sentFromOf(actor)).slice(-80).reverse()
     };
@@ -564,7 +580,7 @@ function register(app, ctx) {
   router.use((req, res, next) => hasPerm(req.actor, "workshop") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "30mb" }));
   // v191: what each route needs (the main admin turns these on/off per admin)
-  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
+  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/catalog/preview": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
   // v243: the EXACT Product IDs the prepared list will get when sent: body-less GET, ?m=[{"p":"Wardrobe","n":3},…] in the order they will be created
@@ -768,6 +784,25 @@ function register(app, ctx) {
       if (all) done.push(oi);
     }
     res.json({ ...view(req.actor), ok: sent > 0, done, error: sent ? "" : (errs[0] || "Type a quantity for at least one measurement."), warning: sent && errs.length ? "Some were not sent: " + errs.join(" · ") : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group in one go.` : undefined });
+  });
+  // v294: the exact workshop message(s) a prepared product will produce — nothing is created or sent
+  router.post("/catalog/preview", (req, res) => {
+    const list = (Array.isArray(req.body?.orders) ? req.body.orders : []).slice(0, 30), by = clip(req.actor?.name || "Admin", 60), pool = new Map(), out = [];
+    const take = (pt, n) => { if (!pool.has(pt)) pool.set(pt, peekIds(60, pt)); const a = pool.get(pt); return a.splice(0, n); };
+    for (const o of list) {
+      const c = db.catalog.find(x => x.id === String(o?.id || "")), msgs = [];
+      if (c) {
+        const std = c.kind !== "custom", items = (Array.isArray(o.items) ? o.items : []).map(x => ({ capacity: clip(x?.capacity, 40), size: fmtSize(x?.size), qty: Math.max(0, Math.min(parseInt(x?.qty, 10) || 0, 20)) })).filter(x => x.qty > 0).slice(0, 12);
+        for (const it of items) {
+          const measure = it.size || c.size, cap = it.capacity || (c.sizeCaps || {})[measure] || c.capacity || "";
+          const info = { model: c.model, ptype: c.ptype, desc: measure, material: std ? (clip(o.material, 60) || c.material) : c.material, color: std ? (clip(o.color, 40) || c.color) : c.color, handle: std ? (clip(o.handle, 60) || c.handle) : c.handle, capacity: cap, note: clip(o.note, 300) || c.note, custom: !c || c.kind === "custom" };
+          const codes = take(c.ptype || "", it.qty); while (codes.length < it.qty) codes.push("—");
+          msgs.push(batchCaption({ stage: "workshop", info, by, pieces: codes.map(code => ({ code })) }));
+        }
+      }
+      out.push(msgs);
+    }
+    res.json({ ok: true, previews: out });
   });
   router.post("/product/finish", (req, res) => { const r = typeof R().wsFinish === "function" ? R().wsFinish(String(req.body?.id || ""), clip(req.actor?.name, 60)) : { ok: false, error: "Reports is not ready." }; res.json({ ...view(req.actor), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${r.code} is now in Stock.` : undefined }); });
   router.post("/product/sold", async (req, res) => { // v189: a product is never Sold Out without its customer
