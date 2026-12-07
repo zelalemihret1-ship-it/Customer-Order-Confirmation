@@ -1,3 +1,7 @@
+## v296 — Workshop message: bold labels, plain values
+- Material: / Color: / Handle: / Capacity: (or Seats:, Drawers: …) are bold; their values (MDF, Full white, Steel handle, 45 pairs) are not.
+- File: `workshop.js`.
+
 ## v295 — Workshop message: plain details, “Measurement:”, spelling fixed
 - Material / Color / Handle / extra-detail lines are no longer bold (Product and Measurement stay bold). The header is now **Measurement:**. A blank line separates the details from the 📝 note.
 - Common spelling mistakes in Material, Color, Handle, the extra detail and Product are corrected in the message (handel → handle, whit → white, steal → steel …). The Note is never changed.
