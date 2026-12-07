@@ -3965,19 +3965,19 @@ async function restoreOrderLinks(map) {
 async function startNewRun(by) {
   const links = {};
   for (const o of orders) { const l = {}; for (const k of ORDER_LINK_KEYS) if (o[k] !== undefined) l[k] = o[k]; if (Object.keys(l).length) links[String(o.id)] = JSON.parse(JSON.stringify(l)); }
-  const b = await zeroMakeBackup(by, "before QR Labels START ALL NEW", { driver: driverModule.zeroSnapshot(), orderLinks: links });   // 1) backup — stops everything if it fails
+  const b = await zeroMakeBackup(by, "before QR Labels START ALL NEW", { driver: driverModule.zeroSnapshot(), collections: collectionsModule.zeroSnapshot(), orderLinks: links });   // 1) backup — stops everything if it fails
   let sheetNote = "";
   try { const a = await reportsModule.wsArchiveSheet(); sheetNote = a.connected ? ` The Google Sheet kept ${a.archived} old tab(s) as "Archive …" tabs.` : ""; }   // 2) sheet archive — stops everything if the sheet is connected but fails
   catch (e) { throw new Error("The Google Sheet backup failed: " + e.message); }
-  const P = zeroParts(), r = await P.reports.zeroWipe(), w = await P.workshop.zeroWipe(); await P.material.zeroWipe(); const d = await driverModule.zeroWipe();   // 3) erase the workshop side
+  const P = zeroParts(), r = await P.reports.zeroWipe(), w = await P.workshop.zeroWipe(); await P.material.zeroWipe(); const d = await driverModule.zeroWipe(); const pc = await collectionsModule.zeroWipe();   // 3) erase the workshop side (+ v297 Photo Collections)
   let unlinked = 0;
   for (const o of orders) { // 4) orders keep everything they had in Customer Order Confirmation; only the workshop link is removed
     if (!ORDER_LINK_KEYS.some(k => o[k] !== undefined)) continue;
     for (const k of ORDER_LINK_KEYS) delete o[k];
     try { await saveOrderRecordCore(o); unlinked++; } catch (e) { console.warn("Start all new: order save failed:", e.message); }
   }
-  try { sheets.log("START ALL NEW", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s), ${d.items} driver record(s) erased; ${unlinked} order(s) unlinked`, by); } catch {}
-  return { ok: true, backupId: b.id, message: `✅ Everything started new. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s) with their Product IDs (numbering starts again), ${w.models} saved Workshop model(s), ${w.sent} Workshop sent line(s), ${r.materials} material(s), ${r.movements} movement(s), ${d.items} driver record(s). ${unlinked} order(s) can be sent to the workshop again.\nNOT touched: Customer ID, Customer Order Confirmation, First Greeting, Customer Rating, Weekly Story.` };
+  try { sheets.log("START ALL NEW", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s), ${d.items} driver record(s), ${pc.photos} collection photo(s) erased; ${unlinked} order(s) unlinked`, by); } catch {}
+  return { ok: true, backupId: b.id, message: `✅ Everything started new. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s) with their Product IDs (numbering starts again), ${w.models} saved Workshop model(s), ${w.sent} Workshop sent line(s), ${r.materials} material(s), ${r.movements} movement(s), ${d.items} driver record(s), ${pc.photos} Photo Collection photo(s). ${unlinked} order(s) can be sent to the workshop again.\nNOT touched: Customer ID, Customer Order Confirmation, First Greeting, Customer Rating, Weekly Story.` };
 }
 // v231: the button lives on HOME (Administration), not in QR Labels. ONE button, ONE time: afterwards the server remembers it and the button is gone for good.
 const START_NEW_FILE = path.join(BUSINESS_STORE_DIR, "start-new.json");
@@ -4031,6 +4031,7 @@ app.post("/api/zero/restore", async (req, res) => {
     const snap = await zeroLoadBackup(req.body?.id); if (!snap) return res.json({ ok: false, error: "That backup was not found." });
     const by = req.actor?.name || "Owner", pre = await zeroMakeBackup(by, "before restoring " + req.body.id), P = zeroParts();   // the current data is saved first, so a restore can be undone too
     await P.reports.zeroRestore(snap.reports); await P.workshop.zeroRestore(snap.workshop); await P.material.zeroRestore(snap.material);
+    if (snap.collections) await collectionsModule.zeroRestore(snap.collections);        // v297: … and the Photo Collections
     if (snap.driver) await driverModule.zeroRestore(snap.driver);                       // v231: backups made by START ALL NEW also bring back the driver records …
     if (snap.orderLinks) await restoreOrderLinks(snap.orderLinks);                      // … and the "sent to the workshop" links of the orders
     try { sheets.log("BACKUP RESTORED", String(req.body.id) + " (current data saved as " + pre.id + ")", by); } catch {}
