@@ -1,3 +1,7 @@
+## v292 — Workshop message: new arrangement
+- Order: IDs (one per line) · `Qty  #N` · Type · Measurement · **bold** Material / Color / Handle / Capacity · a dashed line · ⏳ Waiting / 🎨 Sent to Finishing · Sent by.
+- File: `workshop.js`.
+
 ## v291 — Workshop “Prepare for the workshop”: tidy measurement cards (before sending)
 - Each measurement is now one card: **☑ Send** checkbox + measurement on top; **👟 Shoe capacity (pairs)** (Shoe Shelf) and **Quantity** below, with labels. Ticking Send sets quantity 1, unticking sets 0; typing a quantity ticks/unticks the box. Drag ⠿ to arrange still works.
 - File: `public/workshop.html`.
