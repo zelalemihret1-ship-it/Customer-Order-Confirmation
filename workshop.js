@@ -365,9 +365,12 @@ function register(app, ctx) {
   function batchCaption(b) {
     const i = b.info || {}, total = b.pieces.length, finishing = b.stage === "finishing";
     const pid = x => (x.code || "") + (i.model ? "-" + i.model : ""); // v228: Product ID with its model, e.g. SH4-E3
+    const allIds = b.pieces.map(pid), shown = allIds.slice(0, 15), idLines = shown.length ? shown.map((id, k) => "<b>" + esc(clip(id, 60)) + "</b>" + (k < shown.length - 1 || allIds.length > shown.length ? "," : (total > 1 ? " ·" : ""))) : ["<b>Product</b>"];
+    if (allIds.length > shown.length) idLines.push("… +" + (allIds.length - shown.length) + " more ·");
+    if (total > 1) idLines.push("quantity = " + total);
     const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid), gone = b.pieces.filter(x => x.gone).map(pid);
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
-      "<b>" + esc(clip(b.pieces.map(pid).join(", ") || "Product", 80)) + "</b>" + (total > 1 ? " · ×" + total : ""),
+      ...idLines, // v290: one Product ID per line, then "quantity = N"
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
       done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
