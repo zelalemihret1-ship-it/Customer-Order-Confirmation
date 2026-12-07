@@ -1,3 +1,7 @@
+## v293 — Workshop message: Product + Measurement lines
+- `Type:` is now **bold `Product: Shoe Shelf`**; **Measurement** is bold and shown as L-120 cm / W-35 cm / H-125 cm on separate lines (a measurement that is not three numbers stays on one line).
+- File: `workshop.js`.
+
 ## v292 — Workshop message: new arrangement
 - Order: IDs (one per line) · `Qty  #N` · Type · Measurement · **bold** Material / Color / Handle / Capacity · a dashed line · ⏳ Waiting / 🎨 Sent to Finishing · Sent by.
 - File: `workshop.js`.
