@@ -374,10 +374,15 @@ function register(app, ctx) {
       done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
       gone.length ? "⚠️ Removed / already moved (" + gone.length + "): " + esc(gone.join(", ")) : false].filter(Boolean);
     const bd = t => "<b>" + t + "</b>"; // v292: details in bold
+    const measLines = d => { // v293: Measurement on its own lines: L / W / H
+      const nums = String(d == null ? "" : d).match(/\d+(?:[.,]\d+)?/g) || [];
+      if (nums.length === 3) return [bd("Measurement"), bd("L-" + nums[0] + " cm"), bd("W-" + nums[1] + " cm"), bd("H-" + nums[2] + " cm")];
+      return [bd("Measurement: " + esc(fmtSize(d) || "—"))];
+    };
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
       ...idLines, // v290: one Product ID per line, then "Qty  #N"
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
-      "", i.ptype ? "Type: " + esc(clip(i.ptype, 40)) : false, "Measurement: " + esc(fmtSize(i.desc) || "—"),
+      "", i.ptype ? bd("Product: " + esc(clip(i.ptype, 40))) : false, ...measLines(i.desc),
       i.material ? bd("🧱 Material: " + esc(clip(i.material, 60))) : false, i.color ? bd("🎨 Color: " + esc(clip(i.color, 40))) : false, i.handle ? bd("🔧 Handle: " + esc(clip(i.handle, 60))) : false, i.capacity ? bd("👟 Capacity: " + esc(clip(i.capacity, 40))) : false,
       i.note ? "📝 " + esc(clip(i.note, 300)) : false,
       stat.length ? "----------------------------------------" : false, ...stat,
