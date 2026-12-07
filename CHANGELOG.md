@@ -1,3 +1,8 @@
+## v295 — Workshop message: plain details, “Measurement:”, spelling fixed
+- Material / Color / Handle / extra-detail lines are no longer bold (Product and Measurement stay bold). The header is now **Measurement:**. A blank line separates the details from the 📝 note.
+- Common spelling mistakes in Material, Color, Handle, the extra detail and Product are corrected in the message (handel → handle, whit → white, steal → steel …). The Note is never changed.
+- File: `workshop.js`.
+
 ## v294 — See & edit the workshop message before sending · a layout for every product type
 - **Prepare for the workshop** now ends with **👁 Workshop message — preview**: the exact message the workshop will get (IDs, Qty, Product, Measurement L/W/H, bold details). It updates live while you change measurements, quantities, capacity/seats…, material, colour, handle or note — that is how you edit the layout.
 - **Review all products:** every product has **👁 See the workshop message** (opens the real message for each measurement) and **✏️ Edit layout / details**.
