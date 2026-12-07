@@ -273,7 +273,7 @@ function orderSheet(id,idx){
   const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom";
   open('<div class="hd"><b>'+(E?"✏️ Edit prepared product":"➕ Prepare for the workshop")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
-   '<label>Measurements — choose what to send (quantity for each) <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="oRows"></div><datalist id="capList">'+S.presets.capacity.map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist>'+
+   '<label>Measurements — tick ☑ Send, set capacity and quantity <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="oRows"></div><datalist id="capList">'+S.presets.capacity.map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist>'+
    '<div class="btns" style="margin-top:6px"><button class="btn sm sec" id="oAddRow" type="button">➕ Another measurement</button></div>'+
    '<div class="hint keep" id="oIds" style="margin:8px 0 0"></div>'+
    (std?chooseField("oMaterial","Material",S.presets.material,"e.g. MDF",E?E.material:c.material)+chooseField("oColor","Color",S.presets.color,"e.g. Walnut",E?E.color:c.color)+chooseField("oHandle","Handle",S.presets.handle,"e.g. Gold bar handle",E?E.handle:c.handle):'')+
@@ -283,7 +283,16 @@ function orderSheet(id,idx){
   if(std){wireChoice("oMaterial");wireChoice("oColor");wireChoice("oHandle");}
   const rows=$("oRows");
   const shoeC=c.ptype==="Shoe Shelf";
-  const addRow=(size,qty,ro,cap)=>{const d=document.createElement("div");d.className="srow";d.style.cssText="display:flex;gap:6px;margin-top:6px;align-items:center";d.innerHTML=DG+'<input type="text" class="oS" value="'+esc(size||"")+'" placeholder="120*35*120" autocomplete="off" style="flex:1;min-width:0"'+(ro?' readonly':'')+'>'+(shoeC?'<input type="text" class="oC" list="capList" value="'+esc(cap||"")+'" placeholder="👟 pairs" autocomplete="off" style="width:88px;flex:none">':'')+'<input type="number" class="oQ" value="'+(qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity">'+(ro?'':'<button type="button" class="btn sm red oX">✕</button>');rows.appendChild(d);const x=d.querySelector(".oX");if(x)x.onclick=()=>{d.remove();idsPrev();};d.querySelector(".oQ").addEventListener("input",idsPrev);};
+  // v291: each measurement is one tidy card — ☑ send checkbox + measurement on top; 👟 capacity (shoe shelf) and quantity below, with labels
+  const addRow=(size,qty,ro,cap)=>{const d=document.createElement("div");d.className="srow";d.style.cssText="display:flex;flex-wrap:wrap;gap:8px 8px;margin-top:8px;align-items:center;background:#f7f5ee;border:1.5px solid #e3dcc9;border-radius:14px;padding:8px 10px";
+    const lb="font-size:11.5px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:3px;margin:0";
+    d.innerHTML=DG+'<label class="oKl" style="display:flex;align-items:center;gap:6px;margin:0;font-size:12.5px;font-weight:800;color:#153a2e;cursor:pointer;flex:none"><input type="checkbox" class="oK" style="width:22px;height:22px;accent-color:#17604b;margin:0"> Send</label><input type="text" class="oS" value="'+esc(size||"")+'" placeholder="120*35*120" autocomplete="off" style="flex:1;min-width:90px"'+(ro?' readonly':'')+'>'+(ro?'':'<button type="button" class="btn sm red oX">✕</button>')+
+     '<div style="flex-basis:100%;height:0"></div><div style="display:flex;gap:10px;width:100%;padding-left:36px;box-sizing:border-box">'+(shoeC?'<label style="'+lb+';flex:1;min-width:0">👟 Shoe capacity (pairs)<input type="text" class="oC" list="capList" value="'+esc(cap||"")+'" placeholder="e.g. 36 pairs" autocomplete="off" style="width:100%"></label>':'')+'<label style="'+lb+';width:86px;flex:none">Quantity<input type="number" class="oQ" value="'+(qty||0)+'" min="0" max="20" inputmode="numeric" style="width:100%" title="Quantity"></label></div>';
+    rows.appendChild(d);const x=d.querySelector(".oX"),k=d.querySelector(".oK"),q=d.querySelector(".oQ"),paint=()=>{d.style.borderColor=k.checked?"#17604b":"#e3dcc9";d.style.background=k.checked?"#eef6f1":"#f7f5ee";};
+    k.checked=(parseInt(q.value,10)||0)>0;paint();
+    k.addEventListener("change",()=>{if(k.checked&&!(parseInt(q.value,10)>0))q.value=1;if(!k.checked)q.value=0;paint();idsPrev();});
+    q.addEventListener("input",()=>{k.checked=(parseInt(q.value,10)||0)>0;paint();idsPrev();});
+    if(x)x.onclick=()=>{d.remove();idsPrev();};};
   const total=()=>[...rows.querySelectorAll(".oQ")].reduce((n,i)=>n+Math.max(0,Math.min(parseInt(i.value,10)||0,20)),0);
   const idsPrev=async()=>{const n=total();if(!n){$("oIds").innerHTML="";return;}const d=await api("/api/workshop/peek?n="+n+"&ptype="+encodeURIComponent(c.ptype||""));if(d&&d.ok&&$("oIds"))$("oIds").innerHTML="🆔 Product IDs prepared: <b>"+esc((d.codes||[]).join(", "))+"</b>";};
   if(E){const have=new Set();E.items.forEach(r=>{have.add(r.size);addRow(r.size,r.qty,sz.includes(r.size),r.capacity);});sz.forEach(x=>{if(!have.has(x))addRow(x,0,true,(c.sizeCaps||{})[x]||(!hasCaps(c)?c.capacity:""));});}
