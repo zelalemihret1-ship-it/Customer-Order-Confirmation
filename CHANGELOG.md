@@ -1,3 +1,7 @@
+## v297 — Start all new also erases Photo Collections
+- **Home → Administration → Start all new** now erases everything except Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story (plus admins, Telegram groups and the Google Sheet link, which the app needs to keep working). New in this version: **Photo Collections** (photos, groups, product details) are erased too. The backup saved first includes them, and **Restore** brings them back. The photo files stay on the server for that restore.
+- Files: `collections.js`, `server.js`, `public/home.html`.
+
 ## v296 — Workshop message: bold labels, plain values
 - Material: / Color: / Handle: / Capacity: (or Seats:, Drawers: …) are bold; their values (MDF, Full white, Steel handle, 45 pairs) are not.
 - File: `workshop.js`.
