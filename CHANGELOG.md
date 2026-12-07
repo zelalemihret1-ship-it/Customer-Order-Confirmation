@@ -1,3 +1,8 @@
+## v289 — Choose watermark: order card (after Send) and Collections
+- **Order card:** after you tap **Send** (new order and edit), a small box asks **Send WITH watermark** or **Send WITHOUT watermark** (or Cancel). The last choice is marked “last used”. The preview and the design gallery still show the watermark.
+- **Collections → Add photos:** new **💧 Add AMBAR FURNITURE watermark** checkbox (untick = no watermark) and **6 watermark styles** with a live preview: Top pill · Bottom pill · Corner badge · Side line (vertical) · Soft center diagonal · Fine pattern. Remembered on the device. Applies to photos added from now on.
+- Files: `public/index.html`, `public/collections.html`.
+
 ## v288 — 100 order-card designs · modern AMBAR FURNITURE watermark
 - The **Order card design** gallery grows from 30 to **100 designs** (20 in each of the 5 groups: ✨ Classic & Elegant · 🖼 Photo first · 📋 Clear & structured · 🧭 Modern layouts · 🎨 Bold & creative). 70 new designs reuse the 30 layouts with **35 new modern colour themes** (Nordic Ink, Matte Black, Arctic Steel, Oak & Cream, Cobalt Pop, Teal Luxe, Royal Navy Gold, Espresso Cream …). The gallery still shows a real mini-picture of every design.
 - **Every card now carries a modern AMBAR FURNITURE watermark**: a large, soft diagonal lockup (text only, no logo mark: spaced AMBAR / FURNITURE) over a fine diagonal pattern, light enough to keep all text readable. It is applied in one place (`makeCard`), so it appears on the live preview, gallery thumbnails and the card sent to the customer, in all 100 designs.
