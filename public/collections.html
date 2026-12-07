@@ -206,6 +206,13 @@ header .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header .tt
     <label class="l" for="addFeat" id="lFeat">Feature</label><input type="text" id="addFeat" maxlength="160" placeholder="e.g. Oak board with HDF back · wooden handle">
     <label class="l" for="addPrice">Price (Birr)</label><input type="text" id="addPrice" maxlength="30" inputmode="decimal" placeholder="e.g. 18000">
   </div>
+  <div id="wmBox" style="margin-top:12px;background:#f1f7f3;border:1.5px solid #cfe3d7;border-radius:14px;padding:12px 14px">
+    <label style="display:flex;align-items:center;gap:10px;font-weight:700;color:#153a2e;cursor:pointer"><input type="checkbox" id="wmOn" checked style="width:22px;height:22px;accent-color:#17604b"> 💧 Add AMBAR FURNITURE watermark</label>
+    <div id="wmOpts" style="margin-top:10px;display:flex;gap:12px;align-items:flex-start">
+      <canvas id="wmPrev" width="150" height="200" style="flex:none;width:96px;height:128px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.2);background:#ddd"></canvas>
+      <div style="flex:1;min-width:0"><label class="l" for="wmStyle" style="margin-top:0">Watermark style</label><select id="wmStyle"></select><div class="hint" style="margin-top:6px">One watermark, burned into each new photo you add. Photos already added stay as they are.</div></div>
+    </div>
+  </div>
   <div id="upProg" hidden><div class="prog"><i id="upBar"></i></div><div class="hint" id="upTxt"></div></div>
   <div class="two" style="margin-top:14px"><button class="btn sec" id="addNo" type="button">Cancel</button><button class="btn" id="addBtn" type="button">📷 Choose photos…</button></div>
   <input type="file" id="addFile" accept="image/*" multiple hidden>
@@ -355,24 +362,43 @@ function newCol(){
   sel.onchange=()=>{$("ncName").style.display=sel.value==="__other"?"block":"none";};}
 $("bClear").onclick=()=>{S.sel.clear();paint();};
 
-// v288: ONE modern AMBAR FURNITURE watermark at the top of every NEW collection photo (burned in when uploading)
-function wmTop(x,W,H){const u=Math.min(W,H)/1080,cx=W/2;x.save();x.scale(u,u);const w=W/u;
- const g=x.createLinearGradient(0,0,0,230);g.addColorStop(0,"rgba(8,12,11,.5)");g.addColorStop(1,"rgba(8,12,11,0)");x.fillStyle=g;x.fillRect(0,0,w,230);
- const bw=500,bh=80,X=w/2-bw/2,Y=40;x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=26;x.shadowOffsetY=6;x.fillStyle="rgba(14,17,16,.5)";x.beginPath();x.roundRect(X,Y,bw,bh,bh/2);x.fill();x.shadowColor="transparent";
- const bg=x.createLinearGradient(X,Y,X+bw,Y);bg.addColorStop(0,"rgba(255,255,255,.5)");bg.addColorStop(.5,"rgba(255,255,255,.12)");bg.addColorStop(1,"rgba(243,217,138,.7)");x.strokeStyle=bg;x.lineWidth=2;x.beginPath();x.roundRect(X+1,Y+1,bw-2,bh-2,bh/2-1);x.stroke();
- x.fillStyle="#f3d98a";x.beginPath();x.arc(X+40,Y+bh/2,7,0,7);x.fill();
- x.textBaseline="alphabetic";x.fillStyle="#fff";x.font="800 32px Arial";const w1=wmSp(x,"AMBAR",X+66,Y+51,9);
- x.fillStyle="rgba(255,255,255,.4)";x.fillRect(X+66+w1+22,Y+22,2,36);
- x.fillStyle="#f3d98a";x.font="600 22px Arial";wmSp(x,"FURNITURE",X+66+w1+46,Y+49,8);
- const lg=x.createLinearGradient(w/2-130,0,w/2+130,0);lg.addColorStop(0,"rgba(243,217,138,0)");lg.addColorStop(.5,"rgba(243,217,138,.95)");lg.addColorStop(1,"rgba(243,217,138,0)");x.fillStyle=lg;x.fillRect(w/2-130,Y+bh+14,260,3);x.restore();}
-function wmSp(x,t,X,Y,sp){let cx=X;for(const ch of t){x.fillText(ch,cx,Y);cx+=x.measureText(ch).width+sp;}return cx-X-sp;}
+// v289: collection watermark — optional (checkbox) and 6 styles to choose from; burned in when a photo is uploaded
+const WM_STYLES=[["top","Top pill · modern"],["bottom","Bottom pill"],["corner","Corner badge"],["side","Side line · vertical"],["center","Soft center diagonal"],["pattern","Fine pattern (overall)"]];
+function wmSp(x,t,X,Y,sp,al){const w=[...t].reduce((a,c)=>a+x.measureText(c).width+sp,-sp);let cx=al==="center"?X-w/2:X;for(const ch of t){x.fillText(ch,cx,Y);cx+=x.measureText(ch).width+sp;}return w;}
+function wmPill(x,X,Y,bw,bh,k){x.save();x.shadowColor="rgba(0,0,0,.35)";x.shadowBlur=26*k;x.shadowOffsetY=6*k;x.fillStyle="rgba(14,17,16,.52)";x.beginPath();x.roundRect(X,Y,bw,bh,bh/2);x.fill();x.restore();
+ const g=x.createLinearGradient(X,Y,X+bw,Y);g.addColorStop(0,"rgba(255,255,255,.5)");g.addColorStop(.5,"rgba(255,255,255,.12)");g.addColorStop(1,"rgba(243,217,138,.7)");x.strokeStyle=g;x.lineWidth=2*k;x.beginPath();x.roundRect(X+1,Y+1,bw-2,bh-2,bh/2-1);x.stroke();
+ x.fillStyle="#f3d98a";x.beginPath();x.arc(X+bh*.5,Y+bh/2,bh*.088,0,7);x.fill();x.textBaseline="alphabetic";
+ x.fillStyle="#fff";x.font="800 "+(bh*.4)+"px Arial";const w1=wmSp(x,"AMBAR",X+bh*.82,Y+bh*.64,bh*.11);
+ x.fillStyle="rgba(255,255,255,.4)";x.fillRect(X+bh*.82+w1+bh*.27,Y+bh*.27,2*k,bh*.46);
+ x.fillStyle="#f3d98a";x.font="600 "+(bh*.275)+"px Arial";wmSp(x,"FURNITURE",X+bh*.82+w1+bh*.58,Y+bh*.61,bh*.1);}
+function wmScrim(x,w,y0,y1){const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,"rgba(8,12,11,.5)");g.addColorStop(1,"rgba(8,12,11,0)");x.fillStyle=g;x.fillRect(0,Math.min(y0,y1),w,Math.abs(y1-y0));}
+function wmGlow(x,cx,Y){const lg=x.createLinearGradient(cx-130,0,cx+130,0);lg.addColorStop(0,"rgba(243,217,138,0)");lg.addColorStop(.5,"rgba(243,217,138,.95)");lg.addColorStop(1,"rgba(243,217,138,0)");x.fillStyle=lg;x.fillRect(cx-130,Y,260,3);}
+function drawWm(x,W,H,style){const u=Math.min(W,H)/1080,w=W/u,h=H/u;x.save();x.scale(u,u);x.textBaseline="alphabetic";
+ if(style==="top"){wmScrim(x,w,0,230);wmPill(x,w/2-250,40,500,80,1);wmGlow(x,w/2,134);}
+ else if(style==="bottom"){wmScrim(x,w,h,h-230);wmPill(x,w/2-250,h-120,500,80,1);wmGlow(x,w/2,h-134);}
+ else if(style==="corner"){wmScrim(x,w,0,170);wmPill(x,w-420,36,380,62,1);}
+ else if(style==="side"){const g=x.createLinearGradient(0,0,170,0);g.addColorStop(0,"rgba(8,12,11,.42)");g.addColorStop(1,"rgba(8,12,11,0)");x.fillStyle=g;x.fillRect(0,0,170,h);
+  x.translate(62,h/2);x.rotate(-Math.PI/2);x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=10;x.fillStyle="#fff";x.font="800 30px Arial";const w1=wmSp(x,"AMBAR",0,0,12,"left");x.fillStyle="#f3d98a";x.font="600 22px Arial";const w2=wmSp(x,"FURNITURE",w1+30,0,10,"left"),T=w1+30+w2;x.shadowColor="transparent";
+  const lg=x.createLinearGradient(-300,0,T+300,0);lg.addColorStop(0,"rgba(243,217,138,0)");lg.addColorStop(.3,"rgba(243,217,138,.9)");lg.addColorStop(.7,"rgba(243,217,138,.9)");lg.addColorStop(1,"rgba(243,217,138,0)");x.fillStyle=lg;x.fillRect(-250,20,T+500,3);}
+ else if(style==="center"){x.translate(w/2,h/2);x.rotate(-Math.PI/6);x.shadowColor="rgba(0,0,0,.2)";x.shadowBlur=10;x.fillStyle="rgba(255,255,255,.2)";x.font="800 104px Arial";wmSp(x,"AMBAR",0,-14,22,"center");x.font="700 36px Arial";wmSp(x,"FURNITURE",0,62,25,"center");x.shadowColor="transparent";x.strokeStyle="rgba(255,255,255,.18)";x.lineWidth=3;x.beginPath();x.moveTo(-230,26);x.lineTo(230,26);x.stroke();}
+ else if(style==="pattern"){x.translate(w/2,h/2);x.rotate(-Math.PI/6);const rw=Math.hypot(w,h),sx=680,sy=240;x.font="800 30px Arial";let row=0;for(let y=-rw/2;y<rw/2;y+=sy,row++){for(let X=-rw/2-(row%2?sx/2:0);X<rw/2;X+=sx){x.fillStyle="rgba(0,0,0,.05)";wmSp(x,"AMBAR FURNITURE",X+1.5,y+1.5,5,"left");x.fillStyle="rgba(255,255,255,.14)";wmSp(x,"AMBAR FURNITURE",X,y,5,"left");}}}
+ x.restore();}
+const wmOn=()=>{const c=document.getElementById("wmOn");return !c||c.checked;},wmStyle=()=>{const s=document.getElementById("wmStyle");return s?s.value:"top";};
+
+
+(function(){const sel=document.getElementById("wmStyle"),on=document.getElementById("wmOn"),cv=document.getElementById("wmPrev"),opts=document.getElementById("wmOpts");if(!sel||!on||!cv)return;
+ sel.innerHTML=WM_STYLES.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join("");
+ try{const a=localStorage.getItem("colWmOn"),b=localStorage.getItem("colWmStyle");if(a==="0")on.checked=false;if(WM_STYLES.some(s=>s[0]===b))sel.value=b;}catch(_){}
+ function prev(){opts.style.display=on.checked?"flex":"none";if(!on.checked)return;const x=cv.getContext("2d"),W=cv.width,H=cv.height,g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#e8dccb");g.addColorStop(1,"#bfa98a");x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle="#7a5232";x.fillRect(W*.28,H*.2,W*.44,H*.62);x.fillStyle="#6b4527";x.fillRect(W*.495,H*.2,2,H*.62);try{drawWm(x,W,H,sel.value);}catch(_){}}
+ function save(){try{localStorage.setItem("colWmOn",on.checked?"1":"0");localStorage.setItem("colWmStyle",sel.value);}catch(_){}prev();}
+ on.addEventListener("change",save);sel.addEventListener("change",save);prev();})();
 
 // ── add photos: every photo is shrunk in the phone first, then uploaded one by one ──
 function shrink(file){return new Promise((ok,no)=>{
   const fr=new FileReader();fr.onerror=()=>no(new Error("Could not read "+file.name));
   fr.onload=()=>{const im=new Image();im.onerror=()=>no(new Error(file.name+" is not a picture I can open."));
     im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{wmTop(x,c.width,c.height);}catch(_){}ok(c.toDataURL("image/jpeg",.86));};
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{if(wmOn())drawWm(x,c.width,c.height,wmStyle());}catch(_){}ok(c.toDataURL("image/jpeg",.86));};
     im.src=fr.result;};
   fr.readAsDataURL(file);});}
 $("addBtn").onclick=()=>$("addFile").click();
