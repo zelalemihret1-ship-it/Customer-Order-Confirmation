@@ -1,3 +1,11 @@
+## v291 — Workshop “Prepare for the workshop”: tidy measurement cards (before sending)
+- Each measurement is now one card: **☑ Send** checkbox + measurement on top; **👟 Shoe capacity (pairs)** (Shoe Shelf) and **Quantity** below, with labels. Ticking Send sets quantity 1, unticking sets 0; typing a quantity ticks/unticks the box. Drag ⠿ to arrange still works.
+- File: `public/workshop.html`.
+
+## v290 — Workshop message: one Product ID per line
+- The Workshop / Finishing post now lists each Product ID on its own line, then `quantity = N` (instead of `ID, ID, ID · ×N`). More than 15 IDs show the first 15 and “… +N more”; the Waiting line still lists all.
+- File: `workshop.js`.
+
 ## v289 — Choose watermark: order card (after Send) and Collections
 - **Order card:** after you tap **Send** (new order and edit), a small box asks **Send WITH watermark** or **Send WITHOUT watermark** (or Cancel). The last choice is marked “last used”. The preview and the design gallery still show the watermark.
 - **Collections → Add photos:** new **💧 Add AMBAR FURNITURE watermark** checkbox (untick = no watermark) and **6 watermark styles** with a live preview: Top pill · Bottom pill · Corner badge · Side line (vertical) · Soft center diagonal · Fine pattern. Remembered on the device. Applies to photos added from now on.
