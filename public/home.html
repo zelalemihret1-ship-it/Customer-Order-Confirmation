@@ -374,7 +374,13 @@ try{const sp=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&
 // v231 Start all new: ONE button, ONE time (original main admin). The server says if it is still available.
 (function(){
   const t=$("newTile"),ov=$("nwOv"),tx=$("nwTxt"),go=$("nwGo"),msg=$("nwMsg"),x=$("nwX");
-  window.__newCheck=()=>fetch("/api/start-new/state").then(r=>r.json()).then(d=>{if(d&&d.ok&&d.available)t.hidden=false;}).catch(()=>{});
+  const nt=document.createElement("div");nt.style.cssText="font-size:12px;opacity:.85;margin:8px 4px 0;line-height:1.4";nt.hidden=true;t.parentNode.parentNode.appendChild(nt);
+  const why=m=>{nt.textContent="🧹 Start all new: "+m;nt.hidden=false;};
+  window.__newCheck=()=>fetch("/api/start-new/state",{cache:"no-store"}).then(async r=>{let d={};try{d=await r.json();}catch{}
+    if(d&&d.ok&&d.available){t.hidden=false;nt.hidden=true;}
+    else if(d&&d.ok)why("already used"+(d.doneAt?" on "+String(d.doneAt).replace("T"," ").slice(0,16):"")+" — the button is gone.");
+    else if(r.status===403)why("only the main admin can use this button.");
+    else why("not available ("+(d&&d.error||("server "+r.status))+").");}).catch(()=>why("could not check — reopen this page."));
   t.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();tx.value="";tx.disabled=false;go.disabled=true;go.hidden=false;msg.textContent="";x.textContent="Cancel";ov.classList.add("on");},true);
   x.onclick=()=>ov.classList.remove("on");
   tx.oninput=()=>{go.disabled=tx.value.trim().toUpperCase()!=="START";};
