@@ -85,6 +85,7 @@ button:disabled{opacity:.5;cursor:default}
 .wsTabs{display:flex;gap:6px;margin:10px 0}.wsTabs button{flex:1;border:1.5px solid #ddd4c4;background:#fff;border-radius:11px;padding:10px 4px;font-weight:800;font-size:13px;color:#153a2e;cursor:pointer}.wsTabs button.on{background:#153a2e;color:#fff;border-color:#153a2e}
 .wsIt{display:flex;gap:10px;align-items:center;padding:10px;border:1.5px solid #e4ded2;border-radius:13px;margin-top:8px;cursor:pointer}.wsIt.on{border-color:#17604b;background:#eef8f3}.wsIt img,.wsIt .ph{width:52px;height:52px;border-radius:10px;object-fit:cover;background:#f1ede2;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}.wsIt b{font-size:14px}.wsIt small{display:block;color:#6d675d;font-size:12px;line-height:1.45;margin-top:2px}
 .ocard{border:1px solid #e4ded2;border-radius:16px;padding:10px;margin-top:12px;background:#faf8f3}.ocard img{width:100%;border-radius:12px;display:block;background:#eee}.ocard .ot{font-weight:800;margin-top:8px;font-size:15px}.ocard .om{font-size:12.5px;color:#6d675d;margin-top:3px;line-height:1.5}
+.wsScan{display:flex;gap:10px;align-items:center;padding:10px;border:1.5px dashed #17604b;border-radius:13px;margin-top:8px;background:#f6fbf8}.wsScan button{flex:none;border:0;border-radius:11px;background:#153a2e;color:#fff;font-weight:800;font-size:14px;padding:12px 14px;cursor:pointer}.wsScan button:active{transform:scale(.97)}.wsScan b{font-size:14px}.wsScan small{display:block;color:#6d675d;font-size:12px;line-height:1.45;margin-top:2px}.wsIt.hit{animation:wsHit 1.6s ease}@keyframes wsHit{0%,60%{box-shadow:0 0 0 3px #17604b55}100%{box-shadow:none}}
 .acts2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .acts2 button{border:0;border-radius:14px;padding:15px 10px;font-weight:800;font-size:15px;cursor:pointer;color:#fff}
 .acts2 .mk{background:#153a2e}.acts2 .ed{background:#b89552}
@@ -203,6 +204,7 @@ button:disabled{opacity:.5;cursor:default}
 </main>
 <div class="sheetOv" id="cvOv"><div class="sheetBox" id="cvBox"></div></div>
 <div class="sheetOv" id="wsOv" style="z-index:160"><div class="sheetBox" id="wsBox"></div></div>
+<div id="wsCam" hidden style="position:fixed;inset:0;z-index:300;background:#000;display:flex;flex-direction:column"><video id="wsCamV" playsinline muted style="flex:1;width:100%;object-fit:cover"></video><div style="padding:12px;display:flex;gap:8px;background:#000"><button type="button" id="wsCamPaste" style="flex:1;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:14px;background:#e9f0ed;color:#153a2e">📋 Paste link</button><button type="button" id="wsCamX" style="flex:1;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:14px;background:#b3261e;color:#fff">✕ Close</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const REJ=["Price too high","Changed mind","Delivery problem","Found elsewhere","No response","Other"];
@@ -360,7 +362,7 @@ $("cvOv").addEventListener("click",e=>{
 
 // 🛠 Send to workshop (top of the customer details, beside the Customer ID): after making an order, send that order's product — or a readymade product — with this customer's info to the workshop Telegram group
 let WS=null,WSTAB="order",WSPICK=new Set(),WSCONF=null,WSBUSY=false,WSDEL={type:"Self Pick Up",service:"Economy"}; let WSPAY={}; // v220: per product → {total,advance,balance,fee,be} // v194: Sold Out → how the customer gets it
-const wsClose=()=>{$("wsOv").classList.remove("on");WS=null;WSCONF=null;};
+const wsClose=()=>{$("wsOv").classList.remove("on");WS=null;WSCONF=null;try{wsStopCam();}catch{}};
 async function openWs(c){
   WS={c,data:null};WSTAB="order";WSPICK=new Set();WSCONF=null;WSPAY={};
   $("wsBox").innerHTML='<div class="hd"><span class="cid">'+esc(c.id)+'</span><button class="x" type="button" data-wx="1" aria-label="Close">✕</button></div><div class="empty">Loading…</div>';
@@ -395,7 +397,7 @@ function wsDraw(msg,kind){
    (T==="ready"&&d.soldGroup?'':'<div class="notice '+(gOk?"info":"bad")+'" style="display:block;margin:10px 0 0;font-size:12.5px">'+(T==="order"?(d.group?'New product → workshop group: <b>'+esc(d.group)+'</b><br>Send whatever you want — the customer does not have to confirm first.':'No workshop group chosen yet. <a href="/workshop.html'+esc(location.hash)+'" style="color:inherit;text-decoration:underline">Choose it in Workshop</a>.'):(d.soldGroup?'':'No Sold Out group chosen yet. <a href="/workshop.html'+esc(location.hash)+'" style="color:inherit;text-decoration:underline">Choose it in Workshop</a>.'))+'</div>')+
    '<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">What is this customer ordering?</div><div class="wsTabs"><button type="button" data-wt="order" class="'+(T==="order"?"on":"")+'">🆕 New product (order)</button><button type="button" data-wt="ready" class="'+(T==="ready"?"on":"")+'">🛋 Readymade product</button></div>'+
    (msg?'<div class="notice '+kind+'" style="display:block">'+esc(msg)+'</div>':'')+
-   (T==="order"?(orders||'<div class="empty">No order for this customer yet.<br>Make an order first, then come back here.</div>'):(stock||'<div class="empty">No product in stock.</div>'))+
+   (T==="order"?(orders||'<div class="empty">No order for this customer yet.<br>Make an order first, then come back here.</div>'):(scanBox()+(stock||'<div class="empty">No product in stock.</div>')))+
    (T==="order"?'':'<div style="font-size:12.5px;font-weight:800;color:#6d675d;margin:12px 0 6px">🚚 How does the customer get it?</div><select id="wsDType" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px"><option value="Self Pick Up"'+(WSDEL.type!=="By Ambar Delivery"?' selected':'')+'>🏠 Self Pick Up</option><option value="By Ambar Delivery"'+(WSDEL.type==="By Ambar Delivery"?' selected':'')+'>🚚 By Ambar Delivery</option></select>'+(WSDEL.type==="By Ambar Delivery"?'<select id="wsDSvc" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid #e1e5eb;font-size:15px;margin-top:6px"><option value="Economy"'+(WSDEL.service!=="Express"?' selected':'')+'>Economy</option><option value="Express"'+(WSDEL.service==="Express"?' selected':'')+'>Express</option></select>':''))+
    (T==="order"?'':payBlocks(d))+
    '<textarea id="wsNote" placeholder="Extra note (optional)" style="min-height:56px;margin-top:10px"></textarea>'+
@@ -424,6 +426,37 @@ $("wsOv").addEventListener("input",e=>{
   if((f==="total"||f==="advance")&&!q.be){q.balance=q.total===""?"":fmtN(Math.max(0,nz(q.total)-nz(q.advance)));const b=document.querySelector('[data-pid="'+id+'"][data-pf="balance"]');if(b)b.value=q.balance;}
 });
 const payOut=ids=>{const o={},amb=WSDEL.type==="By Ambar Delivery";for(const id of ids){const q=WSPAY[id];if(!q)continue;const total=nz(q.total),advance=nz(q.advance),balance=q.balance===""?Math.max(0,total-advance):nz(q.balance);o[id]={total,advance,balance,fee:amb?nz(q.fee):0};}return o;};
+// v300: 📷 Scan QR (Readymade product) — scan the QR label on the product and it is selected in the list below
+const scanBox=()=>'<div class="wsScan"><button type="button" id="wsScanBtn">📷 Scan QR</button><div><b>Scan the product label</b><small>Scan the QR on the readymade product — it is selected below.</small></div></div>';
+let wsCamStream=null,wsCamOn=false;
+function wsStopCam(){wsCamOn=false;$("wsCam").hidden=true;if(wsCamStream){wsCamStream.getTracks().forEach(t=>t.stop());wsCamStream=null;}$("wsCamV").srcObject=null;}
+function wsRedraw(msg,kind){const n=$("wsNote")?$("wsNote").value:"";wsDraw(msg,kind);if($("wsNote"))$("wsNote").value=n;}
+function wsScanned(text){ // → true when the label was understood (the camera can close)
+  if(!WS||!WS.data||WSTAB!=="ready"||WSCONF)return false;
+  const t=String(text||"").trim();let c=t;const m=/\/q\/([A-Za-z0-9_-]+)\/[A-Za-z0-9]+/.exec(t);if(m)c=m[1];
+  const mm=/^p_([A-Za-z0-9-]+)$/.exec(c)||/^o_[A-Za-z0-9-]+?_([A-Za-z0-9-]+)$/.exec(c);
+  if(!mm){wsRedraw("This QR code is not an AMBAR product label.","bad");return false;}
+  const code=mm[1].toLowerCase(),p=(WS.data.stock||[]).find(x=>String(x.code||"").toLowerCase()===code);
+  if(!p){wsRedraw("Product "+mm[1].toUpperCase()+" is not in the Readymade stock list — it may already be sold, still in the workshop, or it is an order product.","bad");return true;}
+  const k="p:"+p.id,name=p.code+(p.model?"-"+p.model:"");
+  if(WSPICK.has(k)){wsRedraw("☑ "+name+" is already selected.","info");}
+  else{WSPICK.add(k);wsRedraw("✅ "+name+" scanned and selected.","ok");}
+  const el=document.querySelector('#wsBox [data-wp="'+String(p.id).replace(/"/g,'\\"')+'"]');if(el){el.classList.add("hit");try{el.scrollIntoView({block:"center",behavior:"smooth"});}catch{}}
+  return true;
+}
+async function wsStartScan(){
+  try{const tg=Telegram.WebApp;if(tg&&typeof tg.showScanQrPopup==="function"&&tg.initData){tg.showScanQrPopup({text:"Scan the AMBAR product QR"},t=>{wsScanned(t);return true;});return;}}catch(e){}
+  if(!("BarcodeDetector" in window)||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){const t=prompt("Camera scanning is not available here. Paste the label link:");if(t)wsScanned(t);return;}
+  try{
+    const det=new BarcodeDetector({formats:["qr_code"]});
+    wsCamStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    const v=$("wsCamV");v.srcObject=wsCamStream;await v.play();$("wsCam").hidden=false;wsCamOn=true;
+    const tick=async()=>{if(!wsCamOn)return;try{const r=await det.detect(v);if(r&&r.length&&r[0].rawValue){const val=r[0].rawValue;wsStopCam();wsScanned(val);return;}}catch(e){}setTimeout(tick,250);};
+    tick();
+  }catch(e){wsStopCam();wsRedraw("Could not open the camera. Allow camera access, or use Paste link.","bad");}
+}
+$("wsCamX").onclick=wsStopCam;
+$("wsCamPaste").onclick=()=>{const t=prompt("Paste the label link:");if(t){wsStopCam();wsScanned(t);}};
 async function wsSend(b){
   const pick=[...WSPICK].filter(k=>k.startsWith(WSTAB==="order"?"o:":"p:")).map(k=>k.slice(2)),note=(WSCONF&&WSCONF.note)||"";
   b.disabled=true;b.textContent="Sending…";
@@ -446,6 +479,7 @@ $("wsOv").addEventListener("click",async e=>{
   const t=e.target.closest("[data-wt]");if(t){WSTAB=t.dataset.wt;WSPICK=new Set();WSCONF=null;wsDraw();return;}
   const o=e.target.closest("[data-wo]");if(o){WSPICK=new Set(["o:"+o.dataset.wo]);const n=$("wsNote").value;wsDraw();$("wsNote").value=n;return;}
   const p=e.target.closest("[data-wp]");if(p){const k="p:"+p.dataset.wp;WSPICK.has(k)?WSPICK.delete(k):WSPICK.add(k);const n=$("wsNote").value;wsDraw();$("wsNote").value=n;return;} // select one or more products
+  if(e.target.closest("#wsScanBtn")){wsStartScan();return;}
   if(e.target.closest("#wsBack")){WSCONF=null;wsDraw();return;}
   if(e.target.closest("#wsGo")){
     const pick=[...WSPICK].filter(k=>k.startsWith(WSTAB==="order"?"o:":"p:")).map(k=>k.slice(2));
