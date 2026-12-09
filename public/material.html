@@ -186,6 +186,7 @@ function reqDiff(r){
     if(c.name!==r.material)L.push("Name: <i>"+esc(r.material)+"</i> → <b>"+esc(c.name)+"</b>");
     if((c.type||"")!==(r.mtype||""))L.push("Type: <i>"+esc(r.mtype||"—")+"</i> → <b>"+esc(c.type||"—")+"</b>");
     if(c.unit!==r.unit)L.push("Unit: <i>"+esc(r.unit||"—")+"</i> → <b>"+esc(c.unit)+"</b>");
+    if(c.group&&c.group!==(c.groupFrom||""))L.push("Table: <i>"+esc(c.groupFrom||"—")+"</i> → <b>"+esc(c.group)+"</b>");
     if(c.min)L.push("Low-stock alert: <b>"+esc(fmt(c.min))+"</b>");
     if(c.qty!==null&&c.qty!==undefined)L.push("Stock: <i>"+esc(fmt(r.before))+"</i> → <b>"+esc(fmt(c.qty))+"</b>");
     return L.join("<br>");}
@@ -264,15 +265,17 @@ function newSheet(){
    '<div class="btns"><button class="btn block" id="fGo" type="button">'+(S.me.owner?"Save material":"Send for confirmation")+'</button></div>');
   guard($("fGo"),S.me.owner?"Save material":"Send for confirmation",()=>api("/api/material/add",{kind:"new",name:$("fName").value,type:$("fType").value,unit:$("fUnit").value,group:$("fGroup")?$("fGroup").value:"",qty:$("fQty").value,min:$("fMin").value,note:$("fNote").value}));
 }
+const editGroups=m=>{const g=(S.groups||[]).slice();for(const x of S.materials)if(x.group&&!g.includes(x.group))g.push(x.group);if(m.group&&!g.includes(m.group))g.push(m.group);return g;};
 function editSheet(id){
   const m=find(id);if(!m)return;
   open('<div class="hd"><b>✏️ Edit · '+esc(nm(m))+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
    '<label>Material name *</label><input type="text" id="fName" value="'+esc(m.name)+'" autocomplete="off">'+
    '<div class="grid2"><div><label>Type</label><input type="text" id="fType" value="'+esc(m.type||"")+'" autocomplete="off"></div><div><label>Unit</label><input type="text" id="fUnit" value="'+esc(m.unit||"")+'" autocomplete="off"></div></div>'+
+   (editGroups(m).length?'<label>Table</label><select id="fGroup">'+editGroups(m).map(g=>'<option value="'+esc(g)+'"'+(g===(m.group||"")?' selected':'')+'>'+esc(g)+'</option>').join("")+'</select>':"")+
    '<div class="grid2"><div><label>Stock (correct if wrong)</label><input type="number" id="fQty" inputmode="decimal" step="any" min="0" value="'+esc(fmt(m.qty))+'"></div><div><label>Low-stock alert</label><input type="number" id="fMin" inputmode="decimal" step="any" min="0" value="'+esc(fmt(m.min||0))+'"></div></div>'+
    '<div class="hint">Changing the stock records a “fix” movement in Reports → Material.</div>'+noteBox+approvalHint()+
    '<div class="btns"><button class="btn block" id="fGo" type="button">'+(S.me.owner?"Save changes":"Send for confirmation")+'</button></div>');
-  guard($("fGo"),S.me.owner?"Save changes":"Send for confirmation",()=>api("/api/material/edit",{id:m.id,name:$("fName").value,type:$("fType").value,unit:$("fUnit").value,qty:$("fQty").value,min:$("fMin").value,note:$("fNote").value}));
+  guard($("fGo"),S.me.owner?"Save changes":"Send for confirmation",()=>api("/api/material/edit",{id:m.id,name:$("fName").value,type:$("fType").value,unit:$("fUnit").value,group:$("fGroup")?$("fGroup").value:"",qty:$("fQty").value,min:$("fMin").value,note:$("fNote").value}));
 }
 
 // ── v235: ✂️ Cut / ➕ Add buttons — choose from ALL materials, type the quantity, add another material, review, then send ──
