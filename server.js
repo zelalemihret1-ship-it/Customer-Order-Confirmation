@@ -3979,6 +3979,37 @@ async function startNewRun(by) {
   try { sheets.log("START ALL NEW", `backup ${b.id}; ${r.products} product(s), ${r.materials} material(s), ${w.models} model(s), ${d.items} driver record(s), ${pc.photos} collection photo(s) erased; ${unlinked} order(s) unlinked`, by); } catch {}
   return { ok: true, backupId: b.id, message: `✅ Everything started new. A backup was saved first (${b.id}).${sheetNote}\nErased: ${r.products} product(s) with their Product IDs (numbering starts again), ${w.models} saved Workshop model(s), ${w.sent} Workshop sent line(s), ${r.materials} material(s), ${r.movements} movement(s), ${d.items} driver record(s), ${pc.photos} Photo Collection photo(s). ${unlinked} order(s) can be sent to the workshop again.\nNOT touched: Customer ID, Customer Order Confirmation, First Greeting, Customer Rating, Weekly Story.` };
 }
+// ── v302 ERASE QR & ORDERS VIEW (Home → Administration; also shown inside QR Labels and Orders view). ONE button, ONE time, main admin only. ──
+// Backup first (server file + Supabase). Erases: every QR printed mark + description, and every order shown in Orders view. Kept: Customer ID list, greeting, rating, story, admins, groups, products/stock.
+const QO_FILE = path.join(BUSINESS_STORE_DIR, "erase-qr-orders.json");
+let qoState = null, qoBusy = false;
+try { qoState = JSON.parse(fs.readFileSync(QO_FILE, "utf8")) || null; } catch {}
+if (supabase) (async () => { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "erase_qr_orders_done").maybeSingle(); if (data?.value?.at && !qoState) qoState = data.value; } catch {} })();
+app.get("/api/erase-qr-orders/state", requireAccess, primaryOnly, (req, res) => res.set("Cache-Control", "no-store").json({ ok: true, available: !qoState, doneAt: qoState ? qoState.at : "" }));
+app.post("/api/erase-qr-orders", requireAccess, primaryOnly, async (req, res) => {
+  if (qoState) return res.json({ ok: false, used: true, error: "This button was already used and is gone." });
+  if (!req.body || String(req.body.confirm || "").toUpperCase() !== "ERASE") return res.json({ ok: false, error: "Type ERASE to confirm." });
+  if (qoBusy) return res.json({ ok: false, error: "It is already running. Wait a moment." });
+  qoBusy = true;
+  try {
+    const by = (() => { try { return String(req.actor?.name || req.actor?.id || ""); } catch { return ""; } })();
+    try { if (supabase) await loadOrders(); } catch {}
+    const at = new Date().toISOString(), id = "qo-" + at.replace(/[:.]/g, "-").slice(0, 19), snap = { version: 1, at, by, why: "before Erase QR & Orders view", orders: JSON.parse(JSON.stringify(orders)), qr: qrModule.labelsSnapshot() }, text = JSON.stringify(snap);
+    fs.mkdirSync(ZERO_DIR, { recursive: true }); const f = path.join(ZERO_DIR, id + ".json"); fs.writeFileSync(f, text);
+    if (fs.readFileSync(f, "utf8") !== text) throw new Error("The backup file could not be checked");
+    if (supabase) { const { error } = await supabase.from("app_settings").upsert({ key: "zero_backup_" + id, value: snap, updated_at: at }); if (error) throw new Error("The backup could not be saved online (" + error.message + ")"); }
+    const count = orders.length;                                   // backup is safe → erase
+    if (supabase) { const { error } = await supabase.from("orders").delete().not("id", "is", null); if (error) throw new Error("Orders could not be erased: " + error.message); }
+    orders.length = 0; invalidateOrders();
+    const labels = await qrModule.wipeAllLabels();
+    qoState = { at, by, backupId: id };
+    try { fs.mkdirSync(path.dirname(QO_FILE), { recursive: true }); fs.writeFileSync(QO_FILE, JSON.stringify(qoState)); } catch {}
+    if (supabase) { try { await supabase.from("app_settings").upsert({ key: "erase_qr_orders_done", value: qoState, updated_at: at }); } catch {} }
+    try { sheets.log("ERASE QR & ORDERS VIEW", `backup ${id}; ${count} order(s), ${labels} QR entr(ies) erased`, by); } catch {}
+    res.json({ ok: true, backupId: id, message: `✅ Done. A backup was saved first (${id}).\nErased: ${count} order(s) and ${labels} QR mark/description entr(ies). The button is gone.` });
+  } catch (e) { res.json({ ok: false, error: e.message + " — nothing was erased." }); }
+  finally { qoBusy = false; }
+});
 // v231: the button lives on HOME (Administration), not in QR Labels. ONE button, ONE time: afterwards the server remembers it and the button is gone for good.
 const START_NEW_FILE = path.join(BUSINESS_STORE_DIR, "start-new.json");
 let startNewState = null, startNewBusy = false; // { at, by, backupId } once used
