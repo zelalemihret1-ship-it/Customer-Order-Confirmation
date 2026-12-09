@@ -219,10 +219,30 @@ function register(app, ctx) {
     }
     return { ok: false, error: "This QR code is not an AMBAR label." };
   }
-  // admin (inside the app): GET /api/qr/scan?c=<payload>
+  // v298: what the scanner returns may be the payload (o_… / p_…) or the whole signed link printed in the QR (…/q/<payload>/<signature>)
+  const normPayload = v => { const t = String(v || "").trim(); const m = /\/q\/([A-Za-z0-9_-]+)\/[A-Za-z0-9]+(?:[?#].*)?$/.exec(t); return m ? m[1] : t; };
+  const pieceOf = c => { // the real product a label belongs to (needed to mark it Sold)
+    const m = /^o_([A-Za-z0-9-]+?)(?:_([A-Za-z0-9-]+))?$/.exec(c) || /^p_([A-Za-z0-9-]+)$/.exec(c); if (!m) return null;
+    const code = c[0] === "p" ? m[1] : m[2]; if (!code) return null;
+    return products().find(x => safe(x.code).toLowerCase() === code.toLowerCase()) || null;
+  };
+  // admin (inside the app): GET /api/qr/scan?c=<payload or link>
   app.get("/api/qr/scan", requireAccess, (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Scanning labels is only for the main admin." });
-    res.json(scanData(String(req.query.c || "").trim()));
+    const c = normPayload(req.query.c), r = scanData(c);
+    if (r.ok) { const p = pieceOf(c); r.payload = c; r.sale = p ? { status: p.status, code: productId(p) } : { status: "none", code: "" }; } // v298: the Scan page offers 💰 Mark as SOLD
+    res.json(r);
+  });
+  // v298: Scan → 💰 Mark as SOLD (main admin only). Same action as the Sold Out button in the stock group: In Stock → Sold Out.
+  app.post("/api/qr/sold", requireAccess, (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can mark a product as sold." });
+    const c = normPayload(req.body && req.body.c), p = pieceOf(c);
+    if (!p) return res.status(404).json({ ok: false, error: "This label has no Product ID yet, so it cannot be marked as sold." });
+    if (!ctx.reports || typeof ctx.reports.wsSoldOut !== "function") return res.status(500).json({ ok: false, error: "Reports is not ready." });
+    if (p.status === "workflow") return res.json({ ok: false, error: "🛠 " + productId(p) + " is still in the workshop. It can be sold after it is finished (In Stock)." });
+    const r = ctx.reports.wsSoldOut(p.id, clip(req.actor.name, 60) || "Main admin");
+    if (!r.ok) return res.json({ ok: false, error: r.error });
+    res.json({ ok: true, already: !!r.already, code: productId(p), status: "sold" });
   });
   // public web (any browser, no Telegram): only a link carrying the right signature opens
   app.get("/api/qr/public", (req, res) => {
