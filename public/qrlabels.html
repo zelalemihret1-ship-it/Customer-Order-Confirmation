@@ -183,11 +183,14 @@ main{padding-bottom:184px}
 <main>
   <div class="msg" id="msg"></div>
 
+  <!-- v298: camera scanner (used when Telegram's own scanner is not available) -->
+  <div id="cam" hidden style="position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column"><video id="camV" playsinline muted style="flex:1;width:100%;object-fit:cover"></video><div style="padding:12px;display:flex;gap:8px;background:#000"><button class="btn sec" type="button" id="camPaste" style="flex:1">📋 Paste link</button><button class="btn danger" type="button" id="camX" style="flex:1">✕ Close</button></div></div>
   <!-- scanned label -->
   <div id="scan" hidden></div>
 
   <!-- label maker -->
   <div id="maker" hidden>
+    <button class="btn" type="button" id="scanBtn" style="width:100%;margin-bottom:12px;padding:15px 16px;font-size:16px;border-radius:16px">📷 Scan QR</button>
     <div class="seg"><button type="button" id="tabO" class="on">🧾 Orders</button><button type="button" id="tabP">🛋 Readymade</button><button type="button" id="tabS">⚙ QR settings</button></div>
     <div class="seg" id="seg2"><button type="button" id="gU" class="on">🆕 Unprinted <span id="nU"></span></button><button type="button" id="gP">✅ Printed <span id="nP"></span></button></div>
     <button class="btn sec" type="button" id="poBtn" aria-expanded="false" style="width:100%;justify-content:space-between;margin-bottom:14px;padding:14px 16px;font-size:15px;border-radius:16px"><span>🖨 Print output</span><span><b id="poBtnName" style="color:var(--brand2)"></b> <span id="poArrow">▾</span></span></button>
@@ -487,11 +490,48 @@ function viewHtml(d){ // same sections, same fields, same order as the public pa
   }
   return h;
 }
+function saleHtml(d){const sl=d.sale||{};
+  if(sl.status==="stock")return '<div class="card" style="border:2px solid #17824c"><h2>💰 Sell this product</h2><div class="hint" style="margin-bottom:10px">'+eh(sl.code)+' is ✅ In stock.</div><button class="btn" type="button" id="soldBtn" style="width:100%;padding:14px;font-size:15px">💰 Mark as SOLD</button></div>';
+  if(sl.status==="sold")return '<div class="card"><h2>🔴 Already sold</h2><div class="hint">'+eh(sl.code)+' is already marked Sold out.</div></div>';
+  if(sl.status==="workflow")return '<div class="card"><h2>🛠 Still in the workshop</h2><div class="hint">'+eh(sl.code)+' can be sold after it is finished (In stock).</div></div>';
+  return '<div class="card"><h2>ℹ️ No Product ID yet</h2><div class="hint">This label has no Product ID yet, so it cannot be marked as sold.</div></div>';
+}
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
-  let h=viewHtml(d)+'<button class="btn sec" type="button" id="toMk">🏷 Open QR Labels</button>';
-  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html"+location.hash;};
+  let h=saleHtml(d)+viewHtml(d)+'<button class="btn" type="button" id="scanAgain" style="width:100%;margin-bottom:8px">📷 Scan another</button><button class="btn sec" type="button" id="toMk" style="width:100%">🏷 Open QR Labels</button>';
+  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
+  const sb=$("soldBtn");if(sb)sb.onclick=async()=>{
+    if(!confirm("Mark "+d.sale.code+" as SOLD?"))return;
+    sb.disabled=true;sb.textContent="Saving…";
+    try{const r=await fetch("/api/qr/sold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({c:d.payload})}),j=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));
+      if(j.ok){d.sale.status="sold";showScan(d);say("✅ "+j.code+" is marked SOLD.","ok");window.scrollTo(0,0);}
+      else{sb.disabled=false;sb.textContent="💰 Mark as SOLD";say(j.error||"Could not mark it as sold.");window.scrollTo(0,0);}
+    }catch(e){sb.disabled=false;sb.textContent="💰 Mark as SOLD";say("Could not reach the server. Try again.");}
+  };
 }
+// ── v298: 📷 Scan QR → opens the label → 💰 Mark as SOLD (main admin) ──
+async function openScanned(text){
+  const t=String(text||"").trim();let c=t;const m=/\/q\/([A-Za-z0-9_-]+)\/[A-Za-z0-9]+/.exec(t);if(m)c=m[1];
+  if(!/^[op]_/.test(c)){say("This QR code is not an AMBAR label.");return false;}
+  const d=await api("/api/qr/scan?c="+encodeURIComponent(c));
+  if(!d.ok){say(d.error||"Could not open this label.");return false;}
+  $("msg").textContent="";$("msg").className="msg";showScan(d);window.scrollTo(0,0);return true;
+}
+let camStream=null,camOn=false;
+function stopCam(){camOn=false;$("cam").hidden=true;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}$("camV").srcObject=null;}
+async function startScan(){
+  try{const tg=Telegram.WebApp;if(tg&&typeof tg.showScanQrPopup==="function"&&tg.initData){tg.showScanQrPopup({text:"Scan the AMBAR label QR"},t=>{openScanned(t);return true;});return;}}catch(e){}
+  if(!("BarcodeDetector" in window)||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){const t=prompt("Camera scanning is not available here. Paste the label link:");if(t)openScanned(t);return;}
+  try{
+    const det=new BarcodeDetector({formats:["qr_code"]});
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    const v=$("camV");v.srcObject=camStream;await v.play();$("cam").hidden=false;camOn=true;
+    const tick=async()=>{if(!camOn)return;try{const r=await det.detect(v);if(r&&r.length&&r[0].rawValue){const val=r[0].rawValue;stopCam();if(!(await openScanned(val))){$("maker").hidden=false;$("bar").hidden=false;}return;}}catch(e){}setTimeout(tick,250);};
+    tick();
+  }catch(e){stopCam();say("Could not open the camera. Allow camera access, or use Paste link.");}
+}
+$("scanBtn").onclick=startScan;$("camX").onclick=stopCam;
+$("camPaste").onclick=()=>{const t=prompt("Paste the label link:");if(t){stopCam();openScanned(t);}};
 // ── ⚙ QR settings: one block at a time — 🧾 order label · 🛋 readymade label · 👁 scanned page. Every line / field / section: switch = show · B = bold · ▲ ▼ = arrange · ➕ = add your own ──
 let EDIT=null,CAT=null,DIRTY=false,SLOADED=false,RESET_ARM=false,SBLK="order";
 const clone=o=>JSON.parse(JSON.stringify(o));
