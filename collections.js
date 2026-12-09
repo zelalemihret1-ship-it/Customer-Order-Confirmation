@@ -223,8 +223,7 @@ function register(app, ctx) {
   }
   // v280: simple, professional customer message — brand line · your text · per product: name, Class line, then clean "label — value" lines (price only when "Include price" is on)
   const H = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const CLASS_ICON = { "Luxury": "👑", "Premium": "💎", "High quality": "🏅", "Budget": "🪙", "Cheap / Affordable": "🏷" };
-  const classLine = cls => { const n = CLASSES.indexOf(cls) + 1; return n ? `${CLASS_ICON[cls]} <b>Class ${n}</b> · ${H(cls)}` : ""; };
+  const classLine = cls => CLASSES.includes(cls) ? `<b>${H(cls)}</b>` : ""; // v298: just the class name (e.g. Premium) — no icon, no "Class 2"
   const prettyPrice = v => { const t = String(v || "").trim(); return /^[\d.,\s]+$/.test(t) ? (Number(t.replace(/[,\s]/g, "")) ? Number(t.replace(/[,\s]/g, "")).toLocaleString("en-US") : t) + " Birr" : t; };
   const textFor = (shared, items, includePrice) => {
     const blocks = [], seen = new Set();
