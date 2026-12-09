@@ -1,3 +1,26 @@
+## v303b — Order Google Sheet: the new month starts by itself
+- When the Ethiopian month changes, the **order Google Sheet creates the new month tab automatically** (checked every 15 minutes, and once after each restart). Pressing "Start New Month" is no longer needed (the button still works).
+- Not touched: the Stock / Material / Workflow report sheet (it already makes its own new-month tabs) and the Customer ID sheet (Customers Data).
+- File: `server.js`.
+
+## v303 — Material: the OAK table is back + change a material's Table in ✏️ Edit
+- **✏️ Edit** now has a **Table** choice, so a material can be moved between tables (e.g. OAK & NORMAL MDF ↔ LAMINATE, PLYWOOD & OTHERS). Other admins' table changes wait for the main admin's approval like the other edits (shown as "Table: A → B"), and the move is posted in the group topic.
+- The **Table** choice when adding a material now always offers both standard tables: **OAK & NORMAL MDF** and **LAMINATE, PLYWOOD & OTHERS** (before, an empty OAK table was hidden, so only the laminate table could be chosen). **Start from 0** now keeps both tables too.
+- Files: `reports.js`, `material.js`, `public/material.html`.
+
+## v302 — "Erase QR & Orders view": one button, one time
+- New red button **🧹 Erase QR & Orders view** in **Home → Administration** (also at the top of QR Labels and Orders view). Main admin only. Type **ERASE** to confirm.
+- Erases **every order** in Orders view and **all QR Labels data** (printed/unprinted marks, label descriptions). A backup of both is saved first (server + Supabase); if it fails nothing is erased. Kept: Customer ID list, greeting, rating, story, products, stock, workshop, admins, groups.
+- After it runs the button disappears on every page for good. A small line explains why when it is not shown (already used / main admin only).
+- Files: `server.js` (`/api/erase-qr-orders`, `/state`), `qrlabels.js`, `public/startnew.js`, `public/home.html`, `public/qrlabels.html`, `public/orderview.html`.
+
+## v300 — "Start all new" button inside QR Labels and Orders view
+- **QR Labels** and **Orders view** now show a red **🧹 Start all new** card at the top (main admin only). It is the same one-time erase as Home → Administration (same backup-first, same type-START confirmation).
+- After it is used the button disappears from every page (QR Labels, Orders view and Home); the page reloads clean when you tap Close.
+- v300b: if the button is not shown, a small line now says why (already used / main admin only / not deployed).
+- Home → Administration: the existing **Start all new** tile now also shows a line saying why it is hidden (already used / main admin only).
+- Files: new `public/startnew.js`, `public/home.html`, `public/qrlabels.html`, `public/orderview.html`.
+
 ## v299 — Scan a readymade label → fill the sale details
 - When the scanned label is a **readymade product** (not an order), the Scan page shows a form before **💰 Mark as SOLD**: **Customer** (search by name / phone / ID — required), **Product price**, **Advance**, **Remaining balance** (filled automatically, can be changed), **Delivery** (Self Pick Up · By Ambar Express · By Ambar Economy) and the **Delivery fee** for Ambar delivery.
 - It is saved exactly like the Sold Out button elsewhere: product → Sold Out, customer's info updated, delivery choice and amounts go to the Driver section. Order labels still sell with one tap (the customer is already known).
@@ -1745,3 +1768,8 @@ NOTE: Archiving is performed on the next full rebuild/sync after this script is 
 - Works with the signed web link and the plain label code. Inside Telegram it uses Telegram's own scanner; in a browser it uses the phone camera, with **📋 Paste link** as a fallback. Not limited to the main admin (it only selects a product in the list; marking sold still follows the usual rules).
 - A product that is not in the Readymade stock list (already sold, still in the workshop, or an order product) shows a clear message instead of being selected.
 - Files: `public/callers.html` only.
+
+
+## v301 — Fix: black camera screen covered Customer ID on open
+- The scanner's camera screen (added in v300) was showing as soon as Customer ID opened. It now stays hidden until you tap 📷 Scan QR.
+- Files: `public/callers.html`.
