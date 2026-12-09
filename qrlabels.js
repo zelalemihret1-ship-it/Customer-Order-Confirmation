@@ -100,6 +100,10 @@ function register(app, ctx) {
     await savePrinted(); await saveDescs();
   };
 
+  // v302: "Erase QR & Orders view" (Home → Administration): ALL printed marks and descriptions go (also labels of orders)
+  const wipeAllLabels = async () => { const n = Object.keys(printed).length + Object.keys(descs).length; printed = {}; descs = {}; await savePrinted(); await saveDescs(); return n; };
+  const labelsSnapshot = () => JSON.parse(JSON.stringify({ printed, descs }));
+
   // v217: a label picture kept for 10 minutes so Telegram's download (Telegram.WebApp.downloadFile) can fetch and save it
   const pngs = new Map();
   app.post("/api/qr/png", requireAccess, require("express").raw({ type: "image/png", limit: "8mb" }), (req, res) => {
@@ -270,6 +274,6 @@ function register(app, ctx) {
     res.json(scanData(c));
   });
   app.get("/q/:payload/:sig", (req, res) => res.set("Cache-Control", "no-store").sendFile(require("path").join(__dirname, "public", "qrview.html")));
-  return { linkMode: () => cachedBase && cachedBase.kind, wipeProductLabels };
+  return { linkMode: () => cachedBase && cachedBase.kind, wipeProductLabels, wipeAllLabels, labelsSnapshot };
 }
 module.exports = { register };
