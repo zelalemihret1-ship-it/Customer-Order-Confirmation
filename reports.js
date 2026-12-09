@@ -407,6 +407,9 @@ function register(app, ctx) {
   function groupsOrdered() {
     const out = [];
     for (const g of (db.matGroups || [])) if (g && !out.includes(g)) out.push(g);
+    // v303: the two standard tables are ALWAYS offered (even when empty, e.g. after "Start from 0"), so the OAK & NORMAL MDF table can be chosen when adding a material.
+    if (!out.includes(MAT_G1)) out.unshift(MAT_G1);
+    if (!out.includes(MAT_G2)) out.splice(Math.min(1, out.length), 0, MAT_G2);
     for (const m of db.materials) { const g = m.group || "MATERIAL"; if (!out.includes(g)) out.push(g); }
     return out;
   }
@@ -1048,7 +1051,7 @@ function register(app, ctx) {
   const zeroSnapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(ZERO_KEYS.map(k => [k, db[k]]))));
   async function zeroWipe() {
     const n = { products: db.products.length, materials: db.materials.length, movements: db.log.length };
-    db.products = []; db.materials = []; db.log = []; db.matGroups = []; db.materialCutRequests = []; db.materialAddRequests = []; db.idCounters = {};
+    db.products = []; db.materials = []; db.log = []; db.matGroups = [MAT_G1, MAT_G2]; db.materialCutRequests = []; db.materialAddRequests = []; db.idCounters = {};
     await persist(); try { scheduleBackup(1500); } catch {}
     audit("Reports: START FROM ZERO", `${n.products} product(s), ${n.materials} material(s), ${n.movements} movement(s) cleared (backup made first)`, { name: "Main admin" });
     return n;
