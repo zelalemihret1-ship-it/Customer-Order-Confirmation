@@ -1,3 +1,8 @@
+## v303c — Order Google Sheet: the newest order is always on top
+- The month tab is now re-sorted **after every save** (new order or update), newest first by Created At, and by ID when two orders share the same second. A tab that was sorted by hand fixes itself at the next update; Start New Month also sorts the tab.
+- **Update the Google Sheet script** (paste the new `google-sheet-script.gs` → Deploy → Manage deployments → ✏ → New version → Deploy). Script version is now **v95**.
+- Files: `google-sheet-script.gs`, `server.js`.
+
 ## v303b — Order Google Sheet: the new month starts by itself
 - When the Ethiopian month changes, the **order Google Sheet creates the new month tab automatically** (checked every 15 minutes, and once after each restart). Pressing "Start New Month" is no longer needed (the button still works).
 - Not touched: the Stock / Material / Workflow report sheet (it already makes its own new-month tabs) and the Customer ID sheet (Customers Data).
