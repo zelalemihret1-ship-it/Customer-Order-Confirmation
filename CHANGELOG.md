@@ -1,3 +1,14 @@
+## v299 — Scan a readymade label → fill the sale details
+- When the scanned label is a **readymade product** (not an order), the Scan page shows a form before **💰 Mark as SOLD**: **Customer** (search by name / phone / ID — required), **Product price**, **Advance**, **Remaining balance** (filled automatically, can be changed), **Delivery** (Self Pick Up · By Ambar Express · By Ambar Economy) and the **Delivery fee** for Ambar delivery.
+- It is saved exactly like the Sold Out button elsewhere: product → Sold Out, customer's info updated, delivery choice and amounts go to the Driver section. Order labels still sell with one tap (the customer is already known).
+- Files: `qrlabels.js` (`POST /api/qr/sold` takes customer, pay, delivery; new `GET /api/qr/customers`), `public/qrlabels.html`, `server.js`.
+
+## v298 — QR Labels: 📷 Scan QR → 💰 Mark as SOLD · Collection message shows just the class name
+- **QR Labels → 📷 Scan QR** (main admin only). It opens Telegram's own QR scanner (or the phone camera / Paste link where that is not available). The scanned label opens with its full customer · order · product information.
+- If the product is **In stock**, the page shows **💰 Mark as SOLD** (asks to confirm). It does the same as the Sold Out button in the stock group: In Stock → Sold Out, recorded with the admin's name and the Ethiopian date/time. Already sold / still in the workshop / no Product ID yet are shown clearly and cannot be sold twice.
+- **Photo Collections → Send message to customers:** the class line is now just **Premium** (or Luxury, High quality, Budget, Cheap / Affordable) — no 💎 and no "Class 2 ·".
+- Files: `qrlabels.js` (new `POST /api/qr/sold`; `/api/qr/scan` also accepts the full link), `public/qrlabels.html`, `collections.js`.
+
 ## v297 — Start all new also erases Photo Collections
 - **Home → Administration → Start all new** now erases everything except Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story (plus admins, Telegram groups and the Google Sheet link, which the app needs to keep working). New in this version: **Photo Collections** (photos, groups, product details) are erased too. The backup saved first includes them, and **Restore** brings them back. The photo files stay on the server for that restore.
 - Files: `collections.js`, `server.js`, `public/home.html`.
@@ -1727,3 +1738,10 @@ NOTE: Archiving is performed on the next full rebuild/sync after this script is 
 - Products that already have a CH… ID keep it (printed QR labels and Telegram posts stay correct). Every other product type keeps its own prefix.
 - Files: `reports.js` (prefix + counter), examples in `workshop.js`, `qrlabels.js`, `public/qrlabels.html`.
 
+
+
+## v300 — Customer data → Readymade product (sold): 📷 Scan QR
+- In Customer data → customer → **Move → 🛋 Readymade product** there is a new **📷 Scan QR** section above the stock list. Tap it and scan the QR label on the product: the matching product is **selected automatically** (highlighted and scrolled into view) and you continue with price, advance, delivery and 🔴 Send to Sold Out group as before. Scan again to add more products.
+- Works with the signed web link and the plain label code. Inside Telegram it uses Telegram's own scanner; in a browser it uses the phone camera, with **📋 Paste link** as a fallback. Not limited to the main admin (it only selects a product in the list; marking sold still follows the usual rules).
+- A product that is not in the Readymade stock list (already sold, still in the workshop, or an order product) shows a clear message instead of being selected.
+- Files: `public/callers.html` only.
