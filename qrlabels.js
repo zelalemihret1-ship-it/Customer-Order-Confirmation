@@ -233,16 +233,34 @@ function register(app, ctx) {
     if (r.ok) { const p = pieceOf(c); r.payload = c; r.sale = p ? { status: p.status, code: productId(p) } : { status: "none", code: "" }; } // v298: the Scan page offers 💰 Mark as SOLD
     res.json(r);
   });
-  // v298: Scan → 💰 Mark as SOLD (main admin only). Same action as the Sold Out button in the stock group: In Stock → Sold Out.
-  app.post("/api/qr/sold", requireAccess, (req, res) => {
+  // v299: customers to choose from when a READYMADE product is sold from the Scan page
+  app.get("/api/qr/customers", requireAccess, (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin." });
+    const q = String(req.query.q || "").toLowerCase().trim();
+    const list = callers().filter(c => !q || [c.id, c.name, c.phone, c.username].some(x => String(x || "").toLowerCase().includes(q))).slice(0, 25).map(c => ({ id: String(c.id), name: clip(c.name, 60), phone: clip(c.phone, 30), username: clip(c.username, 40) }));
+    res.set("Cache-Control", "no-store").json({ ok: true, customers: list });
+  });
+  // v298/v299: Scan → 💰 Mark as SOLD (main admin only). In Stock → Sold Out, same as the Sold Out button in the stock group.
+  //   A READYMADE label (p_…) also asks for the details: customer · price · advance · remaining balance · delivery (Self Pick Up / By Ambar Express / Economy) · fee.
+  app.post("/api/qr/sold", requireAccess, async (req, res) => {
     if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can mark a product as sold." });
-    const c = normPayload(req.body && req.body.c), p = pieceOf(c);
+    const body = req.body || {}, c = normPayload(body.c), p = pieceOf(c);
     if (!p) return res.status(404).json({ ok: false, error: "This label has no Product ID yet, so it cannot be marked as sold." });
     if (!ctx.reports || typeof ctx.reports.wsSoldOut !== "function") return res.status(500).json({ ok: false, error: "Reports is not ready." });
     if (p.status === "workflow") return res.json({ ok: false, error: "🛠 " + productId(p) + " is still in the workshop. It can be sold after it is finished (In Stock)." });
-    const r = ctx.reports.wsSoldOut(p.id, clip(req.actor.name, 60) || "Main admin");
+    const by = clip(req.actor.name, 60) || "Main admin", readymade = c[0] === "p";
+    let cust = null;
+    if (readymade) { cust = customerOf(body.customerId); if (!cust) return res.json({ ok: false, error: "First choose the customer this product is sold to." }); }
+    const r = ctx.reports.wsSoldOut(p.id, by, cust ? clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")" : undefined);
     if (!r.ok) return res.json({ ok: false, error: r.error });
-    res.json({ ok: true, already: !!r.already, code: productId(p), status: "sold" });
+    if (readymade && !r.already) {
+      const n = v => Math.max(0, Math.round((Number(String(v == null ? "" : v).replace(/[,\s]/g, "")) || 0) * 100) / 100), d = body.delivery || {}, pay = body.pay || {};
+      const total = n(pay.total), advance = n(pay.advance), fee = n(pay.fee), balance = pay.balance === "" || pay.balance == null ? Math.max(0, total - advance) : n(pay.balance);
+      const ambar = /ambar/i.test(String(d.type || ""));
+      try { if (typeof ctx.setSoldDelivery === "function") ctx.setSoldDelivery(p.id, { type: ambar ? "By Ambar Delivery" : "Self Pick Up", service: /^express$/i.test(String(d.service || "")) ? "Express" : "Economy", pay: { total, advance, balance, fee: ambar ? fee : 0 } }, by); } catch (e) { console.warn("QR sold: delivery not saved:", e.message); }
+      if (typeof ctx.onSold === "function") Promise.resolve().then(() => ctx.onSold(cust.id, productId(p), by)).catch(() => {});
+    }
+    res.json({ ok: true, already: !!r.already, code: productId(p), status: "sold", customer: cust ? clip(cust.name, 60) : "" });
   });
   // public web (any browser, no Telegram): only a link carrying the right signature opens
   app.get("/api/qr/public", (req, res) => {
