@@ -94,6 +94,7 @@ function register(app, ctx) {
       if (c.name && c.name !== q.material) L.push(`Name: ${q.material} → ${c.name}`);
       if ((c.type || "") !== (q.mtype || "")) L.push(`Type: ${q.mtype || "—"} → ${c.type || "—"}`);
       if (c.unit && c.unit !== q.unit) L.push(`Unit: ${q.unit || "—"} → ${c.unit}`);
+      if (c.group && c.group !== (c.groupFrom || "")) L.push(`Table: ${c.groupFrom || "—"} → ${c.group}`);
       if (c.min) L.push(`Low-stock alert: ${fnum(c.min)}`);
       if (c.qty !== null && c.qty !== undefined) L.push(`Stock: ${fnum(q.before)} → ${fnum(c.qty)}`);
     }
@@ -260,7 +261,7 @@ function register(app, ctx) {
           const m = findMat(rq.materialId);
           if (!m) { rq.status = "rejected"; rq.decisionNote = "Material no longer exists."; persist(); r = { ok: false, error: "The material no longer exists. The request was closed." }; }
           else {
-            const e = cleanEdit({ id: m.id, name: rq.changes.name, type: rq.changes.type, unit: rq.changes.unit, min: rq.changes.min, qty: rq.changes.qty == null ? "" : rq.changes.qty });
+            const e = cleanEdit({ id: m.id, name: rq.changes.name, type: rq.changes.type, unit: rq.changes.unit, min: rq.changes.min, group: rq.changes.group, qty: rq.changes.qty == null ? "" : rq.changes.qty });
             if (e.error) { rq.status = "rejected"; rq.decisionNote = clip("Could not be applied: " + e.error, 200); persist(); r = { ok: false, error: "Could not apply it: " + e.error + " The request was closed." }; }
             else {
               const out = await applyEdit(e, { name: rq.by, telegramId: rq.telegramId, role: "admin" }, (rq.note ? rq.note + " · " : "") + "Approved by " + by(a));
@@ -345,15 +346,16 @@ function register(app, ctx) {
     if (Number.isNaN(min) || min < 0) return { error: "The low-stock alert must be a number." };
     let qty = null;
     if (!(b.qty === "" || b.qty == null)) { qty = numOf(b.qty); if (Number.isNaN(qty) || qty < 0) return { error: "Write the correct quantity (0 or more)." }; if (qty === m.qty) qty = null; }
-    const same = (m.name === name && (m.type || "") === type && (m.unit || "") === unit && (m.min || 0) === min && qty === null);
+    let group = b.group ? clip(b.group, 30).toUpperCase() : (m.group || ""); if (group === String(m.group || "").toUpperCase()) group = m.group || ""; // v303: the Table (group) can be changed here
+    const same = (m.name === name && (m.type || "") === type && (m.unit || "") === unit && (m.min || 0) === min && qty === null && group === (m.group || ""));
     if (same) return { error: "Nothing was changed." };
     const key = (n, t) => (clip(n, 100) + "|" + clip(t, 30)).toLowerCase();
     if (reports().materials.some(x => x.id !== m.id && key(x.name, x.type) === key(name, type))) return { error: `“${name}${type ? " " + type : ""}” already exists.` };
-    return { m, name, type, unit, min, qty, group: m.group };
+    return { m, name, type, unit, min, qty, group, groupFrom: m.group || "" };
   }
   async function applyEdit(e, actor, note) { // runs the same Reports handlers the old Workshop used → same log and same Google Sheet backup
     const body = { id: e.m.id, name: e.name, type: e.type, unit: e.unit, min: e.min, group: e.group };
-    if (e.name !== e.m.name || (e.type || "") !== (e.m.type || "") || (e.unit || "") !== (e.m.unit || "") || (e.min || 0) !== (e.m.min || 0)) {
+    if (e.name !== e.m.name || (e.type || "") !== (e.m.type || "") || (e.unit || "") !== (e.m.unit || "") || (e.min || 0) !== (e.m.min || 0) || (e.group || "") !== (e.m.group || "")) {
       const r = await R().wsOp("/material/edit", body, actor); if (!r.ok) return r;
     }
     if (e.qty !== null) {
@@ -368,11 +370,11 @@ function register(app, ctx) {
     if (e.error) return res.json({ ...view(a), ok: false, error: e.error });
     if (isOwnerA(a)) {
       const r = await applyEdit(e, { name: by(a), telegramId: tid(a), role: a.role }, b.note);
-      if (r.ok) postMove("✏️ <b>MATERIAL — Edit</b>", [...reqText({ kind: "edit", material: e.m.name, mtype: e.m.type || "", unit: e.m.unit || "", before: e.m.qty, changes: { name: e.name, type: e.type, unit: e.unit, min: e.min, qty: e.qty } })], by(a));
+      if (r.ok) postMove("✏️ <b>MATERIAL — Edit</b>", [...reqText({ kind: "edit", material: e.m.name, mtype: e.m.type || "", unit: e.m.unit || "", before: e.m.qty, changes: { name: e.name, type: e.type, unit: e.unit, min: e.min, qty: e.qty, group: e.group, groupFrom: e.groupFrom } })], by(a));
       return res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? `✅ ${e.name}${e.type ? " " + e.type : ""} saved.` : undefined });
     }
     if (db.editRequests.some(x => x.status === "pending" && x.materialId === e.m.id)) return res.json({ ...view(a), ok: false, error: `${e.m.name}${e.m.type ? " " + e.m.type : ""} already has an edit waiting for confirmation.` });
-    const changes = { name: e.name, type: e.type, unit: e.unit, min: e.min, qty: e.qty };
+    const changes = { name: e.name, type: e.type, unit: e.unit, min: e.min, qty: e.qty, group: e.group, groupFrom: e.groupFrom };
     const rq = { id: uid(), materialId: e.m.id, material: e.m.name, mtype: e.m.type || "", unit: e.m.unit || "", qty: e.qty === null ? 0 : e.qty, before: e.m.qty, after: e.qty === null ? e.m.qty : e.qty, note: clip(b.note, 200), by: by(a), telegramId: tid(a), created: stamp(), status: "pending", decidedBy: "", decidedAt: "", decisionNote: "", changes };
     db.editRequests.push(rq); if (db.editRequests.length > 300) db.editRequests.splice(0, db.editRequests.length - 300);
     persist(); alertOwners(shape("edit", rq));
