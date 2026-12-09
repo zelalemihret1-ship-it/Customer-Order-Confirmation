@@ -1299,7 +1299,22 @@ async function connect(input = {}) {
   return { ok: true };
 }
 /** Background keep-alive: if the sheet is saved but the last call failed (Google hiccup, restart…), quietly reconnect. Never forgets the link. */
+// v303: AUTOMATIC NEW MONTH — when the Ethiopian month changes, the order sheet's new month tab is created by itself (no need to press "Start New Month").
+// Only the order month tabs are touched here. The Stock / Material report sheet and the Customer ID sheet are NOT changed by this.
+let autoMonthKey = "";
+async function autoMonthTick() {
+  try {
+    if (!configured() || !DIRECT) return;
+    const key = stamp().slice(0, 7); // Ethiopian yyyy/mm of today
+    if (!key || key === autoMonthKey) return;
+    const d = await newMonth("Automatic (new Ethiopian month)"); // creates the tab, or just opens it if it already exists
+    autoMonthKey = key;
+    console.log("Google Sheet: automatic new month " + key + (d && d.name ? " → " + d.name : ""));
+  } catch (e) { /* tried again at the next check (every 15 minutes) */ }
+}
 function keepAlive(everyMs = 120000) {
+  setTimeout(() => { autoMonthTick(); }, 45000).unref?.();
+  setInterval(() => { autoMonthTick(); }, 15 * 60 * 1000).unref?.();
   setInterval(() => { if (configured() && lastError && !readyP) enqueue(async () => { readyP = null; await ready(); }).then(() => console.log("Google Sheet reconnected."), () => {}); }, everyMs).unref?.();
 }
 /** Connection test / first setup. */
