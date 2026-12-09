@@ -490,21 +490,45 @@ function viewHtml(d){ // same sections, same fields, same order as the public pa
   }
   return h;
 }
+const FI='width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:10px 11px;font-size:14.5px;background:#fbfcfd;font-family:inherit;box-sizing:border-box';
+const FL=t=>'<div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 4px">'+t+'</div>';
 function saleHtml(d){const sl=d.sale||{};
+  if(sl.status==="stock"&&d.type==="product")return '<div class="card" style="border:2px solid #17824c"><h2>💰 Sell this product · '+eh(sl.code)+'</h2>'
+    +FL("Customer")+'<input id="sqC" style="'+FI+'" placeholder="Search name, phone or ID…" autocomplete="off"><div id="sqL" style="display:grid;gap:6px;margin-top:6px"></div><div id="sqPick" class="hint" style="margin-top:6px"></div>'
+    +FL("Product price (Birr)")+'<input id="sqT" style="'+FI+'" inputmode="decimal" placeholder="0">'
+    +FL("Advance paid")+'<input id="sqA" style="'+FI+'" inputmode="decimal" placeholder="0">'
+    +FL("Remaining balance")+'<input id="sqB" style="'+FI+'" inputmode="decimal" placeholder="0">'
+    +FL("Delivery")+'<select id="sqD" style="'+FI+'"><option value="self">🏠 Self Pick Up</option><option value="Express">⚡ By Ambar · Express</option><option value="Economy">🚚 By Ambar · Economy</option></select>'
+    +'<div id="sqFw" hidden>'+FL("Delivery fee")+'<input id="sqF" style="'+FI+'" inputmode="decimal" placeholder="0"></div>'
+    +'<button class="btn" type="button" id="soldBtn" style="width:100%;margin-top:14px;padding:14px;font-size:15px">💰 Mark as SOLD</button></div>';
   if(sl.status==="stock")return '<div class="card" style="border:2px solid #17824c"><h2>💰 Sell this product</h2><div class="hint" style="margin-bottom:10px">'+eh(sl.code)+' is ✅ In stock.</div><button class="btn" type="button" id="soldBtn" style="width:100%;padding:14px;font-size:15px">💰 Mark as SOLD</button></div>';
   if(sl.status==="sold")return '<div class="card"><h2>🔴 Already sold</h2><div class="hint">'+eh(sl.code)+' is already marked Sold out.</div></div>';
   if(sl.status==="workflow")return '<div class="card"><h2>🛠 Still in the workshop</h2><div class="hint">'+eh(sl.code)+' can be sold after it is finished (In stock).</div></div>';
   return '<div class="card"><h2>ℹ️ No Product ID yet</h2><div class="hint">This label has no Product ID yet, so it cannot be marked as sold.</div></div>';
 }
+function wireSaleForm(){
+  const q=$("sqC");if(!q)return;let cust=null,tm=0;const num=v=>Number(String(v||"").replace(/[,\s]/g,""))||0;
+  const draw=l=>{$("sqL").innerHTML=l.map((c,i)=>'<button type="button" class="btn sec" data-i="'+i+'" style="justify-content:flex-start;text-align:left;padding:9px 12px">'+eh(c.name)+' · ID '+eh(c.id)+(c.phone?' · '+eh(c.phone):"")+'</button>').join("");
+    $("sqL").querySelectorAll("button").forEach(b=>b.onclick=()=>{cust=l[+b.dataset.i];$("sqPick").innerHTML="✅ <b>"+eh(cust.name)+"</b> (ID "+eh(cust.id)+")";$("sqL").innerHTML="";});};
+  const find=async()=>{const r=await api("/api/qr/customers?q="+encodeURIComponent(q.value));if(r.ok)draw(r.customers||[]);};
+  q.oninput=()=>{clearTimeout(tm);tm=setTimeout(find,250);};q.onfocus=find;
+  const bal=()=>{$("sqB").value=Math.max(0,num($("sqT").value)-num($("sqA").value))||"";};
+  $("sqT").oninput=bal;$("sqA").oninput=bal;
+  $("sqD").onchange=()=>{$("sqFw").hidden=$("sqD").value==="self";};
+  window.__sqGet=()=>({customerId:cust&&cust.id,pay:{total:$("sqT").value,advance:$("sqA").value,balance:$("sqB").value,fee:$("sqF").value},delivery:{type:$("sqD").value==="self"?"Self Pick Up":"By Ambar Delivery",service:$("sqD").value==="self"?"":$("sqD").value}});
+}
 function showScan(d){
-  $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Product";
+  $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Readymade product";
   let h=saleHtml(d)+viewHtml(d)+'<button class="btn" type="button" id="scanAgain" style="width:100%;margin-bottom:8px">📷 Scan another</button><button class="btn sec" type="button" id="toMk" style="width:100%">🏷 Open QR Labels</button>';
   $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
+  wireSaleForm();
   const sb=$("soldBtn");if(sb)sb.onclick=async()=>{
+    const extra=window.__sqGet?window.__sqGet():{};
+    if(d.type==="product"&&!extra.customerId){say("First choose the customer this product is sold to.");window.scrollTo(0,0);return;}
     if(!confirm("Mark "+d.sale.code+" as SOLD?"))return;
     sb.disabled=true;sb.textContent="Saving…";
-    try{const r=await fetch("/api/qr/sold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({c:d.payload})}),j=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));
-      if(j.ok){d.sale.status="sold";showScan(d);say("✅ "+j.code+" is marked SOLD.","ok");window.scrollTo(0,0);}
+    try{const r=await fetch("/api/qr/sold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({c:d.payload,...extra})}),j=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));
+      if(j.ok){d.sale.status="sold";showScan(d);say("✅ "+j.code+" is marked SOLD"+(j.customer?" to "+j.customer:"")+".","ok");window.scrollTo(0,0);}
       else{sb.disabled=false;sb.textContent="💰 Mark as SOLD";say(j.error||"Could not mark it as sold.");window.scrollTo(0,0);}
     }catch(e){sb.disabled=false;sb.textContent="💰 Mark as SOLD";say("Could not reach the server. Try again.");}
   };
