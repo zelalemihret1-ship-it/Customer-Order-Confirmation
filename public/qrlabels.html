@@ -211,6 +211,19 @@ main{padding-bottom:184px}
     </div>
     <div id="settings" hidden></div>
   </div>
+  <!-- v302: one-time "Erase all & start new" (same button as Home → Administration; once used it is gone from both) -->
+  <div class="card" id="newCard" hidden style="border:1.5px solid #e3b4b0">
+    <button class="btn danger" type="button" id="newOpen" style="width:100%;padding:14px 16px;font-size:15px;border-radius:14px">🧹 Erase all &amp; start new (one time)</button>
+    <div id="newBox" hidden style="margin-top:12px;font-size:13.5px;line-height:1.55">
+      <p style="margin:0 0 8px"><b>Will be erased:</b> every Product ID (numbering starts again), all products in the workshop, stock and sold lists, saved Workshop models and the sent list, materials and their movements, driver records, all Photo Collections, and the QR printed marks and descriptions. Orders only lose their "sent to the workshop" link.</p>
+      <p style="margin:0 0 8px"><b>Not touched:</b> Customer ID and order cards, First Greeting, Customer Rating, Weekly Story, admins, Telegram groups.</p>
+      <p style="margin:0 0 8px">A backup is saved first. After this the button is removed and cannot be used again.</p>
+      <p style="margin:0 0 6px">Type <b>START</b> to confirm:</p>
+      <input id="newTxt" autocomplete="off" autocapitalize="characters" style="width:100%;padding:12px;border-radius:12px;border:1.5px solid #e1e5eb;font-size:16px">
+      <p id="newMsg" style="white-space:pre-wrap;margin:10px 0 0"></p>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" type="button" id="newNo" style="flex:1">Cancel</button><button class="btn danger" type="button" id="newGo" style="flex:1" disabled>🧹 Erase and start new</button></div>
+    </div>
+  </div>
 </main>
 
 <div class="bar" id="bar" hidden><div class="in">
@@ -657,6 +670,21 @@ $("settings").addEventListener("change",e=>{const cb=e.target;
 
 async function api(u){const r=await fetch(u),d=await r.json().catch(()=>({ok:false,error:"Server answered with an error."}));if(r.status===403||r.status===401)d.ok=false;return d;}
 drawOuts();
+// v302: 🧹 Erase all & start new — ONE time. The server says if it is still available (original main admin only); after use it vanishes here and on Home.
+(function(){
+  const card=$("newCard"),box=$("newBox"),tx=$("newTxt"),go=$("newGo"),msg=$("newMsg");
+  fetch("/api/start-new/state").then(r=>r.json()).then(d=>{if(d&&d.ok&&d.available)card.hidden=false;}).catch(()=>{});
+  $("newOpen").onclick=()=>{box.hidden=!box.hidden;tx.value="";go.disabled=true;msg.textContent="";};
+  $("newNo").onclick=()=>{box.hidden=true;};
+  tx.oninput=()=>{go.disabled=tx.value.trim().toUpperCase()!=="START";};
+  go.onclick=async()=>{go.disabled=true;tx.disabled=true;msg.textContent="Saving the backup and starting new… please wait.";
+    try{
+      const d=await (await fetch("/api/start-new",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"START"})})).json();
+      if(d.ok||d.used){msg.textContent=d.message||d.error||"Done.";$("newOpen").hidden=true;go.hidden=true;tx.hidden=true;$("newNo").textContent="Close";$("newNo").onclick=()=>{card.hidden=true;try{location.reload();}catch{}};}
+      else{msg.textContent=d.error||"Could not do it.";go.disabled=false;tx.disabled=false;}
+    }catch(e){msg.textContent="Could not reach the server. Check Backups before trying again.";go.disabled=false;tx.disabled=false;}
+  };
+})();
 (async()=>{
   let c=new URLSearchParams(location.search).get("c")||"";
   if(!c){try{c=Telegram.WebApp.initDataUnsafe.start_param||"";}catch{}}
