@@ -327,11 +327,13 @@ button.tile{appearance:none}
       <a class="at" href="/setup.html"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-gear"/></svg><div><b>Setup &amp; Checks</b><span class="d">Status · setup key · people who can use the app</span></div></a>
       <a class="at danger" href="/orders.html?open=zero"><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start from ZERO</b><span class="d">Backup first · keeps orders &amp; customers</span></div></a>
       <a class="at danger" id="newTile" href="#" hidden><svg class="d3 sm" viewBox="0 0 64 64"><use href="#d-trash"/></svg><div><b>Start all new</b><span class="d">One time only · everything except Customer ID, order confirmation, greeting, rating &amp; story</span></div></a>
-    </div></div>
+    </div><div id="qoHost" style="margin-top:8px"></div></div>
       </div>
     </div>
   </div>
 </main>
+<script>window.__qoHost=document.getElementById("qoHost");</script>
+<script src="/startnew.js?v=302"></script>
 <div class="quick solo" id="quick">
     <a class="btn tg" id="btnTg" href="/orders.html?open=connect" style="display:none"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-plane"/></svg>Connect Telegram</a>
     <button type="button" class="btn sh hide" data-perm="sheet" id="btnSh"><svg class="d3 xs" viewBox="0 0 64 64"><use href="#d-sheet"/></svg><span>Open Google Sheet</span></button>
