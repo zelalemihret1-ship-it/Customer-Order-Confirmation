@@ -487,8 +487,8 @@ document.addEventListener("click",function(e){var d=e.target.closest&&e.target.c
       const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); const sf=$("scFab");if(sf)sf.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v304: floating 📷 Scan QR (same people as QR Labels) // v212: QR Labels = main admin only (original + assigned main admins)
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
       // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
-      const tgOk=m.groupsAccess===true&&!m.viewer&&(full||have.indexOf("tggroups")>-1);
-      const tgb=document.getElementById("tgBlock");if(tgb)tgb.classList.toggle("hide",!tgOk);
+      const tgOk=m.groupsAccess===true; // v306: the Telegram Groups buttons are visible to every admin; other admins send a request and the main admin confirms it
+      const tgb=document.getElementById("tgBlock");if(tgb)tgb.classList.toggle("hide",!tgOk); if(tgOk)fetch("/api/notify-groups").then(r=>r.json()).then(q=>{const n=(q&&q.pending||[]).length,sp=document.querySelector("#tgToggle .d");if(sp&&q&&q.ok&&n)sp.textContent=q.isMain?"🔔 "+n+" waiting for your confirmation":"⏳ "+n+" waiting for the main admin";}).catch(()=>{});
       // "Connect Telegram" is shown ONLY until this admin's own Telegram account is connected; after that it is gone.
       try{
         const a=await (await fetch("/api/my-account")).json();
@@ -510,6 +510,7 @@ function done(e,t,c){e.classList.remove("skel");e.style.cssText="";e.textContent
 function put(id,c){const e=g(id);if(!e)return;done(e,(ic[c.state]||"⚪")+" "+c.text+(c.title?" — "+c.title:""),col[c.state]);}
 async function chk(){IDS.forEach(id=>{const e=g(id);if(e)wait(e);});
  try{const r=await fetch("/api/notify-groups/status");const d=await r.json();
+  fetch("/api/notify-groups").then(r=>r.json()).then(q=>{const n=(q&&q.pending||[]).length,sp=document.querySelector("#tgToggle .d");if(sp&&q&&q.ok)sp.textContent=n?(q.isMain?"🔔 "+n+" waiting for your confirmation":"⏳ "+n+" waiting for the main admin"):"Tap to see the groups and connect them";}).catch(()=>{});
   if(d&&d.ok){put("tcOrder",d.order);put("tcRate",d.rate);put("tcPaid",d.paid||{state:"none",text:"Not assigned"});put("tcDecision",d.decision||{state:"none",text:"Not assigned"});}
   else IDS.forEach(id=>done(g(id),"🔒 "+((d&&d.error)||"Could not check")));}
  catch(e){IDS.forEach(id=>done(g(id),"🔴 Could not check","#c62828"));}}
