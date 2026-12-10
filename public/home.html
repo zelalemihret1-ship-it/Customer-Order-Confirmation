@@ -86,6 +86,19 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .btn .d3{background:rgba(255,255,255,.95);border-radius:10px;padding:3px}
 
 .hide{display:none!important}
+/* v304: floating 📷 Scan QR symbol on Home (main admin) — drag it anywhere, tap = same as QR Labels → Scan QR, result opens in a popup */
+#scFab{position:fixed;left:0;top:0;z-index:70;width:54px;height:54px;border-radius:50%;border:2px solid #e0b22e;padding:0;background:radial-gradient(circle at 30% 25%,#2a9a78,#0f3d30 72%);box-shadow:0 8px 20px rgba(15,61,48,.45),inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab;transition:transform .12s,box-shadow .12s}
+#scFab.drag{transform:scale(1.12);box-shadow:0 14px 28px rgba(15,61,48,.5);cursor:grabbing;transition:none}
+#scFab svg{display:block;pointer-events:none}
+#scOv{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center}
+#scOv.on{display:flex}
+#scBox{width:100%;max-width:560px;height:88vh;background:var(--bg,#f4f6f8);border-radius:22px 22px 0 0;overflow:hidden;position:relative;box-shadow:0 -10px 40px rgba(0,0,0,.35)}
+#scBox iframe{width:100%;height:100%;border:0;display:block;background:transparent}
+#scX{position:absolute;top:8px;right:10px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:34px;padding:0;cursor:pointer}
+#scCam{position:fixed;inset:0;z-index:140;background:#000;display:none;flex-direction:column}#scCam.on{display:flex}
+#scCam video{flex:1;width:100%;object-fit:cover;min-height:0}#scCam .r{padding:12px;display:flex;gap:8px;background:#000}
+#scCam button{flex:1;padding:13px;border:0;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit}
+
 /* v246 one-button sections: Telegram Groups · Administration */
 .fold{margin:26px 0 14px}
 .foldBtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
@@ -471,7 +484,7 @@ document.addEventListener("click",function(e){var d=e.target.closest&&e.target.c
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       const cd=$("colDot");if(cd)cd.classList.remove("hide"); // v263: Photo Collections dot is shown to every admin (adding / editing / deleting photos stays main-admin only, checked by the server)
-      const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v212: QR Labels = main admin only (original + assigned main admins)
+      const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); const sf=$("scFab");if(sf)sf.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v304: floating 📷 Scan QR (same people as QR Labels) // v212: QR Labels = main admin only (original + assigned main admins)
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
       // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
       const tgOk=m.groupsAccess===true&&!m.viewer&&(full||have.indexOf("tggroups")>-1);
@@ -503,6 +516,60 @@ async function chk(){IDS.forEach(id=>{const e=g(id);if(e)wait(e);});
 // one button → opens / closes its section (Telegram Groups checks its status each time it opens)
 function fold(btn,panel,onOpen){if(!btn||!panel)return;btn.addEventListener("click",()=>{const open=panel.hidden;panel.hidden=!open;btn.setAttribute("aria-expanded",open?"true":"false");if(open&&onOpen)onOpen();});}
 document.addEventListener("DOMContentLoaded",()=>{fold(g("tgToggle"),g("tgPanel"),chk);fold(g("adToggle"),g("adPanel"));});})();
+</script>
+
+<button type="button" id="scFab" class="hide" aria-label="Scan QR" title="Scan QR — drag to move"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="3.2" height="3.2" rx=".6"/><rect x="12.8" y="8" width="3.2" height="3.2" rx=".6"/><rect x="8" y="12.8" width="3.2" height="3.2" rx=".6"/><path d="M13 13h3v3h-3z"/></svg></button>
+<div id="scOv"><div id="scBox"><button type="button" id="scX" aria-label="Close">✕</button><iframe id="scFr" title="Scanned label"></iframe></div></div>
+<div id="scCam"><video id="scV" playsinline muted></video><div class="r"><button type="button" id="scPaste" style="background:#e8eef0;color:#222">📋 Paste link</button><button type="button" id="scStop" style="background:#c0392b;color:#fff">✕ Close</button></div></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id),fab=$("scFab"),KEY="scanFabPos",S=54,M=8;
+  let pos=null;
+  try{const p=JSON.parse(localStorage.getItem(KEY)||"null");if(p&&typeof p.x==="number"&&typeof p.y==="number")pos=p;}catch(e){}
+  const clamp=()=>{const W=innerWidth,H=innerHeight;if(!pos)pos={x:(W-S-14)/W,y:(H-S-96)/H};
+    let x=pos.x*W,y=pos.y*H;x=Math.max(M,Math.min(W-S-M,x));y=Math.max(M,Math.min(H-S-M,y));return[x,y];};
+  const place=()=>{const[x,y]=clamp();fab.style.transform="translate("+x+"px,"+y+"px)";fab._x=x;fab._y=y;};
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(pos));}catch(e){}};
+  addEventListener("resize",place);place();
+  // drag (finger or mouse). The page's own swipe-to-change-tab never sees these touches.
+  let sx=0,sy=0,ox=0,oy=0,moved=false,down=false;
+  ["touchstart","touchmove","touchend","touchcancel"].forEach(t=>fab.addEventListener(t,e=>e.stopPropagation(),{passive:false}));
+  fab.addEventListener("touchmove",e=>{if(e.cancelable)e.preventDefault();},{passive:false});
+  fab.addEventListener("pointerdown",e=>{down=true;moved=false;sx=e.clientX;sy=e.clientY;ox=fab._x;oy=fab._y;try{fab.setPointerCapture(e.pointerId);}catch(_){}});
+  fab.addEventListener("pointermove",e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(!moved&&Math.hypot(dx,dy)<7)return;moved=true;fab.classList.add("drag");
+    const W=innerWidth,H=innerHeight,x=Math.max(M,Math.min(W-S-M,ox+dx)),y=Math.max(M,Math.min(H-S-M,oy+dy));
+    fab._x=x;fab._y=y;fab.style.transform="translate("+x+"px,"+y+"px) scale(1.12)";});
+  const up=e=>{if(!down)return;down=false;try{fab.releasePointerCapture(e.pointerId);}catch(_){}
+    fab.classList.remove("drag");
+    if(moved){pos={x:fab._x/innerWidth,y:fab._y/innerHeight};save();place();}
+    else startScan();};
+  fab.addEventListener("pointerup",up);fab.addEventListener("pointercancel",e=>{down=false;fab.classList.remove("drag");place();});
+  fab.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();startScan();}});
+  // ── popup with the scanned label (the QR Labels page itself: same information + 💰 Mark as SOLD) ──
+  const ov=$("scOv"),fr=$("scFr");
+  function openLabel(c){fr.src="/qrlabels.html?embed=1&c="+encodeURIComponent(c);ov.classList.add("on");}
+  function closeLabel(){ov.classList.remove("on");fr.removeAttribute("src");}
+  $("scX").onclick=closeLabel;ov.addEventListener("click",e=>{if(e.target===ov)closeLabel();});
+  addEventListener("message",e=>{if(e.origin!==location.origin)return;if(e.data&&e.data.ambScan){closeLabel();setTimeout(startScan,150);}});
+  function codeOf(text){const t=String(text||"").trim();let c=t;const m=/\/q\/([A-Za-z0-9_-]+)\/[A-Za-z0-9]+/.exec(t);if(m)c=m[1];return /^[op]_[A-Za-z0-9_-]+$/.test(c)?c:"";}
+  function got(text){const c=codeOf(text);if(!c){try{Telegram.WebApp.showAlert("This QR code is not an AMBAR label.");}catch(e){alert("This QR code is not an AMBAR label.");}return false;}openLabel(c);return true;}
+  // ── scanning: Telegram's own scanner → camera → paste link (same order as QR Labels → Scan QR) ──
+  let stream=null,camOn=false;
+  function stopCam(){camOn=false;$("scCam").classList.remove("on");if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$("scV").srcObject=null;}
+  async function startScan(){
+    try{const tg=Telegram.WebApp;if(tg&&typeof tg.showScanQrPopup==="function"&&tg.initData){tg.showScanQrPopup({text:"Scan the AMBAR label QR"},t=>{if(got(t)){try{tg.closeScanQrPopup();}catch(e){}}return true;});return;}}catch(e){}
+    if(!("BarcodeDetector" in window)||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){const t=prompt("Camera scanning is not available here. Paste the label link:");if(t)got(t);return;}
+    try{
+      const det=new BarcodeDetector({formats:["qr_code"]});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      const v=$("scV");v.srcObject=stream;await v.play();$("scCam").classList.add("on");camOn=true;
+      const tick=async()=>{if(!camOn)return;try{const r=await det.detect(v);if(r&&r.length&&r[0].rawValue){const val=r[0].rawValue;stopCam();got(val);return;}}catch(e){}setTimeout(tick,250);};tick();
+    }catch(e){stopCam();alert("Could not open the camera. Allow camera access, or use Paste link.");}
+  }
+  $("scStop").onclick=stopCam;$("scPaste").onclick=()=>{const t=prompt("Paste the label link:");if(t){stopCam();got(t);}};
+  window.__scanFab=fab;
+})();
 </script>
 <script src="/emoji.js?v=197" defer></script>
 </body>
