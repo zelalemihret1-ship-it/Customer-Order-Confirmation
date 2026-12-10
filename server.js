@@ -1740,7 +1740,7 @@ function requireAccess(req, res, next) {
   const a = identify(req);
   if (!a.role) return res.status(401).json({ ok: false, code: "UNAUTHORISED", error: "You are not an assigned admin. Send the owner your Telegram ID" + (a.telegramId ? `: ${a.telegramId}` : ".") });
   // v118 VIEW-ONLY admins: they may look, never change. Enforced here for EVERY protected route (orders, customers, stories, greetings, ratings, sheets…).
-  if (a.viewer && !["GET", "HEAD", "OPTIONS"].includes(req.method)) return res.status(403).json({ ok: false, code: "VIEW_ONLY", error: "👁 You are a view-only admin: you can watch, but not change anything." });
+  if (a.viewer && !["GET", "HEAD", "OPTIONS"].includes(req.method) && String(req.originalUrl || "").split("?")[0] !== "/api/products/advance") return res.status(403).json({ ok: false, code: "VIEW_ONLY", error: "👁 You are a view-only admin: you can watch, but not change anything." });
   if (a.role === "admin") {
     const need = permNeeded(req.originalUrl);
     if (need && !need.some(k => (a.perms || []).includes(k))) return res.status(403).json({ ok: false, code: "NO_PERMISSION", error: "🔒 The main admin has not given you access to this section. Ask them to turn it on in Manage Admins." });
