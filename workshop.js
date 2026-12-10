@@ -402,6 +402,7 @@ function register(app, ctx) {
     };
     return capLines(["<b>AMBAR FURNITURE</b>", (finishing ? "🎨 <b>FINISHING</b> · " : "🛠 <b>WORKSHOP</b> · ") + (i.order ? "ORDER" : i.custom ? "CUSTOM" : "STANDARD"), "", // v276: customer orders are labelled ORDER
       ...idLines, // v290: one Product ID per line, then "Qty  #N"
+      pendingIdx(b).length ? "↩️ <i>Reply " + (finishing ? "“done”" : "“done”") + " to this post to mark it finished</i>" : false, // v314
       i.order ? "🧾 Order ID: " + esc(clip(i.orderId, 40)) : false,
       "", i.ptype ? bd("Product: " + esc(fixSpell(clip(i.ptype, 40)))) : false, ...measLines(i.desc),
       i.material ? "🧱 " + bd("Material:") + " " + esc(fixSpell(clip(i.material, 60))) : false, i.color ? "🎨 " + bd("Color:") + " " + esc(fixSpell(clip(i.color, 40))) : false, i.handle ? "🔧 " + bd("Handle:") + " " + esc(fixSpell(clip(i.handle, 60))) : false, i.capacity ? specLab(i.ptype) + " " + esc(fixSpell(clip(i.capacity, 40))) : false, // v296: label bold, value plain
@@ -564,6 +565,22 @@ function register(app, ctx) {
       await completeBatch({ id: "", from: msg.from, message: b.mid && b.chat ? { chat: { id: b.chat }, message_id: b.mid, photo: b.photo ? [{}] : undefined } : null }, b, pend, who, async t => { note = String(t || ""); });
       await reply(note || "Done.");
     }).catch(async e => { console.warn("Workshop link:", e && e.message); await reply("Something went wrong. Try again."); });
+    cbChain = run.catch(() => {}); await run; return true;
+  }
+  // v314: ANY member can also finish a post by REPLYING "done" (or "finished" / ✅ / ተጠናቀቀ) to it — this needs no button and no link, so it works even where a member's Telegram does not show them.
+  async function handleGroupReply(msg) {
+    const rid = msg?.reply_to_message?.message_id, chat = msg?.chat?.id, text = String(msg?.text || "").trim();
+    if (!rid || !chat || !/^(done|finish(ed)?|✅|ተጠናቀቀ|አልቋል)[\s.!]*$/i.test(text)) return false;
+    const b = Object.values(db.batches).find(x => x.mid === rid && String(x.chat) === String(chat)); if (!b) return false;
+    const topic = msg.message_thread_id || 0, say = t => tg("sendMessage", { chat_id: chat, ...(topic ? { message_thread_id: topic } : {}), reply_to_message_id: msg.message_id, allow_sending_without_reply: true, text: String(t || "Done.") }).catch(() => {});
+    const who = clip([msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") || msg.from?.username || "Workshop", 60);
+    const run = cbChain.then(async () => {
+      syncBatch(b); const pend = pendingIdx(b);
+      if (!pend.length) { await say("✔ Everything in this post is already done."); return; }
+      let note = "";
+      await completeBatch({ id: "", from: msg.from, message: { chat: { id: b.chat }, message_id: b.mid, photo: b.photo ? [{}] : undefined } }, b, pend, who, async t => { note = String(t || ""); });
+      await say(note || "Done.");
+    }).catch(async e => { console.warn("Workshop reply:", e && e.message); await say("Something went wrong. Try again."); });
     cbChain = run.catch(() => {}); await run; return true;
   }
   async function handleCallbackNow(cb) {
@@ -985,6 +1002,6 @@ function register(app, ctx) {
   async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
   // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
   const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
-  return { load, handleCallback, handleStartLink, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
+  return { load, handleCallback, handleStartLink, handleGroupReply, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
