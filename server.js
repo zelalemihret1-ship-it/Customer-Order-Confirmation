@@ -3556,6 +3556,8 @@ app.post("/api/telegram/webhook", async (req, res) => {
       await deliverPendingCards(botMessage.chat, botMessage.from || botMessage.chat, botMessage.text || "").catch(e => console.warn("deliverPendingCards:", e.message));
     }
 
+    // v314: a member REPLIES "done" to a Workshop / Finishing post → it is finished (no button needed)
+    if (botMessage?.text && botMessage.reply_to_message && ["group", "supergroup"].includes(botMessage.chat?.type)) await safely("workshop reply", () => workshopModule.handleGroupReply(botMessage));
     // v313: "Tap here if the ✅ button is not shown" link of a Workshop / Finishing post → finishes it for ANY member
     if (botMessage?.text && botMessage.chat?.type === "private" && /^\/start(?:@\w+)?\s+w[fd]_/i.test(String(botMessage.text).trim())) await safely("workshop start link", () => workshopModule.handleStartLink(botMessage));
 
