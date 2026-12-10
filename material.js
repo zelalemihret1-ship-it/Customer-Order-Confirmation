@@ -363,6 +363,13 @@ function register(app, ctx) {
     }
     return { ok: true };
   }
+  // v310: HOLD + DRAG on the Material page → the new order of the materials and tables (saved like Reports → arrange, so the Google Sheet backup follows)
+  router.post("/arrange", async (req, res) => {
+    const a = req.actor, b = req.body || {};
+    if (!(isOwnerA(a) || can(a, "edit"))) return res.json({ ...view(a), ...noRight("edit") });
+    const r = await R().wsOp("/material/arrange", { order: Array.isArray(b.order) ? b.order.slice(0, 1000) : [], groups: Array.isArray(b.groups) ? b.groups.slice(0, 50) : [] }, { name: by(a), telegramId: tid(a), role: a.role });
+    res.json({ ...view(a), ok: !!r.ok, error: r.error, message: r.ok ? "✅ Arrangement saved." : undefined });
+  });
   router.post("/edit", async (req, res) => {
     const a = req.actor, b = req.body || {};
     if (!can(a, "edit")) return res.json({ ...view(a), ...noRight("edit") });
