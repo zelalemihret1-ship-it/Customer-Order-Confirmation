@@ -407,7 +407,7 @@ function register(app, ctx) {
       i.material ? "🧱 " + bd("Material:") + " " + esc(fixSpell(clip(i.material, 60))) : false, i.color ? "🎨 " + bd("Color:") + " " + esc(fixSpell(clip(i.color, 40))) : false, i.handle ? "🔧 " + bd("Handle:") + " " + esc(fixSpell(clip(i.handle, 60))) : false, i.capacity ? specLab(i.ptype) + " " + esc(fixSpell(clip(i.capacity, 40))) : false, // v296: label bold, value plain
       i.note ? "" : false, i.note ? "📝 " + esc(clip(i.note, 300)) : false,
       stat.length ? "----------------------------------------" : false, ...stat,
-      "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false, linkLine(b)], 1020);
+      "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 975) + (linkLine(b) ? "\n" + linkLine(b) : ""); // v313: the tap-link is added after the body so a long post never loses it (visible text stays under Telegram's 1024)
   }
   // v309: the product card is posted from the admin's OWN Telegram account; the AMBAR bot adds the 🔴 button message right under it (same topic, as a reply) so EVERY member sees and can press it.
   // If the account is not connected or cannot post, the bot posts the card with the button on it (as before).
