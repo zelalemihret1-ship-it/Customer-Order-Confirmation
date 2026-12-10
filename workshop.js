@@ -85,7 +85,7 @@ function register(app, ctx) {
   const soldGroupOf = actor => sharedGroup("soldGroup") || (db.admins[keyOf(actor)] || {}).soldGroup || null;
   const fmtSize = v => clip(v, 80).replace(/(\d(?:\.\d+)?\s*(?:cm|mm|m)?)\s*[×✕xX*]\s*(?=\d)/gi, "$1*").replace(/\s*\*\s*/g, "*");
   // v189: product types are CHOSEN (not typed) and the info fields are PREPARED lists (the admin can still pick "Other" and type). Values saved before are added to the lists automatically.
-  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Other"];
+  const PTYPES = ["Shoe Shelf", "Console Table", "Chest Drawer", "Center Table", "TV Stand", "Dining Table", "Coffee Table", "Wardrobe", "Bed", "Sofa", "Cabinet", "Mirror", "Gadgets", "Other"]; // v308: Gadgets added
   // v294: the extra detail each product type needs (stored in the product's "capacity" field): [emoji, label, placeholder, quick choices]
   const TYPE_SPECS = {
     "Shoe Shelf": ["👟", "Capacity", "36 pairs", ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]],
@@ -99,7 +99,8 @@ function register(app, ctx) {
     "Bed": ["🛏", "Mattress", "160*200 cm", ["90*190 cm", "120*200 cm", "140*200 cm", "160*200 cm", "180*200 cm"]],
     "Sofa": ["🛋", "Seats", "3 seater", ["1 seater", "2 seater", "3 seater", "4 seater", "5 seater", "L-shape"]],
     "Cabinet": ["🚪", "Doors", "2 doors", ["1 door", "2 doors", "3 doors", "4 doors"]],
-    "Mirror": ["🪞", "Frame", "Gold frame", ["Gold frame", "Black frame", "Wood frame", "Frameless"]]
+    "Mirror": ["🪞", "Frame", "Gold frame", ["Gold frame", "Black frame", "Wood frame", "Frameless"]],
+    "Gadgets": ["🔌", "Detail", "e.g. wireless charger · LED light", []]
   };
   // v295: fixes common spelling mistakes in the product details of the workshop message (handel → handle …); the free-text Note is never changed
   const SPELL = { handel: "handle", handl: "handle", hanlde: "handle", handels: "handles", steal: "steel", stell: "steel", stele: "steel", whit: "white", wite: "white", whight: "white", blak: "black", balck: "black", bleck: "black", brawn: "brown", browm: "brown", gren: "green", grean: "green", gery: "grey", oack: "oak", wallnut: "walnut", walnat: "walnut", glas: "glass", marbel: "marble", marbl: "marble", golde: "gold", gole: "gold", wardrop: "wardrobe", wardrob: "wardrobe", dinning: "dining", cabnet: "cabinet", cabinate: "cabinet", drower: "drawer", drawr: "drawer", drowers: "drawers", drawars: "drawers", mirorr: "mirror", miror: "mirror", woden: "wooden", metel: "metal", lether: "leather", creem: "cream", biege: "beige", begie: "beige", silvar: "silver", bronz: "bronze", copar: "copper", natrual: "natural", tabel: "table", tabl: "table", dors: "doors", seter: "seater", kolor: "color", mateial: "material", materail: "material" };
@@ -112,7 +113,7 @@ function register(app, ctx) {
     handle: ["No handle (push to open)", "Gold bar handle", "Black bar handle", "Silver bar handle", "Knob handle", "Edge / groove pull"],
     capacity: ["12 pairs", "16 pairs", "20 pairs", "24 pairs", "30 pairs", "36 pairs", "48 pairs", "60 pairs"]
   };
-  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
+  const SIZE_HINT = { "Shoe Shelf": "120*35*120", "Console Table": "100*35*80", "Chest Drawer": "80*40*110", "Center Table": "90*60*45", "TV Stand": "160*40*50", "Dining Table": "160*90*75", "Coffee Table": "100*60*45", "Wardrobe": "200*60*220", "Bed": "200*160*100", "Sofa": "220*90*85", "Gadgets": "20*10*5", "Cabinet": "100*40*180", "Mirror": "60*4*160" };
   const presetsView = () => {
     const learned = f => { const seen = new Set(PRESET[f].map(x => x.toLowerCase())), out = []; const add = v => { v = clip(v, 60); if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } }; db.catalog.forEach(c => add(c[f])); allProducts().forEach(p => add(p[f])); return out.slice(0, 40); };
     return { material: [...PRESET.material, ...learned("material")], color: [...PRESET.color, ...learned("color")], handle: [...PRESET.handle, ...learned("handle")], capacity: [...PRESET.capacity, ...learned("capacity")], sizeHint: SIZE_HINT };
