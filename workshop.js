@@ -506,7 +506,7 @@ function register(app, ctx) {
   }
   // v226: workshop "Finished product" → the chosen pieces are posted in the FINISHING group (with a "Finished" button) and get the stage "In finishing"
   async function sendToFinishing(info, pieces, who, key, fin) {
-    const g = fin || sharedGroup("finGroup") || (db.admins[key] || {}).finGroup || null;
+    const g = sharedGroup("finGroup") || fin || (db.admins[key] || {}).finGroup || null; // v312: the CURRENT Finishing group first (an old post must not go to a group chosen long ago)
     if (!g) return { ok: false, error: "First choose the finishing group (Workshop page → Finishing group)." };
     const fb = newBatch({ stage: "finishing", info, pieces: pieces.map(x => ({ id: x.id, code: x.code })), by: who, key: key || "", fin: g });
     let buf = null; try { buf = info.photo ? await R().wsPhotoBuf(info.photo) : null; } catch {}
@@ -687,7 +687,15 @@ function register(app, ctx) {
   router.post("/test", async (req, res) => {
     const kind = req.body?.kind === "sold" ? "sold" : req.body?.kind === "finish" ? "finish" : "work";
     const g = kind === "sold" ? soldGroupOf(req.actor) : kind === "finish" ? finGroupOf(req.actor) : groupOf(req.actor); if (!g) return res.json({ ok: false, error: kind === "sold" ? noSoldGroup : kind === "finish" ? "First choose the finishing group." : noGroup });
-    try { const via = await post(req.actor, g, null, `<b>AMBAR ${kind === "sold" ? "SOLD OUT" : kind === "finish" ? "FINISHING" : "WORKSHOP"} TEST</b>\nThis group receives products from ${esc(clip(req.actor?.name || "the admin", 60))}.`); res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
+    try {
+      const text = `<b>AMBAR ${kind === "sold" ? "SOLD OUT" : kind === "finish" ? "FINISHING" : "WORKSHOP"} TEST</b>\nThis group receives products from ${esc(clip(req.actor?.name || "the admin", 60))}.`;
+      if (kind === "sold") { const via = await post(req.actor, g, null, text); return res.json({ ok: true, message: "✅ Test message posted in " + groupName(g) + " (sent by " + via + ")." }); }
+      // v312: Workshop / Finishing test = the REAL kind of post: the AMBAR bot with the ✅ button, so you can see that every member gets the button
+      let st = ""; try { const me = await tg("getMe", {}); const cm = await tg("getChatMember", { chat_id: chatKey(g), user_id: me.id }); st = cm && cm.status; } catch {}
+      await botPost(g, null, text + "\n\n👇 Every member of this group should see this button:", { inline_keyboard: [[{ text: kind === "finish" ? "✅ Finished" : "✅ Finished product", callback_data: "ws:n:" }]] });
+      const warn = st && st !== "administrator" && st !== "creator" ? " ⚠ The AMBAR bot is only a “" + st + "” there — make it an ADMIN of the group so every member always gets the button." : "";
+      res.json({ ok: true, message: "✅ Test post with the ✅ button sent in " + groupName(g) + " by the AMBAR bot. Ask a normal member (not an admin) if they see the button." + warn });
+    }
     catch (e) { res.json({ ok: false, error: e.message }); }
   });
 
