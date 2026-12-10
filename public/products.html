@@ -138,7 +138,7 @@ const isShoe=p=>p.category==="SHOE SHELF"||/shoe\s*shelf/i.test(p.ptype||"");
 let MINI=false;try{MINI=!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData);}catch{} // v236: ↩ Back buttons are shown in the Telegram mini app
 function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));const ranked=r.some(p=>p.rank!==undefined);return ranked?r.slice().sort((a,b)=>(a.rank===undefined?1e9:a.rank)-(b.rank===undefined?1e9:b.rank)||(TAB==="stock"?(isShoe(b)?1:0)-(isShoe(a)?1:0):0)):(TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r);} // Stock: Shoe Shelf first
 function card(p){const a=ACT[TAB],chk=canAct()?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
-  const btn=canAct()?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
+  const btn=canAct()?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(CAN?'<button class="btn sm sec" data-edit="'+esc(p.id)+'" title="Edit photo and details">✏️ Edit</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):(CAN?'<button class="btn sm sec" data-edit="'+esc(p.id)+'" title="Edit photo and details">✏️ Edit</button>':"");
   const sr=$("q").value.trim()?"":" srow";if(VIEW==="large")return'<div class="bigc'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
   return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
 function render(){
@@ -212,6 +212,7 @@ $("barDel").onclick=()=>removeProducts([...SEL]);
 $("out").addEventListener("change",e=>{const c=e.target;if(c.id==="selAll"){const L=filtered();c.checked?L.forEach(p=>SEL.add(p.id)):L.forEach(p=>SEL.delete(p.id));return render();}if(c.dataset&&c.dataset.sel){c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);bar();}});
 $("out").addEventListener("click",e=>{
   if(e.target.closest("input,label"))return;
+  const ed=e.target.closest("[data-edit]");if(ed){e.stopPropagation();return editProduct(ed.dataset.edit);}
   const x=e.target.closest("[data-del]");if(x){e.stopPropagation();return removeProducts([x.dataset.del]);}
   const bk=e.target.closest("[data-back]");if(bk){e.stopPropagation();return goBack([bk.dataset.back]);}
   const a=e.target.closest("[data-adv]");if(a){e.stopPropagation();return advance([a.dataset.adv]);}
@@ -222,10 +223,47 @@ function detail(id){
   const r=(l,v)=>v?'<div><span>'+l+'</span><b>'+esc(v)+'</b></div>':"";
   open('<div class="hd"><b>'+esc(name(p))+'</b><button class="x" type="button">✕</button></div>'+(p.photo?img(p,"bigimg"):"")+'<div class="tg">'+kind(p)+stagePill(p)+'</div><div class="dl">'+
     r("Product ID",p.code)+r("Model",p.model)+r("Type",p.ptype)+r("Measurement",p.desc)+r("🧱 Material",p.material)+r("🎨 Color",p.color)+r("🔧 Handle",p.handle)+r("👟 Shoe capacity",p.capacity)+r("Category",p.category)+r("📍 Location",p.location)+r("Order",p.orderRef)+r("Priority",p.priority)+r("👤 Sales",p.salesName)+r("Delivery date",p.deliveryDate)+r("Started",p.added)+r("Sent to workshop",p.sent?p.sent.at+" · "+p.sent.by:"")+r("Finished",p.finished)+r("Sold",p.soldInfo?p.soldInfo.at+(p.soldInfo.info?" · "+p.soldInfo.info:""):"")+r("📝 Note",p.note)+'</div>'+
-    (canAct()?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(canBack()?'<button class="btn sec block" id="dBack">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
+    (CAN?'<div class="btns"><button class="btn gold block" id="dEdit">✏️ Edit photo &amp; details</button></div>':"")+(canAct()?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(canBack()?'<button class="btn sec block" id="dBack">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
+  if($("dEdit"))$("dEdit").onclick=()=>{close();editProduct(id);};
   if($("dAdv"))$("dAdv").onclick=()=>{close();advance([id]);};
   if($("dBack"))$("dBack").onclick=()=>{close();goBack([id]);};
   if($("dDel"))$("dDel").onclick=()=>{close();removeProducts([id]);};
+}
+
+// v315: ✏️ Edit photo & details of a product (any tab). The Product ID never changes.
+const PT_LIST=["Shoe Shelf","Console Table","Chest Drawer","Center Table","TV Stand","Dining Table","Mirror","Gadgets"];
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{let w=im.width,h=im.height,m=1280;if(Math.max(w,h)>m){const k=m/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);URL.revokeObjectURL(u);let q=.85,out=c.toDataURL("image/jpeg",q);while(out.length>1.1e6&&q>.4){q-=.1;out=c.toDataURL("image/jpeg",q);}res(out);};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("This photo format is not supported. Choose a JPG or PNG photo."));};im.src=u;});}
+function editProduct(id){
+  const p=list().find(x=>x.id===id);if(!p||!CAN)return;
+  let NEWP="",GONE=false;
+  const f=(k,l,v,ph,extra)=>'<label>'+l+'</label><input type="text" id="e_'+k+'" value="'+esc(v||"")+'" placeholder="'+esc(ph||"")+'" autocomplete="off" '+(extra||"")+'>';
+  const photoBox=()=>{const src=NEWP||(!GONE&&p.photo?"/api/reports-photo/"+esc(p.photo)+".jpg":"");return src?'<img class="bigimg" id="e_img" src="'+src+'" alt="">':'<div class="bigimg" id="e_img" style="display:flex;align-items:center;justify-content:center;font-size:54px;height:160px">🛋</div>';};
+  open('<div class="hd"><b>✏️ Edit '+esc(p.code)+'</b><button class="x" type="button">✕</button></div>'+
+    '<div id="e_ph">'+photoBox()+'</div>'+
+    '<div class="btns" style="margin-top:0"><button class="btn sec sm" id="e_pick" type="button">📷 Change photo</button><button class="btn red sm" id="e_rm" type="button">Remove photo</button></div>'+
+    '<input type="file" id="e_file" accept="image/*" style="display:none">'+
+    '<label>Product ID (cannot be changed)</label><input type="text" value="'+esc(p.code)+'" disabled>'+
+    f("model","Model / name",p.model,"e.g. LUNA")+
+    '<label>Product type</label><input type="text" id="e_ptype" list="e_ptl" value="'+esc(p.ptype||"")+'" autocomplete="off"><datalist id="e_ptl">'+PT_LIST.map(t=>'<option value="'+esc(t)+'">').join("")+'</datalist>'+
+    f("desc","📐 Measurement",p.desc,"e.g. 80x30x120")+
+    f("material","🧱 Material",p.material)+f("color","🎨 Color",p.color)+f("handle","🔧 Handle type",p.handle)+f("capacity","👟 Shoe capacity",p.capacity,"e.g. 12 pairs")+
+    '<label>📝 Note</label><textarea id="e_note" maxlength="300">'+esc(p.note||"")+'</textarea>'+
+    '<div class="msg" id="e_msg"></div><div class="btns"><button class="btn block" id="e_save" type="button">💾 Save changes</button><button class="btn sec block" id="e_cancel" type="button">Cancel</button></div>');
+  const redraw=()=>{$("e_ph").innerHTML=photoBox();};
+  $("e_pick").onclick=()=>$("e_file").click();
+  $("e_file").onchange=async()=>{const fl=$("e_file").files&&$("e_file").files[0];if(!fl)return;try{NEWP=await shrink(fl);GONE=false;redraw();}catch(e){$("e_msg").className="msg bad";$("e_msg").textContent=e.message;}};
+  $("e_rm").onclick=()=>{NEWP="";GONE=true;redraw();};
+  $("e_cancel").onclick=close;
+  $("e_save").onclick=async()=>{
+    if(BUSY)return;const v=k=>$("e_"+k).value;
+    const em=(t)=>{$("e_msg").className="msg bad";$("e_msg").textContent=t;};if(!v("model").trim()&&!v("desc").trim()&&!v("ptype").trim()){em("Write the model or the measurement.");return;}
+    BUSY=true;$("e_save").disabled=true;$("e_save").textContent="Saving…";
+    const body={id,model:v("model"),ptype:v("ptype"),desc:v("desc"),material:v("material"),color:v("color"),handle:v("handle"),capacity:v("capacity"),note:$("e_note").value};
+    if(NEWP)body.photo=NEWP;else if(GONE)body.removePhoto=true;
+    const d=await api("/api/products/edit",body);
+    if(d&&d.ok===false){BUSY=false;$("e_save").disabled=false;$("e_save").textContent="💾 Save changes";em(d.error||"Could not save.");return;}
+    close();apply(d);
+  };
 }
 async function refresh(){const d=await api("/api/products");if(d&&d.ok){D=d;render();}else if(!D)$("out").innerHTML='<div class="card"><div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div></div>';}
 (async()=>{try{const m=await (await fetch("/api/me")).json();if(m&&m.role){CAN=!m.viewer; /* v307: ✅ Finished → Finishing and ✅ Finished → Stock (and the other move buttons) are visible to EVERY member who can open Products; view-only members only look. The server still applies the per-admin rights. */OWNER=!m.viewer&&(m.role==="owner"||m.role==="open"||m.enforced===false);}}catch{}refresh();})();
