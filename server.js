@@ -1692,7 +1692,9 @@ const canTgGroups = a => ["owner", "admin", "open"].includes(a?.role);
 // v202: an assigned admin may also CHANGE the shared groups when the main admin switched "📨 Telegram groups" ON for them (Manage Admins → Section access, default OFF).
 const canEditGroups = a => ["owner", "open"].includes(a?.role) || (a?.role === "admin" && !a.viewer && (a.perms || []).includes("tggroups"));
 const groupsOnly = (req, res, next) => !canTgGroups(req.actor) ? res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 No access." })
-  : (req.method === "GET" || canEditGroups(req.actor)) ? next() : res.status(403).json({ ok: false, code: "TG_GROUPS", error: "🔒 The Telegram groups are chosen by the main admin. Ask the main admin to switch “Telegram groups” on for you in Manage Admins." });
+  : (req.method === "GET" || canEditGroups(req.actor)) ? next()
+  : (canRequestGroups(req.actor) && /^\/(set|clear|dialogs|topics|resolve|reject)$/.test(req.path)) ? next() // v306: other admins can look, choose and REQUEST a change (the main admin confirms it)
+  : res.status(403).json({ ok: false, code: "TG_GROUPS", error: canRequestGroups(req.actor) ? "🔒 This one is only for the main admin (test message / new topic)." : "🔒 View-only admins cannot change the Telegram groups." });
 const primaryOnly = (req, res, next) => canAdminSettings(req.actor) ? next() : res.status(403).json({ ok: false, code: "ADMIN_SETTINGS", error: "🔒 Admin settings are only for the main admin." });
 // ── v120 SECTION ACCESS: the main admin chooses which sections each assigned admin may open ──
 // Existing admins (no list saved yet) keep what they had before: everything except Reports.
@@ -1963,7 +1965,7 @@ const NOTIFY_GROUPS_FILE = path.join(__dirname, "data", "notify-groups.json");
 // v195: notifyGroups.order / .rate = the MAIN admin's groups (also the fallback); notifyGroups.byAdmin[telegramId] = { order, rate } = an assigned admin's OWN groups.
 // v232: notifyGroups.paid / .decision = two DEDICATED group topics (each its own unique spot): "💰 Paid in full" notices and "✅ Confirmed / ❌ Rejected" notices.
 //       They are posted ONLY from a connected admin's own Telegram account (user session) — never by the bot.
-let notifyGroups = { order: null, rate: null, paid: null, decision: null, byAdmin: {} };
+let notifyGroups = { order: null, rate: null, paid: null, decision: null, byAdmin: {}, pending: [] }; // v306: pending = group changes asked by other admins, waiting for the main admin
 const NOTIFY_KINDS = ["order", "rate", "paid", "decision"];
 const USER_KINDS = ["paid", "decision"]; // kinds that are posted from the admin's own account (each needs its own unique topic)
 const OWN_KINDS = ["rate", ...USER_KINDS]; // v255: the rating group is ALSO posted from the admin's own Telegram account, never by the bot
@@ -1971,7 +1973,12 @@ const groupScope = a => ""; // v201: ONE set of groups for everybody — the one
 const groupsOf = a => { const k = groupScope(a); return k ? (notifyGroups.byAdmin[k] || { order: null, rate: null }) : notifyGroups; };
 // which group an order's message goes to: the group of the admin who created the order, else the main admin's group
 const groupFor = (order, kind) => notifyGroups[kind] || null; // v201: always the main admin's group
-const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, paid: g.paid || null, decision: g.decision || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), paidName: groupLabel(g.paid), decisionName: groupLabel(g.decision), scope: "main", canEdit: canEditGroups(a) }; };
+// v306: EVERY admin sees the group buttons. Main admins (and admins switched on for it) change them at once; any other admin sends a REQUEST that waits for the main admin's confirmation.
+const isMainGroups = a => ["owner", "open"].includes(a?.role);
+const canRequestGroups = a => a?.role === "admin" && !a.viewer && !canEditGroups(a);
+const pendingOf = x => ({ id: x.id, kind: x.kind, action: x.action, label: x.label || "", by: x.by?.name || "Admin", byId: x.by?.telegramId || "", at: x.at || "" });
+const pendingFor = a => (notifyGroups.pending || []).filter(x => isMainGroups(a) || (a?.telegramId && String(x.by?.telegramId) === String(a.telegramId))).map(pendingOf);
+const groupsReply = a => { const g = groupsOf(a); return { order: g.order || null, rate: g.rate || null, paid: g.paid || null, decision: g.decision || null, orderName: groupLabel(g.order), rateName: groupLabel(g.rate), paidName: groupLabel(g.paid), decisionName: groupLabel(g.decision), scope: "main", canEdit: canEditGroups(a), isMain: isMainGroups(a), canRequest: canRequestGroups(a), pending: pendingFor(a) }; };
 function parseGroupRef(x) {
   let t = String(x || "").trim(); if (!t) return null;
   t = t.replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, "");
@@ -1997,7 +2004,7 @@ async function loadNotifyGroups() {
   let v = null;
   if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "notify_groups").maybeSingle(); if (data?.value && typeof data.value === "object") v = data.value; } catch {} }
   if (!v) { try { v = JSON.parse(fs.readFileSync(NOTIFY_GROUPS_FILE, "utf8")); } catch {} }
-  notifyGroups = { order: cleanNotifyGroup(v?.order), rate: cleanNotifyGroup(v?.rate), paid: cleanNotifyGroup(v?.paid), decision: cleanNotifyGroup(v?.decision), byAdmin: {} };
+  notifyGroups = { order: cleanNotifyGroup(v?.order), rate: cleanNotifyGroup(v?.rate), paid: cleanNotifyGroup(v?.paid), decision: cleanNotifyGroup(v?.decision), byAdmin: {}, pending: (Array.isArray(v?.pending) ? v.pending : []).filter(x => x && x.id && NOTIFY_KINDS.includes(x.kind)).slice(0, 60) };
   for (const [id, g] of Object.entries(v?.byAdmin || {})) { const o = cleanNotifyGroup(g?.order), r = cleanNotifyGroup(g?.rate); if (/^\d+$/.test(id) && (o || r)) notifyGroups.byAdmin[id] = { order: o, rate: r }; }
 }
 async function saveNotifyGroups() {
@@ -2526,32 +2533,71 @@ function telegramLoginError(error) {
 const KIND_NAMES = { order: "Order confirmation", rate: "Rating", paid: "Paid in full", decision: "Confirmed / Rejected" };
 app.use("/api/notify-groups", requireAccess, groupsOnly);
 app.get("/api/notify-groups", (req, res) => res.json({ ok: true, ...groupsReply(req.actor) }));
-app.post("/api/notify-groups/set", async (req, res) => {
-  const kind = String(req.body?.kind || ""); if (!NOTIFY_KINDS.includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
-  const pick = req.body?.group && typeof req.body.group === "object" ? req.body.group : null;
-  const pl = parseGroupRef(pick ? pick.chat : req.body?.link); if (!pl) return res.json({ ok: false, error: "Choose a group, or paste the group link, @username or the group id (-100…)." });
-  const typed = pick ? Number(pick.topic) : Number(String(req.body?.topic || "").replace(/\D/g, "")); // optional forum topic
+// v306: validates a chosen group/topic and returns { saved } or { error }. lenient = another admin's REQUEST (their own Telegram account is not required; the main admin's account checks it when confirming).
+async function buildGroupSave(actor, kind, body, lenient) {
+  const pick = body?.group && typeof body.group === "object" ? body.group : null;
+  const pl = parseGroupRef(pick ? pick.chat : body?.link); if (!pl) return { error: "Choose a group, or paste the group link, @username or the group id (-100…)." };
+  const typed = pick ? Number(pick.topic) : Number(String(body?.topic || "").replace(/\D/g, "")); // optional forum topic
   const topic = typed > 1 ? typed : (pl.nums.length ? pl.nums[0] : 0);
   let title = "";
   if (OWN_KINDS.includes(kind)) { // v232: own-account topics — checked with the admin's own Telegram account, the bot is not needed
-    const acc = tgAccountOfActor(req.actor);
-    if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Connect it first (Settings → Connect my Telegram, QR): this topic is posted from your account, never by the bot." });
-    try { const t = await tgTopicsOf(acc, pl.chat); title = t.title; if (/^-?\d+$/.test(pl.chat) === false) { const ent = await userEntity(acc, { chat: pl.chat }); pl.chat = "-100" + String(ent.id).replace(/^-100/, ""); }
-      if (kind !== "rate" && t.forum && !(topic > 1)) return res.json({ ok: false, error: "This group has topics. Choose a topic (or create a new one) so this notice has its own unique topic." });
-      if (t.forum && topic > 1 && !t.topics.some(x => x.id === topic)) return res.json({ ok: false, error: "That topic does not exist in this group. Choose the topic again." });
-    } catch (e) { return res.json({ ok: false, error: userGroupError(e) }); }
+    const acc = tgAccountOfActor(actor);
+    if (!acc?.ready) {
+      if (!lenient) return { error: "Your own Telegram account is not connected. Connect it first (Settings → Connect my Telegram, QR): this topic is posted from your account, never by the bot." };
+      title = String(pick?.title || "").slice(0, 80); // request only: checked later with the main admin's account
+    } else {
+      try { const t = await tgTopicsOf(acc, pl.chat); title = t.title; if (/^-?\d+$/.test(pl.chat) === false) { const ent = await userEntity(acc, { chat: pl.chat }); pl.chat = "-100" + String(ent.id).replace(/^-100/, ""); }
+        if (kind !== "rate" && t.forum && !(topic > 1)) return { error: "This group has topics. Choose a topic (or create a new one) so this notice has its own unique topic." };
+        if (t.forum && topic > 1 && !t.topics.some(x => x.id === topic)) return { error: "That topic does not exist in this group. Choose the topic again." };
+      } catch (e) { return { error: userGroupError(e) }; }
+    }
   } else {
-    try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return res.json({ ok: false, error: groupError(e) }); }
+    try { const c = await telegram("getChat", { chat_id: /^-?\d+$/.test(pl.chat) ? pl.chat : "@" + pl.chat }); title = String(c?.title || ""); if (c?.id) pl.chat = String(c.id); } catch (e) { return { error: groupError(e) }; }
   }
-  const scope = groupScope(req.actor), saved = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle, by: OWN_KINDS.includes(kind) ? req.actor?.telegramId : "" });
+  const saved = cleanNotifyGroup({ chat: pl.chat, title, topic, topicTitle: pick?.topicTitle, by: OWN_KINDS.includes(kind) ? actor?.telegramId : "" });
   if (USER_KINDS.includes(kind)) { // v232: every dedicated topic must be UNIQUE — never the same group topic as another assigned notice
     const clash = NOTIFY_KINDS.filter(k => k !== kind && notifyGroups[k] && groupKey(notifyGroups[k]) === groupKey(saved) && Number(notifyGroups[k].topic || 0) === Number(saved.topic || 0))[0];
-    if (clash) return res.json({ ok: false, error: `This topic is already used for ${KIND_NAMES[clash]}. Choose a different topic — each notice has its own unique topic.` });
+    if (clash) return { error: `This topic is already used for ${KIND_NAMES[clash]}. Choose a different topic — each notice has its own unique topic.` };
   }
-  if (scope) { notifyGroups.byAdmin[scope] = { ...(notifyGroups.byAdmin[scope] || { order: null, rate: null }), [kind]: saved }; } else notifyGroups[kind] = saved;
+  return { saved };
+}
+const applyGroupSave = async (actor, kind, saved) => { const scope = groupScope(actor); if (scope) { notifyGroups.byAdmin[scope] = { ...(notifyGroups.byAdmin[scope] || { order: null, rate: null }), [kind]: saved }; } else notifyGroups[kind] = saved; await saveNotifyGroups(); };
+const applyGroupClear = async (actor, kind) => { const scope = groupScope(actor); if (scope) { if (notifyGroups.byAdmin[scope]) notifyGroups.byAdmin[scope][kind] = null; } else notifyGroups[kind] = null; await saveNotifyGroups(); };
+const addGroupRequest = async (req, kind, action, body, label) => {
+  notifyGroups.pending = (notifyGroups.pending || []).filter(x => !(x.kind === kind && String(x.by?.telegramId) === String(req.actor?.telegramId)));
+  notifyGroups.pending.push({ id: "gr" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, action, body, label: String(label || "").slice(0, 160), by: { name: String(req.actor?.name || "Admin").slice(0, 60), telegramId: String(req.actor?.telegramId || "") }, at: new Date().toISOString() });
   await saveNotifyGroups();
-  sheets.log(KIND_NAMES[kind] + " group set", groupLabel(saved), identify(req).name || "Owner");
-  res.json({ ok: true, ...groupsReply(req.actor), message: `✅ ${KIND_NAMES[kind]} ${USER_KINDS.includes(kind) ? "topic" : "group"} saved: ${groupLabel(saved)}` });
+};
+app.post("/api/notify-groups/set", async (req, res) => {
+  const kind = String(req.body?.kind || ""); if (!NOTIFY_KINDS.includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
+  const direct = canEditGroups(req.actor);
+  const r = await buildGroupSave(req.actor, kind, req.body, !direct); if (r.error) return res.json({ ok: false, error: r.error });
+  if (!direct) { // v306: another admin → a request for the main admin
+    const pick = req.body?.group && typeof req.body.group === "object" ? req.body.group : null;
+    await addGroupRequest(req, kind, "set", pick ? { group: { chat: pick.chat, title: pick.title, topic: pick.topic, topicTitle: pick.topicTitle } } : { link: req.body?.link, topic: req.body?.topic }, groupLabel(r.saved));
+    sheets.log(KIND_NAMES[kind] + " group requested", groupLabel(r.saved), identify(req).name || "Admin");
+    return res.json({ ok: true, ...groupsReply(req.actor), message: `⏳ Sent to the main admin: ${KIND_NAMES[kind]} ${USER_KINDS.includes(kind) ? "topic" : "group"} → ${groupLabel(r.saved)}. It starts working after the main admin confirms.` });
+  }
+  await applyGroupSave(req.actor, kind, r.saved);
+  sheets.log(KIND_NAMES[kind] + " group set", groupLabel(r.saved), identify(req).name || "Owner");
+  res.json({ ok: true, ...groupsReply(req.actor), message: `✅ ${KIND_NAMES[kind]} ${USER_KINDS.includes(kind) ? "topic" : "group"} saved: ${groupLabel(r.saved)}` });
+});
+// v306: the main admin confirms or rejects a request from another admin
+app.post("/api/notify-groups/approve", async (req, res) => {
+  if (!isMainGroups(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin confirms group changes." });
+  const it = (notifyGroups.pending || []).find(x => x.id === String(req.body?.id || "")); if (!it) return res.json({ ok: false, ...groupsReply(req.actor), error: "This request is already handled." });
+  if (it.action === "clear") await applyGroupClear(req.actor, it.kind);
+  else { const r = await buildGroupSave(req.actor, it.kind, it.body, false); if (r.error) return res.json({ ok: false, ...groupsReply(req.actor), error: r.error }); await applyGroupSave(req.actor, it.kind, r.saved); }
+  notifyGroups.pending = notifyGroups.pending.filter(x => x.id !== it.id); await saveNotifyGroups();
+  sheets.log(KIND_NAMES[it.kind] + " group " + (it.action === "clear" ? "removal" : "change") + " confirmed", it.label, identify(req).name || "Owner");
+  res.json({ ok: true, ...groupsReply(req.actor), message: `✅ Confirmed: ${KIND_NAMES[it.kind]} (${it.by}).` });
+});
+app.post("/api/notify-groups/reject", async (req, res) => {
+  const it = (notifyGroups.pending || []).find(x => x.id === String(req.body?.id || ""));
+  const mine = it && req.actor?.telegramId && String(it.by?.telegramId) === String(req.actor.telegramId);
+  if (!isMainGroups(req.actor) && !mine) return res.status(403).json({ ok: false, error: "🔒 Only the main admin rejects requests." });
+  if (it) { notifyGroups.pending = notifyGroups.pending.filter(x => x.id !== it.id); await saveNotifyGroups(); }
+  res.json({ ok: true, ...groupsReply(req.actor), message: it ? (mine && !isMainGroups(req.actor) ? "Your request was cancelled." : `Rejected: ${KIND_NAMES[it.kind]} (${it.by}).`) : "This request is already handled." });
 });
 // v193e: the same group picker as the Workshop page — "Choose from my groups" / topics / paste a link (uses the admin's own connected Telegram account)
 function tgAccountOfActor(actor) { try { return accountFor(actor); } catch { return null; } }
@@ -2656,6 +2702,10 @@ app.get("/api/notify-groups/status", async (req, res) => {
 });
 app.post("/api/notify-groups/clear", async (req, res) => {
   const kind = String(req.body?.kind || ""); if (!NOTIFY_KINDS.includes(kind)) return res.status(400).json({ ok: false, error: "Unknown group." });
+  if (!canEditGroups(req.actor)) { // v306: another admin → asks the main admin to remove it
+    await addGroupRequest(req, kind, "clear", {}, "Remove: " + (groupLabel(notifyGroups[kind]) || "—"));
+    return res.json({ ok: true, ...groupsReply(req.actor), message: "⏳ Sent to the main admin: remove this assignment. It changes after the main admin confirms." });
+  }
   const scope = groupScope(req.actor);
   if (scope) { if (notifyGroups.byAdmin[scope]) notifyGroups.byAdmin[scope][kind] = null; } else notifyGroups[kind] = null;
   await saveNotifyGroups();
