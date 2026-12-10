@@ -1,3 +1,68 @@
+## v314 — Reply "done" to a Workshop / Finishing post to finish it (any member, no button needed)
+- Under the product ID every Workshop and Finishing post now says **↩️ Reply “done” to this post to mark it finished**. Any member of the group replies **done** (also finished · ✅ · ተጠናቀቀ) to the post → the post is finished (Workshop → Finishing, Finishing → In Stock), the group post is updated and the bot answers under the reply. It finishes ALL waiting pieces of that post. Works even when a member's Telegram shows neither the ✅ button nor the tap link.
+- The ✅ button and the tap link stay.
+- Files: `workshop.js`, `server.js`.
+
+
+## v313 — Workshop / Finishing posts: a tap-link under every post for members who do not see the ✅ button
+- Every Workshop and Finishing post now ends with **👉 Tap here if the ✅ button is not shown**. Any member taps it, the AMBAR bot opens, Start is pressed, and the post is finished (Workshop → Finishing, Finishing → In Stock) and its message in the group is updated. It finishes ALL waiting pieces of that post. The link is plain text, so it is visible to everyone.
+- The ✅ button stays as it was. The post's message id is now saved so the group message can be updated.
+- Files: `workshop.js`, `server.js`.
+
+
+## v312 — Finishing group: current group always used · real button test
+- A product sent to Finishing now goes to the **CURRENT Finishing group** chosen on the Workshop page. Before, a post could still go to the Finishing group saved with the order at the time (an old choice), where members did not have the bot or the button.
+- **▶ Test** for the Workshop and Finishing groups now posts the real thing: a message from the AMBAR bot with the ✅ button, and warns when the bot is not an admin of that group. Ask a non-admin member to confirm they see it.
+- File: `workshop.js`.
+
+
+## v311 — Workshop / Finishing posts: back to the old ✅ button on the card
+- The Workshop and Finishing group posts are again posted by the AMBAR bot with the **✅ Finished product** / **✅ Finished** button on the card itself (as before v309). Every member of the group sees it and can press it; nothing limits it to admins. The bot must be in the group (best: admin).
+- Kept from v309/v310: members can press from the Products page, a failed press is always answered, and hold-and-move for materials.
+
+
+## v310 — Material: hold & move a material to a new place · the Google Sheet follows
+- On the **Material** page, hold a material (⠿) for a moment and drag it to a new place — inside its table or into the other table (an empty table shows a drop spot). Works with a finger and a mouse; not while a search is typed.
+- The new order is saved on the server and the **Google Sheet backup is refreshed** (the Material tables in the sheet use the same order). Reports and the Telegram material lists show the same order.
+- Who can: the main admin and every admin who has ✏️ Edit in Material (it never changes any quantity, so it needs no confirmation).
+- Files: `material.js` (new `/api/material/arrange`), `public/material.html`.
+
+
+## v309 — 🔴 Finished buttons: red, for every member, never dead
+- The Telegram buttons in the **Workshop** and **Finishing** groups are now **🔴 Finished product** and **🔴 Finished** (red button; older Telegram versions show the red circle). Every member of the group can press them, exactly as before; the piece picker (☑️ / Select all / ✅ Done / ↩ Back) is unchanged.
+- If a press fails for any reason, Telegram now always answers ("Something went wrong. Press the button again.") instead of looking dead.
+- **Products page:** the ✅ Finished → Finishing (Workshop tab) and ✅ Finished → Stock (Finishing tab) buttons, with select-all, now work for **every member who can open Products, also view-only members**, and no longer depend on the per-admin "Move Workshop → Stock" right. Back, Sold, Restock and Delete keep their rights.
+- **Topic groups:** the product card is posted from the admin's **own Telegram account** (never the bot), and the AMBAR bot adds a short message with the **🔴 Finished** button **right under it, in the same topic**, so every member sees it. If the own account is not connected, the bot posts the card with the button on it. The button message updates (waiting / finished) when pieces are finished. The bot must be a member (best: admin) of the group.
+- Files: `workshop.js`, `server.js`, `public/products.html`.
+
+
+## v308 — Workshop: product type "Gadgets"
+- **Gadgets** is now a product type in Workshop → Standard / Custom (between Mirror and Other). It has its own Product ID prefix (**GD1A, GD2A …**), a free **Detail** field, and its products go to the **GADGETS** category in Reports.
+- Files: `workshop.js`, `reports.js`.
+
+## v307 — Products: the Finished buttons are visible to every member
+- On **Products**, the **✅ Finished → Finishing** button (Workshop tab) and the **✅ Finished → Stock** button (Finishing tab), with select-all / bulk and ↩ Back, were hidden from members who did not have the Workshop or Reports section. They now show for **every member who can open Products** (view-only members still only look). The main admin's per-admin rights (Manage Admins) are still applied when a button is pressed.
+- The ✅ Finished buttons on the Telegram posts in the Workshop / Finishing groups were already pressable by every group member (unchanged).
+- File: `public/products.html`.
+
+## v306 — Telegram Groups: visible to every admin, changes wait for the main admin
+- The **Telegram Groups** section on Home (Order confirmation · Customer rating · Paid in full topic · Confirmed / Rejected topic) is now shown to **every admin**.
+- **Main admin** (and an admin switched on in Manage Admins → Telegram groups): changes work at once, as before. They also see **🔔 Waiting for your confirmation** with ✅ Confirm / ✖ Reject.
+- **Any other admin**: opens the page, chooses a group / topic (or pastes a link) and presses **📨 Send to the main admin** (or **Ask to remove**). Nothing changes until the main admin confirms; the requester sees the request under **🕓 Waiting for the main admin** and can cancel it. Home shows "🔔 N waiting…".
+- Paid / Confirmed-Rejected / Rating topics are posted from the **confirming main admin's own Telegram account** (never the bot), so that account must be connected when confirming.
+- Send test and Create new topic stay main-admin only. View-only admins can look only.
+- Files: `server.js`, `public/groups.html`, `public/home.html`.
+
+## v305 — Workshop: choose the photo when you order
+- When a saved model has **several photos**, the ➕ Prepare / ✏️ Edit sheet now shows them all under the product: tap the one you want (✓ marks it). The big picture on top follows your choice, the Review screen shows it, and **that photo** goes to the workshop group and onto the created products. One photo only = nothing changes. If you don't choose, the main (first) photo is used.
+- Files: `public/workshop.html`, `workshop.js`.
+
+## v304 — Home: floating 📷 Scan QR symbol
+- Home has a round **📷 Scan QR** symbol (symbol only, no text) for the main admin (same people who see QR Labels). Tap = the same scan as **QR Labels → Scan QR** (Telegram scanner → camera → paste link).
+- The scanned label opens in a **popup** (same information and 💰 Mark as SOLD as the QR Labels page). ✕ or tapping outside closes it; "Scan another" scans again.
+- **Drag it anywhere** with your finger; the place is remembered on that phone. Dragging it does not trigger the page's swipe between tabs.
+- Files: `public/home.html`, `public/qrlabels.html`.
+
 ## v303c — Order Google Sheet: the newest order is always on top
 - The month tab is now re-sorted **after every save** (new order or update), newest first by Created At, and by ID when two orders share the same second. A tab that was sorted by hand fixes itself at the next update; Start New Month also sorts the tab.
 - **Update the Google Sheet script** (paste the new `google-sheet-script.gs` → Deploy → Manage deployments → ✏ → New version → Deploy). Script version is now **v95**.
