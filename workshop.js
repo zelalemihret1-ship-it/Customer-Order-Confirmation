@@ -177,10 +177,10 @@ function register(app, ctx) {
     const topic = g.topic > 1 ? g.topic : 0;
     if (buf) {
       const build = () => { const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic)); fd.append("caption", caption); fd.append("parse_mode", "HTML"); if (markup) fd.append("reply_markup", JSON.stringify(markup)); fd.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return fd; };
-      try { await ctx.tgApi.sendForm("sendPhoto", build); return; }
+      try { return await ctx.tgApi.sendForm("sendPhoto", build); }
       catch (e) { if (!/IMAGE_PROCESS_FAILED|PHOTO_INVALID|wrong file|image/i.test(String(e.message))) throw e; }
     }
-    await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
+    return await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), text: caption.slice(0, 4000), parse_mode: "HTML", ...(markup ? { reply_markup: markup } : {}) });
   }
   async function userPost(acc, g, buf, caption) {
     const entity = await resolveTarget(acc, g);
@@ -407,7 +407,7 @@ function register(app, ctx) {
       i.material ? "🧱 " + bd("Material:") + " " + esc(fixSpell(clip(i.material, 60))) : false, i.color ? "🎨 " + bd("Color:") + " " + esc(fixSpell(clip(i.color, 40))) : false, i.handle ? "🔧 " + bd("Handle:") + " " + esc(fixSpell(clip(i.handle, 60))) : false, i.capacity ? specLab(i.ptype) + " " + esc(fixSpell(clip(i.capacity, 40))) : false, // v296: label bold, value plain
       i.note ? "" : false, i.note ? "📝 " + esc(clip(i.note, 300)) : false,
       stat.length ? "----------------------------------------" : false, ...stat,
-      "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
+      "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false, linkLine(b)], 1020);
   }
   // v309: the product card is posted from the admin's OWN Telegram account; the AMBAR bot adds the 🔴 button message right under it (same topic, as a reply) so EVERY member sees and can press it.
   // If the account is not connected or cannot post, the bot posts the card with the button on it (as before).
@@ -421,7 +421,15 @@ function register(app, ctx) {
       wait.length ? "Press when finished 👇" : false], 900);
   }
   // v311: back to the OLD way: the AMBAR bot posts the card WITH the ✅ button on it, so every member of the group sees it and can press it.
-  async function postBatch(g, buf, b, actor) { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+  // v313: a tappable LINK under every post as a second way to press ✅ (opens the AMBAR bot; it finishes the post for ANY member and updates the post). Works even when a member's Telegram does not show the inline button.
+  let botUser = "";
+  async function ensureBotUser() { if (botUser) return; try { const me = await tg("getMe", {}); botUser = String(me?.username || ""); } catch {} }
+  const linkLine = b => botUser && pendingIdx(b).length ? '👉 <a href="https://t.me/' + botUser + "?start=" + (b.stage === "finishing" ? "wd" : "wf") + "_" + b.id + '">Tap here if the ✅ button is not shown</a>' : false;
+  async function postBatch(g, buf, b, actor) {
+    await ensureBotUser();
+    const r = await botPost(g, buf, batchCaption(b), kbMain(b));
+    if (r && r.message_id) { b.chat = r.chat && r.chat.id; b.mid = r.message_id; b.photo = !!r.photo; persist(); }
+  }
   const kbMain = b => {
     const n = pendingIdx(b).length;
     if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to Finishing", callback_data: "ws:n:" }]] };
@@ -542,6 +550,21 @@ function register(app, ctx) {
     await editBatchMsg(cb, b, true);
     if (!ok) await answer(err || "Could not finish.", true); else await answer("✅ " + ok + " piece" + (ok === 1 ? "" : "s") + " finished — now in Stock" + (err ? " (some failed: " + err + ")" : ""));
     return true;
+  }
+  async function handleStartLink(msg) {
+    const m = /^\/start(?:@\w+)?\s+w([fd])_([0-9a-f]{6,32})\s*$/i.exec(String(msg?.text || "").trim()); if (!m) return false;
+    const reply = t => tg("sendMessage", { chat_id: msg.chat.id, text: t, parse_mode: "HTML" }).catch(() => {});
+    const b = db.batches[m[2]], who = clip([msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") || msg.from?.username || "Workshop", 60);
+    if (!b) { await reply("This post was not found any more. Use the ✅ button on the post."); return true; }
+    if ((m[1].toLowerCase() === "d") !== (b.stage === "finishing")) { await reply("This link is old. Use the newest post."); return true; }
+    const run = cbChain.then(async () => {
+      syncBatch(b); const pend = pendingIdx(b);
+      if (!pend.length) { await reply("✔ Everything in this post is already done."); return; }
+      let note = "";
+      await completeBatch({ id: "", from: msg.from, message: b.mid && b.chat ? { chat: { id: b.chat }, message_id: b.mid, photo: b.photo ? [{}] : undefined } : null }, b, pend, who, async t => { note = String(t || ""); });
+      await reply(note || "Done.");
+    }).catch(async e => { console.warn("Workshop link:", e && e.message); await reply("Something went wrong. Try again."); });
+    cbChain = run.catch(() => {}); await run; return true;
   }
   async function handleCallbackNow(cb) {
     const m = /^ws:([fdntakx]):([0-9a-f]{6,32})?(?::(\d{1,3}))?$/.exec(String(cb?.data || "")); if (!m) return false;
@@ -962,6 +985,6 @@ function register(app, ctx) {
   async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
   // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
   const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
-  return { load, handleCallback, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
+  return { load, handleCallback, handleStartLink, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
