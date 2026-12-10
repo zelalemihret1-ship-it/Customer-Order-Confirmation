@@ -231,7 +231,7 @@ function reviewSheet(){
     '<div class="hint keep" id="rvSub">'+sub()+'<br>Check the measurements and quantities. Nothing is sent until you press <b>Send all</b>.</div>'+
     DRAFT.map((e,i)=>{const c=catOf(e.id),std=c.kind!=="custom",det=[c.ptype,std&&e.material&&"🧱 "+e.material,std&&e.color&&"🎨 "+e.color,std&&e.handle&&"🔧 "+e.handle].filter(Boolean).join(" · ");
       const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]);
-      return '<div class="card" style="box-shadow:none;padding:10px 12px;margin:8px 0"><div class="pv" style="margin:0 0 4px">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(det)+'</div></div></div>'+
+      return '<div class="card" style="box-shadow:none;padding:10px 12px;margin:8px 0"><div class="pv" style="margin:0 0 4px">'+((e.photo||c.photo)?'<img src="/api/reports-photo/'+esc(e.photo||c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(det)+'</div></div></div>'+
        e.items.map((r,j)=>'<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span>📏</span><input type="text" class="rvS" data-i="'+i+'" data-j="'+j+'" value="'+esc(r.size)+'" placeholder="120*35*120" style="flex:1;min-width:0"'+(sz.includes(r.size)?" readonly":"")+'><input type="number" class="rvQ" data-i="'+i+'" data-j="'+j+'" value="'+(r.qty||0)+'" min="0" max="20" inputmode="numeric" style="width:78px" title="Quantity"></div><div class="rvId" data-i="'+i+'" data-j="'+j+'" style="margin:3px 0 0 26px;font-size:12.5px;line-height:1.5;word-break:break-word;color:#0f3d30"></div>').join("")+
        (e.note?'<div class="hint keep" style="margin:6px 0 0">📝 '+esc(e.note)+'</div>':'')+
        '<details class="rvDet" data-i="'+i+'" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;font-size:13px;color:#17604b">👁 See the workshop message</summary><div class="rvPrev" data-i="'+i+'"></div></details>'+
@@ -281,8 +281,11 @@ function orderSheet(id,idx){
   if(!S.group){say("First choose the workshop group.","bad");return;}
   
   const sz=(c.sizes&&c.sizes.length)?c.sizes:(c.size?[c.size]:[]),std=c.kind!=="custom";
+  const phs=(c.photos&&c.photos.length?c.photos:(c.photo?[c.photo]:[])); // v305: several photos → choose the one for this order
+  let selPh=(E&&E.photo&&phs.includes(E.photo))?E.photo:(c.photo&&phs.includes(c.photo)?c.photo:(phs[0]||""));
   open('<div class="hd"><b>'+(E?"✏️ Edit prepared product":"➕ Prepare for the workshop")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
-   '<div class="pv">'+(c.photo?'<img src="/api/reports-photo/'+esc(c.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
+   '<div class="pv"><span id="oPv">'+(selPh?'<img src="/api/reports-photo/'+esc(selPh)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'</span><div><b>'+esc(c.model)+'</b><div class="hint keep" style="margin:3px 0 0">'+esc(cMeta(c))+'</div></div></div>'+
+   (phs.length>1?'<label>📸 Choose the photo for this order <em style="font-weight:500;color:var(--muted)">· tap the one you want</em></label><div id="oPh" style="display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px">'+phs.map(x=>'<button type="button" data-ph="'+esc(x)+'" style="flex:none;padding:0;border:3px solid transparent;border-radius:14px;background:none;position:relative;cursor:pointer"><img src="/api/reports-photo/'+esc(x)+'.jpg" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:11px;display:block"><b class="ck" style="display:none;position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#17604b;color:#fff;font-size:13px;line-height:22px;text-align:center">✓</b></button>').join("")+'</div>':'')+
    '<label>Measurements — tick ☑ Send, set capacity and quantity <em style="font-weight:500;color:var(--muted)">· hold ⠿ and move to arrange</em></label><div id="oRows"></div><datalist id="capList">'+((specOf(c.ptype)||[0,0,0,[]])[3]||[]).map(x=>'<option value="'+esc(x)+'">').join("")+'</datalist>'+
    '<div class="btns" style="margin-top:6px"><button class="btn sm sec" id="oAddRow" type="button">➕ Another measurement</button></div>'+
    '<div class="hint keep" id="oIds" style="margin:8px 0 0"></div>'+
@@ -292,6 +295,8 @@ function orderSheet(id,idx){
    '<div class="hint keep" style="margin-top:8px">Nothing is sent yet. This product joins your <b>prepared list</b>; you can add more products, then <b>Review &amp; send</b> them all together.</div>'+
    '<div class="btns"><button class="btn block" id="oGo" type="button">'+(E?"💾 Save changes":"➕ Add to list")+'</button></div>');
   if(std){wireChoice("oMaterial");wireChoice("oColor");wireChoice("oHandle");}
+  const paintPh=()=>{const b=$("oPh");if(b)b.querySelectorAll("[data-ph]").forEach(x=>{const on=x.dataset.ph===selPh;x.style.borderColor=on?"#17604b":"transparent";x.querySelector(".ck").style.display=on?"block":"none";});const pv=$("oPv");if(pv)pv.innerHTML=selPh?'<img src="/api/reports-photo/'+esc(selPh)+'.jpg" alt="">':'<div class="ph0">🛋</div>';};
+  if($("oPh")){$("oPh").querySelectorAll("[data-ph]").forEach(x=>x.onclick=()=>{selPh=x.dataset.ph;paintPh();});paintPh();}
   const rows=$("oRows");
   const SPc=specOf(c.ptype),shoeC=!!SPc;
   // v291: each measurement is one tidy card — ☑ send checkbox + measurement on top; the type's extra detail (👟 capacity, 🪑 seats, 🗄 drawers …) and quantity below, with labels
@@ -322,7 +327,7 @@ function orderSheet(id,idx){
     const items=[...rows.children].map(r=>({size:r.querySelector(".oS").value.trim(),qty:parseInt(r.querySelector(".oQ").value,10)||0,capacity:r.querySelector(".oC")?r.querySelector(".oC").value.trim():""})).filter(x=>x.qty>0);
     if(!items.length){fm("Type a quantity for at least one measurement.","bad");return;}
     if(items.some(x=>!x.size)){fm("Type the measurement.","bad");return;}
-    const entry={id,items,note:$("oNote").value.trim(),...(std?{material:choiceVal("oMaterial"),color:choiceVal("oColor"),handle:choiceVal("oHandle")}:{material:"",color:"",handle:""})};
+    const entry={id,items,photo:selPh,note:$("oNote").value.trim(),...(std?{material:choiceVal("oMaterial"),color:choiceVal("oColor"),handle:choiceVal("oHandle")}:{material:"",color:"",handle:""})};
     if(E)DRAFT[idx]=entry;else DRAFT.push(entry);
     saveDraft();
     if(E){reviewSheet();return;}
