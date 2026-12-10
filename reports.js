@@ -47,8 +47,21 @@ function register(app, ctx) {
   const who = req => clip(req.actor?.name || "Main admin", 60);
 
   // ── storage (file + Supabase, restored on every start) ──────────────────────────────────────
+  // v322 WORKFLOW LEDGER: every product that was in the app during the CURRENT Ethiopian month is remembered here (light copy: no photo, no history).
+  // If it is deleted later in the same month it is still sent to the Google Sheet Workflow tab, so the month's product count never goes DOWN until the month is done.
+  // The ledger starts again by itself when the Ethiopian month changes, and after "Month end · Start from zero".
+  const slimP = p => ({ ...p, photo: "", history: [] });
+  function touchLedger() {
+    try {
+      const m = String(nowEth().d || "").slice(0, 7);
+      if (!db.wfLedger || db.wfLedger.month !== m) db.wfLedger = { month: m, items: {} };
+      for (const p of db.products) db.wfLedger.items[p.id] = slimP(p);
+    } catch {}
+  }
+  const wfGone = () => { touchLedger(); const live = new Set(db.products.map(p => p.id)); return Object.values(db.wfLedger.items).filter(x => !live.has(x.id)); };
+  const forgetLedger = ids => { try { if (db.wfLedger) for (const id of ids) delete db.wfLedger.items[id]; } catch {} };
   let chain = Promise.resolve();
-  const persist = () => (chain = chain.then(async () => {
+  const persist = () => (touchLedger(), chain = chain.then(async () => {
     db.savedAt = new Date().toISOString();
     try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
     if (supabase) { try { await supabase.from("app_settings").upsert({ key: "reports_data", value: db, updated_at: new Date().toISOString() }); } catch {} }
@@ -118,7 +131,7 @@ function register(app, ctx) {
     if (!d.ok) throw new Error(/Unknown action/i.test(String(d.error || "")) ? "The Google script is the OLD version. Paste the new reports-sheet-script.gs in the reports sheet and deploy a New version." : String(d.error || "The Google script refused the request."));
     return d;
   }
-  const snapshot = () => ({ products: db.products, materials: orderedMaterials(), matGroups: groupsOrdered(), log: db.log.slice(0, 3000), app: "AMBAR Furniture mini app", now: nowEth() });
+  const snapshot = () => ({ products: db.products, materials: orderedMaterials(), matGroups: groupsOrdered(), log: db.log.slice(0, 3000), wfGone: wfGone(), app: "AMBAR Furniture mini app", now: nowEth() });
   let backing = false, again = false, againForce = false, timer = null;
   async function backupNow(force = false) { // v320: force = REBUILD the whole Google Sheet (every tab redrawn from the app data)
     if (!cfg.scriptUrl) return { ok: false, error: "The backup sheet is not connected yet." };
@@ -556,7 +569,7 @@ function register(app, ctx) {
   wr.post("/product/delete", (req, res) => {
     const p = findP(req.body?.id);
     if (!p) return fail(res, "Product not found.");
-    db.products = db.products.filter(x => x !== p);
+    touchLedger(); db.products = db.products.filter(x => x !== p); // v322: stays in the Google Sheet Workflow tab until the month is done
     if (typeof workshopDeleteProducts === "function") workshopDeleteProducts([p.id]);
     dropPhoto(p.photo).catch(() => {});
     audit("Report: product deleted", `${p.code} ${lab(p)}`, req.actor);
@@ -813,7 +826,7 @@ function register(app, ctx) {
   }
   function wsRemove(ids) { // roll back products made for a send that failed
     const set = new Set((ids || []).map(String)); const gone = db.products.filter(p => set.has(p.id) && p.status === "workflow");
-    if (!gone.length) return; db.products = db.products.filter(p => !gone.includes(p)); persist(); scheduleBackup();
+    if (!gone.length) return; db.products = db.products.filter(p => !gone.includes(p)); forgetLedger(gone.map(g => g.id)); persist(); scheduleBackup();
     for (const g of gone) dropPhoto(g.photo).catch(() => {});
   }
   function wsSoldOut(id, byName, customer) { // Workshop stock-group button: In Stock → Sold Out
@@ -1042,7 +1055,7 @@ function register(app, ctx) {
     const old = d => !upto || String(d || "").slice(0, 7) <= upto;
     const sold = db.products.filter(p => p.status === "sold" && old(p.sold && p.sold.d)), logOld = db.log.filter(l => old(l.d)), cutOld = db.materialCutRequests.filter(x => x.status !== "pending" && old((x.decidedAt && x.decidedAt.d) || (x.created && x.created.d) || ""));
     const soldSet = new Set(sold), logSet = new Set(logOld), cutSet = new Set(cutOld);
-    db.products = db.products.filter(p => !soldSet.has(p));
+    db.products = db.products.filter(p => !soldSet.has(p)); db.wfLedger = null; // v322: new month → the Workflow ledger starts again
     db.log = db.log.filter(l => !logSet.has(l));
     db.materialCutRequests = db.materialCutRequests.filter(x => !cutSet.has(x));
     db.materialAddRequests = db.materialAddRequests.filter(x => x.status === "pending" || !old((x.decidedAt && x.decidedAt.d) || (x.created && x.created.d) || ""));
@@ -1077,7 +1090,7 @@ function register(app, ctx) {
   const zeroSnapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(ZERO_KEYS.map(k => [k, db[k]]))));
   async function zeroWipe() {
     const n = { products: db.products.length, materials: db.materials.length, movements: db.log.length };
-    db.products = []; db.materials = []; db.log = []; db.matGroups = [MAT_G1, MAT_G2]; db.materialCutRequests = []; db.materialAddRequests = []; db.idCounters = {};
+    db.wfLedger = null; db.products = []; db.materials = []; db.log = []; db.matGroups = [MAT_G1, MAT_G2]; db.materialCutRequests = []; db.materialAddRequests = []; db.idCounters = {};
     await persist(); try { scheduleBackup(1500); } catch {}
     audit("Reports: START FROM ZERO", `${n.products} product(s), ${n.materials} material(s), ${n.movements} movement(s) cleared (backup made first)`, { name: "Main admin" });
     return n;
