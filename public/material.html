@@ -53,6 +53,13 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .mr .qt{font-weight:800;font-size:16px;min-width:64px;text-align:right}.mr .qt small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
 .mr .qt.low{color:var(--bad)}
 .mr .ac{display:flex;gap:6px;flex-wrap:wrap}
+.grip{color:#b3a77f;font-weight:900;letter-spacing:-1px;cursor:grab;margin-right:2px;align-self:center}
+.mr.sortable{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mdrop{text-align:center;color:var(--muted);font-size:13px;padding:16px 10px;border:2px dashed #d9d2bf;border-radius:14px}
+.mghost{position:fixed;z-index:9999;pointer-events:none;margin:0!important;background:#fff;padding:12px 15px;border-radius:12px;transform:scale(1.03);box-shadow:0 16px 36px #00000055;opacity:.96}
+.mdrag{opacity:.25}
+body.dragging{-webkit-user-select:none;user-select:none;overscroll-behavior:contain}
+body.dragging .mlist{outline:2px dashed #cdbf95;outline-offset:4px;border-radius:12px;min-height:46px}
 .cf{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fbfcfd}.cf.wait{border-color:#f0d9a3;background:#fffaf0}
 .cf .t{font-weight:800;font-size:14px;line-height:1.4}.cf .m{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
 .diff{font-size:12.5px;margin-top:6px;line-height:1.6}.diff i{font-style:normal;color:var(--muted)}
@@ -217,15 +224,17 @@ function waiting(m){return S.pending.filter(r=>r.kind==="edit"?r.materialId===m.
 function drawList(){
   const q=Q.toLowerCase().trim(),L=S.materials.filter(m=>!q||(m.name+" "+m.type).toLowerCase().includes(q));
   const groups=(S.groups||[]).slice();for(const m of L)if(!groups.includes(m.group))groups.push(m.group);
-  let h="";
+  const drag=canDrag()&&!q;let h="";
   for(const g of groups){
-    const items=L.filter(m=>m.group===g);if(!items.length)continue;
-    h+='<div class="grpt">'+esc(g)+'<span class="pill">'+items.length+'</span></div><div class="card" style="padding:4px 15px">'+items.map(m=>{
+    const items=L.filter(m=>m.group===g);if(!items.length&&!drag)continue;
+    if(!items.length&&drag&&!(S.groups||[]).includes(g))continue;
+    h+='<div class="mgroup" data-grp="'+esc(g)+'"><div class="grpt">'+esc(g)+'<span class="pill">'+items.length+'</span></div><div class="card mlist" style="padding:4px 15px">'+(drag&&!items.length?'<div class="mdrop">Hold a material and drop it here</div>':'')+items.map(m=>{
       const low=m.min>0&&m.qty<=m.min,w=waiting(m);
-      return '<div class="mr"><div class="nm"><b>'+esc(nm(m))+'</b><div class="m">'+(m.min>0?'Low-stock alert at '+esc(fmt(m.min))+' ':'')+(w.length?'<span class="pill wait">⏳ Waiting confirmation'+(w.length>1?' ('+w.length+')':'')+'</span>':'')+'</div></div>'+
+      return '<div class="mr'+(drag?' sortable':'')+'" data-mid="'+esc(m.id)+'">'+(drag?'<span class="grip" title="Hold and drag">⠿</span>':'')+'<div class="nm"><b>'+esc(nm(m))+'</b><div class="m">'+(m.min>0?'Low-stock alert at '+esc(fmt(m.min))+' ':'')+(w.length?'<span class="pill wait">⏳ Waiting confirmation'+(w.length>1?' ('+w.length+')':'')+'</span>':'')+'</div></div>'+
         '<div class="qt'+(low?' low':'')+'">'+esc(fmt(m.qty))+'<small>'+esc(m.unit||"pcs")+(low?' · LOW':'')+'</small></div>'+
-        '<div class="ac">'+(S.can.cut?'<button class="btn sm" data-cut="'+esc(m.id)+'">✂️ Cut</button>':'')+(S.can.add?'<button class="btn sm sec" data-add="'+esc(m.id)+'">➕ Add</button>':'')+(S.can.edit?'<button class="btn sm sec" data-edit="'+esc(m.id)+'">✏️ Edit</button>':'')+(!S.can.cut&&!S.can.add&&!S.can.edit?'<span class="pill">View only</span>':'')+'</div></div>';}).join("")+'</div>';
+        '<div class="ac">'+(S.can.cut?'<button class="btn sm" data-cut="'+esc(m.id)+'">✂️ Cut</button>':'')+(S.can.add?'<button class="btn sm sec" data-add="'+esc(m.id)+'">➕ Add</button>':'')+(S.can.edit?'<button class="btn sm sec" data-edit="'+esc(m.id)+'">✏️ Edit</button>':'')+(!S.can.cut&&!S.can.add&&!S.can.edit?'<span class="pill">View only</span>':'')+'</div></div>';}).join("")+'</div></div>';
   }
+  if(drag&&h)h='<div class="hint" style="margin:0 2px 10px;color:var(--muted);font-size:12.5px">✋ Hold a material for a moment, then drag it to a new place — also into the other table. The order is saved and shown in the Google Sheet too.</div>'+h;
   $("out").innerHTML=h||'<div class="card"><div class="empty">'+(S.materials.length?"No material matches your search.":"<b>No materials yet.</b><br>Press <b>➕ New material</b> to add the first one.")+'</div></div>';
 }
 $("out").addEventListener("click",e=>{
@@ -233,6 +242,47 @@ $("out").addEventListener("click",e=>{
   if(d.cut)return cutSheet(d.cut);if(d.add)return addSheet(d.add);if(d.edit)return editSheet(d.edit);
 });
 $("newM").onclick=()=>newSheet();
+const canDrag=()=>!!(S&&S.can&&(S.can.edit||(S.me&&S.me.owner)));
+// ── v310: hold + drag to change the place of a material (finger or mouse); saved on the server → Google Sheet follows ──
+(function(){
+  const out=$("out"),HOLD=380;let timer=null,pend=null,drag=null,raf=0;
+  const clearPend=()=>{clearTimeout(timer);timer=null;pend=null;};
+  out.addEventListener("contextmenu",e=>{if(e.target.closest("[data-mid]"))e.preventDefault();});
+  out.addEventListener("pointerdown",e=>{
+    if(!canDrag()||Q.trim()||drag)return;if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(e.target.closest("button,input,select,textarea,a"))return;
+    const el=e.target.closest("[data-mid]");if(!el||!el.classList.contains("sortable"))return;
+    pend={el,x:e.clientX,y:e.clientY};timer=setTimeout(begin,HOLD);
+  });
+  const syncDrops=()=>out.querySelectorAll(".mlist").forEach(l=>{const d=l.querySelector(".mdrop"),has=l.querySelector("[data-mid]");if(has&&d)d.remove();});
+  function begin(){
+    timer=null;if(!pend)return;const el=pend.el,r=el.getBoundingClientRect(),ghost=el.cloneNode(true);
+    ghost.classList.add("mghost");ghost.style.width=r.width+"px";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";
+    document.body.appendChild(ghost);el.classList.add("mdrag");document.body.classList.add("dragging");
+    drag={el,ghost,dx:pend.x-r.left,dy:pend.y-r.top,x:pend.x,y:pend.y};pend=null;try{if(navigator.vibrate)navigator.vibrate(18);}catch{}
+    const tick=()=>{if(!drag)return;const h=window.innerHeight;if(drag.y<90)window.scrollBy(0,-14);else if(drag.y>h-90)window.scrollBy(0,14);place();raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);
+  }
+  function place(){
+    const d=drag;if(!d)return;d.ghost.style.left=(d.x-d.dx)+"px";d.ghost.style.top=(d.y-d.dy)+"px";
+    const t=document.elementFromPoint(d.x,d.y);if(!t)return;const over=t.closest("[data-mid]");
+    if(over&&over!==d.el){const r=over.getBoundingClientRect();over.parentNode.insertBefore(d.el,d.y<r.top+r.height/2?over:over.nextSibling);syncDrops();return;}
+    if(over)return;const g=t.closest(".mgroup");if(!g)return;const list=g.querySelector(".mlist"),rows=[...list.querySelectorAll("[data-mid]")].filter(x=>x!==d.el);
+    if(!rows.length){const dp=list.querySelector(".mdrop");list.insertBefore(d.el,dp?dp.nextSibling:list.firstChild);syncDrops();}
+    else if(d.y>rows[rows.length-1].getBoundingClientRect().bottom)list.appendChild(d.el);
+    else if(d.y<rows[0].getBoundingClientRect().top)list.insertBefore(d.el,rows[0]);
+  }
+  window.addEventListener("pointermove",e=>{if(drag){drag.x=e.clientX;drag.y=e.clientY;e.preventDefault();return;}if(pend&&Math.hypot(e.clientX-pend.x,e.clientY-pend.y)>9)clearPend();},{passive:false});
+  document.addEventListener("touchmove",e=>{if(drag)e.preventDefault();},{passive:false});
+  async function finish(save){
+    clearPend();if(!drag)return;const d=drag;drag=null;cancelAnimationFrame(raf);d.ghost.remove();d.el.classList.remove("mdrag");document.body.classList.remove("dragging");
+    if(!save){drawList();return;}
+    const order=[],groups=[];out.querySelectorAll(".mgroup").forEach(g=>{const gn=g.dataset.grp;groups.push(gn);g.querySelectorAll("[data-mid]").forEach(r=>order.push({id:r.dataset.mid,group:gn}));});
+    const res=await api("/api/material/arrange",{order,groups});take(res);drawList();
+    if(res.ok)say("✅ Arrangement saved — the Google Sheet follows.");else say(res.error||"The arrangement could not be saved.","bad");
+  }
+  window.addEventListener("pointerup",()=>{if(drag)finish(true);else clearPend();});
+  window.addEventListener("pointercancel",()=>{if(drag)finish(false);else clearPend();});
+})();
 const find=id=>S.materials.find(m=>m.id===id);
 const noteBox='<label>Note <em style="font-weight:500;color:var(--muted)">(optional)</em></label><input type="text" id="fNote" autocomplete="off">';
 const approvalHint=()=>S.me.owner?"":'<div class="hint" style="margin-top:10px">⏳ This goes to the main admin for confirmation. The stock changes only after approval.</div>';
