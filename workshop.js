@@ -230,7 +230,7 @@ function register(app, ctx) {
     const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
     return capLines(L, 1000);
   }
-  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
+  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "🔴 Finished", style: "danger", callback_data: "ws:d:" + id } : { text: "🔴 Finished product", style: "danger", callback_data: "ws:f:" + id }]] });
   function soldCaption(p, cust, note, by, pay) {
     const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
@@ -281,7 +281,7 @@ function register(app, ctx) {
     }
     const info = { model, ptype, desc: measure, material: o.material, color: o.color, handle: o.handle, capacity: "", note: clip(note, 300), custom: false, order: true, orderId: clip(o.orderId || o.id, 40), photo: all[0]?.photo || "" };
     const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
-    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+    try { await postBatch(g, buf, b, actor); }
     catch (e) {
       const err = botFriendly(e); delete db.batches[b.id]; if (created.length) R().wsRemove(created); persist();
       log(actor, "order", o.product || "Order", o.orderId || o.id, cust?.name || o.customerName, false, err); return { ok: false, error: err };
@@ -409,10 +409,36 @@ function register(app, ctx) {
       stat.length ? "----------------------------------------" : false, ...stat,
       "", b.by ? (finishing ? "Finished in workshop by " : "Sent by ") + esc(clip(b.by, 60)) : false], 1000);
   }
+  // v309: the product card is posted from the admin's OWN Telegram account; the AMBAR bot adds the 🔴 button message right under it (same topic, as a reply) so EVERY member sees and can press it.
+  // If the account is not connected or cannot post, the bot posts the card with the button on it (as before).
+  const actorOfKey = key => (key && key !== "open") ? { telegramId: String(key), role: "admin" } : { telegramId: "", role: "open" };
+  function shortCaption(b) {
+    const i = b.info || {}, finishing = b.stage === "finishing", pid = x => (x.code || "") + (i.model ? "-" + i.model : "");
+    const wait = b.pieces.filter(x => !x.done).map(pid), done = b.pieces.filter(x => x.done && !x.gone).map(pid);
+    return capLines([(finishing ? "🎨 <b>FINISHING</b>" : "🛠 <b>WORKSHOP</b>") + " · <b>" + esc(clip(b.pieces.map(pid).join(", "), 200)) + "</b>",
+      wait.length ? "⏳ Waiting (" + wait.length + "): " + esc(wait.join(", ")) : false,
+      done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
+      wait.length ? "Press when finished 👇" : false], 900);
+  }
+  async function postBatch(g, buf, b, actor) {
+    const acc = accountOf(actor);
+    if (acc?.ready) {
+      let sent = null;
+      try { sent = await userPost(acc, g, buf, batchCaption(b)); } catch (e) { sent = null; }
+      if (sent) {
+        const topic = g.topic > 1 ? g.topic : 0;
+        try {
+          await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), ...(sent.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: shortCaption(b), parse_mode: "HTML", reply_markup: kbMain(b) });
+          b.short = true; return;
+        } catch (e) { throw new Error("The product was posted, but the 🔴 button could not be added: " + botFriendly(e)); }
+      }
+    }
+    await botPost(g, buf, batchCaption(b), kbMain(b));
+  }
   const kbMain = b => {
     const n = pendingIdx(b).length;
     if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to Finishing", callback_data: "ws:n:" }]] };
-    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
+    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "🔴 Finished" : "🔴 Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), style: "danger", callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
   };
   const kbPick = b => {
     const sel = new Set(b.sel || []), rows = []; let row = [];
@@ -429,7 +455,7 @@ function register(app, ctx) {
     try {
       if (!withCaption) await tg("editMessageReplyMarkup", { chat_id: chat, message_id: mid, reply_markup: markup });
       else if (cb.message.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
-      else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
+      else await tg("editMessageText", { chat_id: chat, message_id: mid, text: b.short ? shortCaption(b) : batchCaption(b), parse_mode: "HTML", reply_markup: markup });
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
   }
   async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity, photo }) {
@@ -452,7 +478,7 @@ function register(app, ctx) {
     const all = allProducts().filter(p => made.includes(p.id));
     const info = { model: c.model, ptype: c.ptype, desc: measure, material, color, handle, capacity, note: clip(note, 300) || c.note, custom, photo: all[0]?.photo || "" };
     const b = newBatch({ stage: "workshop", info, pieces: all.map(p => ({ id: p.id, code: p.code })), by, key: keyOf(actor), fin: fg });
-    try { await botPost(g, buf, batchCaption(b), kbMain(b)); }
+    try { await postBatch(g, buf, b, actor); }
     catch (e) { const err = botFriendly(e); delete db.batches[b.id]; R().wsRemove(made); for (const p of all) log(actor, "readymade", c.model, p.code, "", false, err); persist(); return { ok: false, error: err }; } // nothing reached the workshop → nothing is kept in Workflow
     for (const p of all) {
       db.jobs[p.id] = { cat: c.id, key: keyOf(actor), fin: fg, stage: "workshop", by, at: stamp(), batch: b.id };
@@ -465,7 +491,8 @@ function register(app, ctx) {
   }
   // Telegram buttons: "ws:f:<id>" (workshop → finishing group) and "ws:d:<id>" (finishing → Stock)
   let cbChain = Promise.resolve(); // one button press at a time (two people can press the same post)
-  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
+  // v309: any member of the group can press; if something fails the press is still answered (the button never looks dead)
+  function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)).catch(async e => { console.warn("Workshop button:", e && e.message); try { await ctx.tgApi.call("answerCallbackQuery", { callback_query_id: cb.id, text: "Something went wrong. Press the button again.", show_alert: true }); } catch {} return true; }); cbChain = run.catch(() => {}); return run; }
   async function batchPress(cb, b, op, idx, answer, who) {
     syncBatch(b);
     const pend = pendingIdx(b), finishing = b.stage === "finishing";
@@ -496,7 +523,7 @@ function register(app, ctx) {
     if (!g) return { ok: false, error: "First choose the finishing group (Workshop page → Finishing group)." };
     const fb = newBatch({ stage: "finishing", info, pieces: pieces.map(x => ({ id: x.id, code: x.code })), by: who, key: key || "", fin: g });
     let buf = null; try { buf = info.photo ? await R().wsPhotoBuf(info.photo) : null; } catch {}
-    try { await botPost(g, buf, batchCaption(fb), kbMain(fb)); }
+    try { await postBatch(g, buf, fb, actorOfKey(key)); }
     catch (e) { delete db.batches[fb.id]; persist(); return { ok: false, error: botFriendly(e) }; } // nothing was posted → nothing moves
     for (const x of pieces) { R().wsSetStage(x.id, "finishing", who); const j = db.jobs[x.id]; if (j) { j.stage = "finishing"; j.workshopDoneBy = who; j.workshopDoneAt = stamp(); j.batch = fb.id; } }
     persist(); return { ok: true };
@@ -506,7 +533,7 @@ function register(app, ctx) {
     if (!g) return { ok: false, error: noGroup };
     const wb = newBatch({ stage: "workshop", info, pieces: pieces.map(x => ({ id: x.id, code: x.code })), by: who, key: key || "", fin: fin || null });
     let buf = null; try { buf = info.photo ? await R().wsPhotoBuf(info.photo) : null; } catch {}
-    try { await botPost(g, buf, batchCaption(wb), kbMain(wb)); }
+    try { await postBatch(g, buf, wb, actorOfKey(key)); }
     catch (e) { delete db.batches[wb.id]; persist(); return { ok: false, error: botFriendly(e) }; }
     for (const x of pieces) { const j = db.jobs[x.id] || (db.jobs[x.id] = { cat: "", key: key || "", fin: fin || null, by: who, at: stamp() }); j.stage = "workshop"; j.batch = wb.id; }
     persist(); return { ok: true };
@@ -843,7 +870,8 @@ function register(app, ctx) {
     if (typeof R().wsAdvance !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
     const by = clip(req.actor?.name || "Admin", 60), byId = new Map(allProducts().map(p => [p.id, p]));
     // v191: moving to Stock needs "advance"; Sold / Restock needs "sold" (chosen per admin)
-    if (ids.some(id => byId.get(id)?.status === "workflow") && !canDo(req.actor, "products", "advance")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
+    // v309: ✅ Finished (Workshop → Finishing, Finishing → Stock) is open to EVERY member, like the Telegram buttons; everything else keeps its rights
+    if (req.actor?.viewer && !ids.every(id => byId.get(id)?.status === "workflow")) return res.status(403).json({ ...productsView(), ok: false, code: "VIEW_ONLY", error: "👁 You are a view-only admin: you can only press ✅ Finished." });
     if (ids.some(id => ["stock", "sold"].includes(byId.get(id)?.status)) && !canDo(req.actor, "products", "sold")) return res.status(403).json({ ...productsView(), ok: false, error: NO_RIGHT });
     // v189: Stock → Sold Out needs the customer first (the customer is attached to the product and the sale is written in the customer's info)
     const selling = ids.filter(id => byId.get(id)?.status === "stock");
