@@ -227,7 +227,7 @@ function detail(id){
   if($("dDel"))$("dDel").onclick=()=>{close();removeProducts([id]);};
 }
 async function refresh(){const d=await api("/api/products");if(d&&d.ok){D=d;render();}else if(!D)$("out").innerHTML='<div class="card"><div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div></div>';}
-(async()=>{try{const m=await (await fetch("/api/me")).json();if(m&&m.role){CAN=!m.viewer&&(m.role==="owner"||(m.perms||[]).some(k=>k==="workshop"||k==="reports"))||m.enforced===false&&!m.viewer;OWNER=!m.viewer&&(m.role==="owner"||m.role==="open"||m.enforced===false);}}catch{}refresh();})();
+(async()=>{try{const m=await (await fetch("/api/me")).json();if(m&&m.role){CAN=!m.viewer; /* v307: ✅ Finished → Finishing and ✅ Finished → Stock (and the other move buttons) are visible to EVERY member who can open Products; view-only members only look. The server still applies the per-admin rights. */OWNER=!m.viewer&&(m.role==="owner"||m.role==="open"||m.enforced===false);}}catch{}refresh();})();
 setInterval(()=>{if(document.visibilityState==="visible"&&!BUSY&&!$("ov").classList.contains("on"))refresh();},20000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!BUSY&&!$("ov").classList.contains("on"))refresh();});
 </script>
