@@ -785,6 +785,24 @@ function register(app, ctx) {
     persist(); scheduleBackup(); audit("Report: product finished", `${p.code} → In Stock (workshop)`, req.actor);
     return { ok: true, code: p.code };
   }
+  // v315: edit a product's details and photo from the Products page (any stage; the Product ID never changes)
+  async function wsEditProduct(id, b, byName) {
+    const p = findP(id); if (!p) return { ok: false, error: "Product not found." };
+    b = b || {};
+    const ptype = clip(String(b.ptype || "").toLowerCase() === "other" ? (b.ptypeOther || b.ptype) : b.ptype, 40) || p.ptype || "";
+    const model = up(b.model, 40), desc = clip(b.desc, 160);
+    if (!model && !desc && !ptype) return { ok: false, error: "Write the model or the measurement." };
+    let newPhoto = null; const oldPhoto = p.photo || "";
+    if (b.photo) { try { newPhoto = await savePhoto(b.photo); } catch (e) { return { ok: false, error: e.message }; } }
+    else if (b.removePhoto) newPhoto = "";
+    const req = wsReq(byName), before = JSON.stringify([p.ptype, p.model, p.desc, p.material, p.color, p.handle, p.capacity, p.note]);
+    Object.assign(p, { ptype, model, desc, material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), note: clip(b.note, 300) });
+    if (/^shoe shelf$/i.test(ptype)) p.category = "SHOE SHELF"; else if (/^gadgets?$/i.test(ptype)) p.category = "GADGETS"; else if (p.category === "SHOE SHELF" || p.category === "GADGETS") p.category = "OTHERS";
+    if (newPhoto !== null) { p.photo = newPhoto; hist(p, newPhoto ? "Photo changed" : "Photo removed", req); await dropPhoto(oldPhoto); }
+    if (before !== JSON.stringify([p.ptype, p.model, p.desc, p.material, p.color, p.handle, p.capacity, p.note])) hist(p, "Edited", req);
+    persist(); scheduleBackup(); audit("Report: product edited", `${p.code} ${lab(p)} (Products page)`, req.actor);
+    return { ok: true, code: p.code };
+  }
   function wsRemove(ids) { // roll back products made for a send that failed
     const set = new Set((ids || []).map(String)); const gone = db.products.filter(p => set.has(p.id) && p.status === "workflow");
     if (!gone.length) return; db.products = db.products.filter(p => !gone.includes(p)); persist(); scheduleBackup();
@@ -1062,6 +1080,6 @@ function register(app, ctx) {
     await persist(); try { scheduleBackup(1500); } catch {}
     return true;
   }
-  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsSoldOut, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
+  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
 }
 module.exports = { register };
