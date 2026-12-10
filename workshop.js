@@ -230,7 +230,7 @@ function register(app, ctx) {
     const L = ["<b>AMBAR FURNITURE</b>", stage === "finishing" ? "🎨 <b>FINISHING</b> · " + (p.custom ? "CUSTOM" : "STANDARD") : "🛠 <b>WORKSHOP</b> · " + (p.custom ? "CUSTOM" : "STANDARD"), "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>" + (total > 1 ? " · " + n + "/" + total : ""), p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.material ? "🧱 Material: " + esc(clip(p.material, 60)) : false, p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 300)) : false, "", by ? "Sent by " + esc(clip(by, 60)) : false];
     return capLines(L, 1000);
   }
-  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "🔴 Finished", style: "danger", callback_data: "ws:d:" + id } : { text: "🔴 Finished product", style: "danger", callback_data: "ws:f:" + id }]] });
+  const jobButton = (stage, id) => ({ inline_keyboard: [[stage === "finishing" ? { text: "✅ Finished", callback_data: "ws:d:" + id } : { text: "✅ Finished product", callback_data: "ws:f:" + id }]] });
   function soldCaption(p, cust, note, by, pay) {
     const L = ["<b>AMBAR FURNITURE</b>", "🔴 <b>SOLD OUT</b> · from stock", "", "<b>" + esc((p.code || "—") + (p.model ? "-" + p.model : "")) + "</b>", p.ptype ? "Type: " + esc(clip(p.ptype, 40)) : false, "Measurement: " + esc(fmtSize(p.desc) || "—"), p.color ? "🎨 Color: " + esc(clip(p.color, 40)) : false, p.handle ? "🔧 Handle: " + esc(clip(p.handle, 60)) : false, p.capacity ? esc(specLine(p.ptype, clip(p.capacity, 40))) : false, p.note ? "📝 " + esc(clip(p.note, 200)) : false, ...custLines(cust, null)];
     const tail = clip(note, 300) ? ["", "📝 " + esc(clip(note, 300))] : [];
@@ -420,25 +420,12 @@ function register(app, ctx) {
       done.length ? (finishing ? "📦 In Stock (" : "🎨 Sent to Finishing (") + done.length + "): " + esc(done.join(", ")) : false,
       wait.length ? "Press when finished 👇" : false], 900);
   }
-  async function postBatch(g, buf, b, actor) {
-    const acc = accountOf(actor);
-    if (acc?.ready) {
-      let sent = null;
-      try { sent = await userPost(acc, g, buf, batchCaption(b)); } catch (e) { sent = null; }
-      if (sent) {
-        const topic = g.topic > 1 ? g.topic : 0;
-        try {
-          await tg("sendMessage", { chat_id: chatKey(g), ...(topic ? { message_thread_id: topic } : {}), ...(sent.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: shortCaption(b), parse_mode: "HTML", reply_markup: kbMain(b) });
-          b.short = true; return;
-        } catch (e) { throw new Error("The product was posted, but the 🔴 button could not be added: " + botFriendly(e)); }
-      }
-    }
-    await botPost(g, buf, batchCaption(b), kbMain(b));
-  }
+  // v311: back to the OLD way: the AMBAR bot posts the card WITH the ✅ button on it, so every member of the group sees it and can press it.
+  async function postBatch(g, buf, b, actor) { await botPost(g, buf, batchCaption(b), kbMain(b)); }
   const kbMain = b => {
     const n = pendingIdx(b).length;
     if (!n) return { inline_keyboard: [[{ text: b.stage === "finishing" ? "✔ All finished · in Stock" : "✔ All finished · sent to Finishing", callback_data: "ws:n:" }]] };
-    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "🔴 Finished" : "🔴 Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), style: "danger", callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
+    return { inline_keyboard: [[{ text: (b.stage === "finishing" ? "✅ Finished" : "✅ Finished product") + (b.pieces.length > 1 ? " (" + n + " left)" : ""), callback_data: "ws:" + (b.stage === "finishing" ? "d" : "f") + ":" + b.id }]] };
   };
   const kbPick = b => {
     const sel = new Set(b.sel || []), rows = []; let row = [];
