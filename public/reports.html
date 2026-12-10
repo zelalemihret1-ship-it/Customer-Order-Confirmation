@@ -488,11 +488,11 @@ function render(){
       :'<div class="item">'+head(p)+'<div class="meta">Started <b>'+esc(fmtDT(p.added))+'</b>'+(p.added&&p.added.by?' · '+esc(p.added.by):'')+(p.workshopStage?' · <b>Workshop: '+(p.workshopStage==='finishing'?'In finishing':'In workshop')+'</b>':'')+asgOf(p)+'</div>'
       +'<div class="acts">'+(p.jobId?'<span class="pill wait">Workshop manages stage</span>':'<button class="b main" data-a="finish" data-id="'+p.id+'">✅ Finished → In Stock</button>')+'<button class="b" data-a="hist" data-id="'+p.id+'">📜</button><button class="b" data-a="edit" data-id="'+p.id+'">✏️</button><button class="b" data-a="times" data-id="'+p.id+'" title="Dates & times">🕒</button><button class="b red" data-a="del" data-id="'+p.id+'">🗑</button></div></div>').join("");
     if(!L.length)h='<div class="empty">'+(wf.length?"No product matches your search.":"<b>No product in Workflow yet.</b><br>Products are added in the <b>Workshop</b> section (they get their Product ID there).<br>When it is finished, press <b>Finished → In Stock</b> — it appears in <b>Stock</b> and <b>Stock view</b> at once.")+'</div>';
-    // products that moved on to Stock this Ethiopian month stay here with RED text; next month they are gone
-    const F=S.products.filter(p=>p.finished&&inM(p.finished)&&hit(text(p))).sort((a,b)=>((b.finished.d||"")+(b.finished.t||"")).localeCompare((a.finished.d||"")+(a.finished.t||"")));
+    // v320: NOTHING vanishes — every product that moved on to Stock stays here with RED text, in this month and in every later month (same as the Google Sheet)
+    const F=S.products.filter(p=>p.finished&&hit(text(p))).sort((a,b)=>((b.finished.d||"")+(b.finished.t||"")).localeCompare((a.finished.d||"")+(a.finished.t||"")));
     if(F.length){
       const stx=p=>p.status==="sold"?"💰 SOLD":"📦 IN STOCK";
-      h=(L.length?h:"")+'<div class="gh"><span>✅ Finished → In Stock · '+esc(fmtD(S.now.d).split(" ").slice(1).join(" "))+'</span><span>'+F.length+'</span></div>'
+      h=(L.length?h:"")+'<div class="gh"><span>✅ Finished → In Stock</span><span>'+F.length+'</span></div>'
         +F.map(p=>LM?lrow(p,tyPill(p)+" "+stx(p)+" · Finished "+esc(fmtDT(p.finished)),ic("hist",p.id,"📜 History"),"fin")
           :'<div class="item fin">'+head(p)+'<div class="meta">Finished <b>'+esc(fmtDT(p.finished))+'</b> · <b>'+stx(p)+'</b></div><div class="acts"><button class="b" data-a="hist" data-id="'+p.id+'">📜 History</button></div></div>').join("");
     }
@@ -921,7 +921,7 @@ function grid(name,heads,widths,rows,opt={}){
 function pdfGrids(){
   const dt=o=>o&&o.d?dmy(o.d)+" "+et(o.t):"";
   const cm=String(S.now.d||"").slice(0,7),inM=o=>!!(o&&o.d&&String(o.d).slice(0,7)===cm),RED="#d00000";
-  if(tab==="wf"){const L=S.products.filter(p=>!p.finished||inM(p.finished)).sort((a,b)=>(a.added.d+a.added.t).localeCompare(b.added.d+b.added.t));
+  if(tab==="wf"){const L=S.products.filter(p=>true).sort((a,b)=>(a.added.d+a.added.t).localeCompare(b.added.d+b.added.t));
     return {title:"Workflow Follow-up",tabs:[grid("WORKFLOW FOLLOW-UP ("+L.length+")",["No","S.No","Prod Id","Model","Description","Handle","Order Type","Priority","Start Date","Status","Finished Date","Delivery Date","Sales Name","Location","Changes","Correction"],[40,50,70,70,190,110,100,80,110,90,110,90,110,100,110,110],
       L.map((p,i)=>[i+1,p.sno||"",p.code,p.model||"",p.desc||"",p.handle||"",p.orderType,p.priority,dt(p.added),p.finished?"FINISHED":"WORKING",dt(p.finished),p.deliveryDate?dmy(p.deliveryDate):"",p.salesName||"",p.location||"",p.changes||"",p.note||""]),
       {al:["center","","","","","","center","center","center","center","center","center","","","",""],bold:[2],fmt:(v,c,r)=>{const fin=r[9]==="FINISHED";let o=c===7?(v==="HIGH"?{bg:"#f4cccc",b:1}:null):c===6?(v==="ORDER"?{bg:"#f4cccc"}:null):c===9?(v==="FINISHED"?{bg:"#e8eaed"}:null):null;return fin?{...(o||{}),fg:RED}:o;},empty:"No product yet."})]};}
