@@ -826,7 +826,7 @@ function openBackup(){
   }else{
     $("bkBox").innerHTML='<h2>☁ Google Sheet backup</h2><div class="card" style="margin-top:10px"><div class="meta">Sheet: <b>'+esc(b.sheetName||"connected")+'</b></div><div class="meta" style="margin-top:6px">'+(b.ok===false?'<b style="color:var(--bad)">⚠ Last backup failed:</b> '+esc(b.error):(b.at?'✅ Last backup <b>'+esc(fmtD(b.d))+' · '+esc(et(b.t))+'</b>'+(b.count?' · '+b.count+' records':''):'No backup sent yet.'))+'</div></div>'
       +'<p class="hint">For <b>every Ethiopian month</b> the sheet gets 3 tabs that look like your own sheets: <b>Workflow · Stock · Material</b>. When a new month starts, its 3 tabs are created automatically. They are overwritten on every backup — work in the app, not in the sheet. Your other tabs are never touched.</p>'
-      +'<button class="btn" id="bkNow" type="button">🔄 Back up now</button>'+(b.sheetUrl?'<button class="btn blue" id="bkOpen" type="button">Open the Google Sheet ↗</button>':'')
+      +'<button class="btn" id="bkNow" type="button">🔄 Back up now</button><button class="btn blue" id="bkRebuild" type="button">🧱 Rebuild the whole sheet</button>'+(b.sheetUrl?'<button class="btn blue" id="bkOpen" type="button">Open the Google Sheet ↗</button>':'')
       +(IS_OWNER?'<button class="btn red" id="bkOff" type="button">Disconnect</button>':'')+'<div id="bkMsg" class="msg"></div><button class="btn grey" data-x="1" type="button">Close</button>';
   }
   $("bkOv").classList.add("on");
@@ -838,6 +838,7 @@ $("bkOv").addEventListener("click",async e=>{
   if(id==="bkCopy"){try{const t=await (await fetch("/api/reports/script")).text();if(!/doPost/.test(t))throw 0;try{await navigator.clipboard.writeText(t);}catch{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();}say("bkMsg","✅ Script copied. Paste it in Apps Script.","ok");}catch{say("bkMsg","Could not copy. Open /api/reports/script as main admin and copy the text.","bad");}}
   if(id==="bkConnect"){const u=$("bkUrl").value.trim();if(!u){say("bkMsg","Paste the Web app URL (ends with /exec).","bad");return;}busy("Connecting and sending the backup…");const d=await api("/api/reports/backup/connect",{scriptUrl:u});busy("");if(d.ok){toast(d.message);render();openBackup();}else{say("bkMsg",d.error||"Could not connect.","bad");render();}}
   if(id==="bkNow"){busy("Sending the backup…");const d=await api("/api/reports/backup/now",{});busy("");render();openBackup();say("bkMsg",d.ok?d.message:(d.error||"Backup failed."),d.ok?"ok":"bad");}
+  if(id==="bkRebuild"){if(!confirm("Rebuild the whole Google Sheet? Every Workflow, Stock and Material tab is redrawn from the app. Archive tabs and your other tabs are not touched."))return;busy("Rebuilding the Google Sheet…");const d=await api("/api/reports/backup/rebuild",{});busy("");render();openBackup();say("bkMsg",d.ok?d.message:(d.error||"Rebuild failed."),d.ok?"ok":"bad");}
   if(id==="bkOpen"){try{Telegram.WebApp.openLink(S.backup.sheetUrl);}catch{window.open(S.backup.sheetUrl,"_blank");}}
   if(id==="bkOff"){if(!confirm("Disconnect the backup sheet? Your data stays in the app."))return;const d=await api("/api/reports/backup/disconnect",{});render();openBackup();if(d.message)say("bkMsg",d.message,"ok");}
 });
