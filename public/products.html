@@ -97,6 +97,7 @@ const stagePill=p=>TAB==="workshop"||TAB==="finishing"?((p.stage==="finishing"?'
 const list=()=>D?D[TAB]:[];
 const BACK={finishing:{label:'↩ Back to Workshop',ask:'Move back to Workshop? It is posted again in the Workshop group.'},stock:{label:'↩ Back to Finishing',ask:'Move back to Finishing? It is posted again in the Finishing group.'},sold:{label:'↩ Back to Stock',ask:'Move back to Stock? The sale is removed.'}};
 const canBack=()=>MINI&&CAN&&!!BACK[TAB];
+const canAct=()=>CAN||TAB==="workshop"||TAB==="finishing"; // v309: the ✅ Finished buttons are for EVERY member (same as the Telegram buttons)
 // hold a product (or its ⠿) for a moment, then move it to its new place (touch + mouse); onDrop() runs after a move
 function makeSortable(box,onDrop){
   let row=null,timer=null,on=false,sx=0,sy=0,suppress=false;
@@ -136,8 +137,8 @@ function makeSortable(box,onDrop){
 const isShoe=p=>p.category==="SHOE SHELF"||/shoe\s*shelf/i.test(p.ptype||"");
 let MINI=false;try{MINI=!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData);}catch{} // v236: ↩ Back buttons are shown in the Telegram mini app
 function filtered(){const q=$("q").value.toLowerCase().trim();const r=list().filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.material,p.capacity,p.note,p.salesName].join(" ").toLowerCase().includes(q));const ranked=r.some(p=>p.rank!==undefined);return ranked?r.slice().sort((a,b)=>(a.rank===undefined?1e9:a.rank)-(b.rank===undefined?1e9:b.rank)||(TAB==="stock"?(isShoe(b)?1:0)-(isShoe(a)?1:0):0)):(TAB==="stock"?r.slice().sort((a,b)=>(isShoe(b)?1:0)-(isShoe(a)?1:0)):r);} // Stock: Shoe Shelf first
-function card(p){const a=ACT[TAB],chk=CAN?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
-  const btn=CAN?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
+function card(p){const a=ACT[TAB],chk=canAct()?'<input class="chk" type="checkbox" data-sel="'+esc(p.id)+'" '+(SEL.has(p.id)?"checked":"")+'>':"";
+  const btn=canAct()?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):"";
   const sr=$("q").value.trim()?"":" srow";if(VIEW==="large")return'<div class="bigc'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
   return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
 function render(){
@@ -147,12 +148,12 @@ function render(){
   document.querySelectorAll(".vt button").forEach(b=>b.classList.toggle("on",b.dataset.view===VIEW));
   const L=filtered(),all=list(),ids=new Set(all.map(p=>p.id));for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
   const allOn=L.length&&L.every(p=>SEL.has(p.id));
-  $("out").innerHTML=(CAN&&L.length?'<label class="sa"><input class="chk" type="checkbox" id="selAll" '+(allOn?"checked":"")+'> Select all ('+L.length+')</label>':"")+
+  $("out").innerHTML=(canAct()&&L.length?'<label class="sa"><input class="chk" type="checkbox" id="selAll" '+(allOn?"checked":"")+'> Select all ('+L.length+')</label>':"")+
     (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1">'+L.map(card).join("")+'</div>':'<div class="card" id="pList" style="padding:4px 15px">'+L.map(card).join("")+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
   const pl=$("pList");if(pl&&CAN&&!$("q").value.trim())makeSortable(pl,()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);ids.forEach((id,i)=>{const p=list().find(x=>x.id===id);if(p)p.rank=i;});api("/api/products/reorder",{ids});});
   bar();
 }
-function bar(){const n=SEL.size;$("bar").classList.toggle("on",CAN&&n>0);$("barTxt").textContent=n+" selected";$("barGo").textContent=ACT[TAB].bulk+" ("+n+")";$("barBack").style.display=canBack()?"inline-flex":"none";if(canBack())$("barBack").textContent=BACK[TAB].label+" ("+n+")";$("barDel").style.display=OWNER?"inline-flex":"none";$("barDel").textContent="🗑 Delete ("+n+")";}
+function bar(){const n=SEL.size;$("bar").classList.toggle("on",canAct()&&n>0);$("barTxt").textContent=n+" selected";$("barGo").textContent=ACT[TAB].bulk+" ("+n+")";$("barBack").style.display=canBack()?"inline-flex":"none";if(canBack())$("barBack").textContent=BACK[TAB].label+" ("+n+")";$("barDel").style.display=OWNER?"inline-flex":"none";$("barDel").textContent="🗑 Delete ("+n+")";}
 function apply(d){
   BUSY=false;SEL.clear();
   if(d&&d.counts)D=d;
@@ -221,7 +222,7 @@ function detail(id){
   const r=(l,v)=>v?'<div><span>'+l+'</span><b>'+esc(v)+'</b></div>':"";
   open('<div class="hd"><b>'+esc(name(p))+'</b><button class="x" type="button">✕</button></div>'+(p.photo?img(p,"bigimg"):"")+'<div class="tg">'+kind(p)+stagePill(p)+'</div><div class="dl">'+
     r("Product ID",p.code)+r("Model",p.model)+r("Type",p.ptype)+r("Measurement",p.desc)+r("🧱 Material",p.material)+r("🎨 Color",p.color)+r("🔧 Handle",p.handle)+r("👟 Shoe capacity",p.capacity)+r("Category",p.category)+r("📍 Location",p.location)+r("Order",p.orderRef)+r("Priority",p.priority)+r("👤 Sales",p.salesName)+r("Delivery date",p.deliveryDate)+r("Started",p.added)+r("Sent to workshop",p.sent?p.sent.at+" · "+p.sent.by:"")+r("Finished",p.finished)+r("Sold",p.soldInfo?p.soldInfo.at+(p.soldInfo.info?" · "+p.soldInfo.info:""):"")+r("📝 Note",p.note)+'</div>'+
-    (CAN?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(canBack()?'<button class="btn sec block" id="dBack">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
+    (canAct()?'<div class="btns"><button class="btn block" id="dAdv">'+ACT[TAB].label+'</button>'+(canBack()?'<button class="btn sec block" id="dBack">'+BACK[TAB].label+'</button>':"")+(OWNER?'<button class="btn red block" id="dDel">🗑 Delete product</button>':"")+'</div>':""));
   if($("dAdv"))$("dAdv").onclick=()=>{close();advance([id]);};
   if($("dBack"))$("dBack").onclick=()=>{close();goBack([id]);};
   if($("dDel"))$("dDel").onclick=()=>{close();removeProducts([id]);};
