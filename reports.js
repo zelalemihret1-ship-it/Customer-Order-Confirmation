@@ -119,13 +119,13 @@ function register(app, ctx) {
     return d;
   }
   const snapshot = () => ({ products: db.products, materials: orderedMaterials(), matGroups: groupsOrdered(), log: db.log.slice(0, 3000), app: "AMBAR Furniture mini app", now: nowEth() });
-  let backing = false, again = false, timer = null;
-  async function backupNow() {
+  let backing = false, again = false, againForce = false, timer = null;
+  async function backupNow(force = false) { // v320: force = REBUILD the whole Google Sheet (every tab redrawn from the app data)
     if (!cfg.scriptUrl) return { ok: false, error: "The backup sheet is not connected yet." };
-    if (backing) { again = true; return { ok: true, queued: true }; }
+    if (backing) { again = true; if (force) againForce = true; return { ok: true, queued: true }; }
     backing = true;
     try {
-      const d = await callScript({ action: "backup", data: snapshot() });
+      const d = await callScript({ action: "backup", data: { ...snapshot(), force: !!force } });
       const n = nowEth();
       // v316: the Google script that runs in the sheet is the LAST DEPLOYED version, not the pasted one. If it is older than the bundled file, say so (this is why a fix "does nothing" in the sheet).
       let want = ""; try { want = (/var VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "reports-sheet-script.gs"), "utf8")) || [])[1] || ""; } catch {}
@@ -139,7 +139,7 @@ function register(app, ctx) {
       cfg.backup = { ...cfg.backup, ok: false, error: e.message };
       await saveCfg();
       return { ok: false, error: e.message };
-    } finally { backing = false; if (again) { again = false; scheduleBackup(2000); } }
+    } finally { backing = false; if (again) { again = false; const f = againForce; againForce = false; if (f) { clearTimeout(timer); timer = setTimeout(() => { backupNow(true).catch(() => {}); }, 2000); } else scheduleBackup(2000); } }
   }
   function scheduleBackup(ms = 4000) {
     if (!cfg.scriptUrl) return;
@@ -712,6 +712,11 @@ function register(app, ctx) {
   router.post("/backup/now", async (req, res) => {
     const r = await backupNow();
     res.json({ ...(r.ok ? { ok: true, message: "✅ Backup saved in the Google Sheet." } : { ok: false, error: r.error }), ...view() });
+  });
+  router.post("/backup/rebuild", async (req, res) => { // v320: rebuild the whole Google Sheet from the app data
+    const r = await backupNow(true);
+    if (r.ok) audit("Reports: Google Sheet rebuilt", "every Workflow / Stock / Material tab redrawn from the app", req.actor);
+    res.json({ ...(r.ok ? { ok: true, message: r.queued ? "⏳ A backup is running. The rebuild starts right after it." : "✅ The Google Sheet was rebuilt from the app." } : { ok: false, error: r.error }), ...view() });
   });
   router.post("/backup/disconnect", ownerOnly, async (req, res) => {
     cfg = { ...cfg, scriptUrl: "", scriptKey: "", sheetName: "", sheetUrl: "", backup: { at: "", d: "", t: "", ok: null, error: "", count: 0 } };
