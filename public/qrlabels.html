@@ -8,7 +8,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
-(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
+(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(!id){try{id=(window.parent&&window.parent!==window&&window.parent.Telegram.WebApp.initData)||"";}catch{}}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
 <link rel="stylesheet" href="/app.css?v=254">
 <style>
@@ -179,6 +179,7 @@ main{padding-bottom:184px}
 </style>
 </head>
 <body>
+<script>var EMBED=/[?&]embed=1/.test(location.search);if(EMBED)document.write("<style>header,#bar,#toMk,.bar{display:none!important}body{padding-top:8px!important;padding-bottom:20px!important}</style>");</script>
 <header><div class="in"><a class="back" href="/home.html" id="bk">← Home</a><div><h1 id="ttl">🏷 QR Labels</h1><div class="sub" id="sub">Order label · Readymade product label</div></div></div></header>
 <main>
   <div class="msg" id="msg"></div>
@@ -521,7 +522,7 @@ function wireSaleForm(){
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Readymade product";
   let h=saleHtml(d)+viewHtml(d)+'<button class="btn" type="button" id="scanAgain" style="width:100%;margin-bottom:8px">📷 Scan another</button><button class="btn sec" type="button" id="toMk" style="width:100%">🏷 Open QR Labels</button>';
-  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
+  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{if(EMBED){try{parent.postMessage({ambScan:1},location.origin);}catch(e){}return;}$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
   wireSaleForm();
   const sb=$("soldBtn");if(sb)sb.onclick=async()=>{
     const extra=window.__sqGet?window.__sqGet():{};
