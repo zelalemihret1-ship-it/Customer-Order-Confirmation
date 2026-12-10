@@ -41,6 +41,7 @@ input[type=text]{width:100%;font-size:16px;padding:11px;border:1.5px solid var(-
 <p class="sub" id="scopeNote">These groups are chosen by the main admin and used for all admins.</p>
 <div class="msg" id="msg"></div>
 <div id="main">
+  <div class="card" id="pendCard" hidden><h2 id="pendH">🕓 Waiting for confirmation</h2><div id="pend"></div></div>
   <div class="card">
     <h2>🧾 Customer order confirmation group</h2>
     <div class="grp"><div><b id="nOrder">—</b><div class="hint wait" id="sOrder"></div></div><div class="btns"><button class="btn sm" id="pOrder">Choose group</button><button class="btn sm sec" id="tOrder">Send test</button></div></div>
@@ -67,16 +68,23 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const ic={ok:"🟢",warn:"🟡",bad:"🔴",none:"⚪"},col={ok:"#1a7f5a",warn:"#b26a00",bad:"#c62828",none:"#777"};
 async function api(p,b){try{const r=await fetch(p,{method:b?"POST":"GET",headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});return await r.json();}catch(e){return {ok:false,error:"Could not reach the server."};}}
 function say(t,k){const m=$("msg");m.className="msg "+(k||"ok");m.textContent=t;if(k!=="bad")setTimeout(()=>{m.className="msg";},6000);}
-let ST={order:null,rate:null,paid:null,decision:null},KIND="order",PICK=null;
+let ST={order:null,rate:null,paid:null,decision:null},KIND="order",PICK=null,ME={canEdit:true,canRequest:false,isMain:false,pending:[]};
 const KS=["order","rate","paid","decision"],CAP={order:"Order",rate:"Rate",paid:"Paid",decision:"Decision"},UK={rate:1,paid:1,decision:1};
-const pickST=d=>{ST={order:d.order,rate:d.rate,paid:d.paid,decision:d.decision};};
+const pickST=d=>{ST={order:d.order,rate:d.rate,paid:d.paid,decision:d.decision};if(d.pending){ME.pending=d.pending;}if("canEdit" in d){ME.canEdit=d.canEdit!==false;ME.canRequest=!!d.canRequest;ME.isMain=!!d.isMain;}drawPend();};
+const KN={order:"Order confirmation group",rate:"Customer rating group",paid:"Paid in full topic",decision:"Confirmed / Rejected topic"};
+function drawPend(){const L=ME.pending||[],c=$("pendCard");if(!c)return;c.hidden=!L.length;if(!L.length)return;
+  $("pendH").textContent=ME.isMain?"🔔 Waiting for your confirmation ("+L.length+")":"🕓 Waiting for the main admin ("+L.length+")";
+  $("pend").innerHTML=L.map(x=>'<div class="grp" style="align-items:flex-start"><div><b>'+esc(KN[x.kind]||x.kind)+'</b><div class="hint">'+(x.action==="clear"?"🗑 ":"➡️ ")+esc(x.label||"")+'</div><div class="hint">by '+esc(x.by)+'</div></div><div class="btns">'+(ME.isMain?'<button class="btn sm" data-ap="'+esc(x.id)+'">✅ Confirm</button><button class="btn sm red" data-rj="'+esc(x.id)+'">✖ Reject</button>':'<button class="btn sm sec" data-rj="'+esc(x.id)+'">Cancel request</button>')+'</div></div>').join("");}
+document.addEventListener("click",async e=>{const a=e.target.closest("[data-ap]"),r=e.target.closest("[data-rj]");if(!a&&!r)return;const b=a||r;b.disabled=true;
+  const d=await api(a?"/api/notify-groups/approve":"/api/notify-groups/reject",{id:b.dataset[a?"ap":"rj"]});
+  if(d&&d.pending){pickST(d);draw();check();}else if(d&&d.ok===false){b.disabled=false;}say((d&&(d.message||d.error))||"Done.",d&&d.ok?"ok":"bad");});
 const NAMES={order:["🧾 Customer order confirmation group","order confirmation"],rate:["⭐ Customer rating group","rating"],paid:["💰 Paid in full topic","paid in full"],decision:["✅ Confirmed / ❌ Rejected topic","confirmed / rejected"]};
 const DEF={rate:"⭐ Customer rating",paid:"💰 Paid in full",decision:"✅ Confirmed / ❌ Rejected"};
 const label=g=>g?((g.title||(/^-/.test(g.chat)?"Group "+g.chat:"@"+String(g.chat).replace(/^@/,"")))+(g.topic?" › "+(g.topicTitle||"topic "+g.topic):"")):"";
 function draw(){KS.forEach(k=>{$("n"+CAP[k]).textContent=ST[k]?label(ST[k]):"Not assigned yet";});}
 function spot(id,c){const e=$(id);e.classList.remove("wait");e.textContent=(ic[c.state]||"⚪")+" "+c.text;e.style.color=col[c.state]||"#777";}
 async function check(){KS.forEach(k=>{const e=$("s"+CAP[k]);e.textContent="";e.style.color="";e.classList.add("wait");});const d=await api("/api/notify-groups/status");if(d.ok){KS.forEach(k=>spot("s"+CAP[k],d[k]||{state:"none",text:"Not assigned"}));}else{KS.forEach(k=>{const e=$("s"+CAP[k]);e.classList.remove("wait");e.textContent="🔴 Could not check";});}}
-async function load(){const d=await api("/api/notify-groups");if(!d.ok){$("main").innerHTML='<div class="lock">🔒 '+esc(d.error||"You cannot open this page.")+'</div>';return;}pickST(d);if(d.canEdit===false){KS.forEach(k=>{$("p"+CAP[k]).style.display="none";$("t"+CAP[k]).style.display="none";});$("scopeNote").innerHTML="These groups were chosen by the <b>main admin</b> and are used for <b>all admins</b>. Only the main admin can change them.";}draw();check();}
+async function load(){const d=await api("/api/notify-groups");if(!d.ok){$("main").innerHTML='<div class="lock">🔒 '+esc(d.error||"You cannot open this page.")+'</div>';return;}pickST(d);if(d.canEdit===false){KS.forEach(k=>{$("t"+CAP[k]).style.display="none";if(!d.canRequest)$("p"+CAP[k]).style.display="none";else $("p"+CAP[k]).textContent=($("p"+CAP[k]).textContent||"Choose").replace(/^Choose/,"Request");});$("scopeNote").innerHTML=d.canRequest?"These groups are used for <b>all admins</b>. You can ask for a change: it starts working after the <b>main admin confirms</b>.":"These groups were chosen by the <b>main admin</b> and are used for <b>all admins</b>. Only the main admin can change them.";}draw();check();}
 function open_(h){$("sheet").innerHTML=h;$("ov").classList.add("on");$("sheet").querySelector(".x").onclick=close_;}
 function close_(){$("ov").classList.remove("on");}
 $("ov").addEventListener("click",e=>{if(e.target===$("ov"))close_();});
@@ -88,7 +96,7 @@ function gDraw(extra){
    '<div class="btns" style="margin-top:8px"><button class="btn sec" id="gList">📂 Choose from my groups</button></div>'+
    '<label>…or paste a group / topic link, @username or id</label><input type="text" id="gLink" placeholder="https://t.me/c/123456789/2" autocomplete="off"><div class="btns"><button class="btn sec" id="gCheck">Check link</button></div>'+
    '<div id="gExtra">'+(extra||"")+'</div>'+
-   '<div class="btns" style="margin-top:12px"><button class="btn block" id="gSave" '+(PICK?"":"disabled")+'>💾 Save '+NAMES[KIND][1]+' group</button>'+(ST[KIND]?'<button class="btn red" id="gClear">Remove</button>':'')+'</div>'+
+   '<div class="btns" style="margin-top:12px"><button class="btn block" id="gSave" '+(PICK?"":"disabled")+'>'+(ME.canEdit?'💾 Save '+NAMES[KIND][1]+' group':'📨 Send to the main admin')+'</button>'+(ST[KIND]?'<button class="btn red" id="gClear">'+(ME.canEdit?'Remove':'Ask to remove')+'</button>':'')+'</div>'+
    (UK[KIND]?'<p class="hint">This topic is posted from your own connected Telegram account — you must be a member of the group. The bot is not used.</p>':'<p class="hint">The AMBAR bot must be in the group as an admin so it can post.</p>');
   $("gList").onclick=async()=>{$("gList").disabled=true;$("gList").textContent="Loading…";const d=await api("/api/notify-groups/dialogs",{});$("gList").disabled=false;$("gList").textContent="📂 Choose from my groups";
     if(!d.ok){fm(d.error,"bad");return;}
@@ -97,7 +105,7 @@ function gDraw(extra){
     PICK={chat:d.chat,title:d.title||"",topic:d.topic||0,topicTitle:d.topicTitle||""};
     if(d.forum&&!d.topic&&d.topics&&d.topics.length)return gDraw(topicsHtml(d.topics));gDraw();};
   $("gSave").onclick=async()=>{$("gSave").disabled=true;const d=await api("/api/notify-groups/set",{kind:KIND,group:PICK});if(d&&d.ok){pickST(d);close_();draw();say(d.message,"ok");check();}else{$("gSave").disabled=false;fm((d&&d.error)||"Could not save.","bad");}};
-  if($("gClear"))$("gClear").onclick=async()=>{if(!confirm("Remove this assignment?"))return;const d=await api("/api/notify-groups/clear",{kind:KIND});close_();if(d.ok){pickST(d);draw();say(d.message,"ok");check();}else say(d.error||"Could not remove.","bad");};
+  if($("gClear"))$("gClear").onclick=async()=>{if(!confirm(ME.canEdit?"Remove this assignment?":"Ask the main admin to remove this assignment?"))return;const d=await api("/api/notify-groups/clear",{kind:KIND});close_();if(d.ok){pickST(d);draw();say(d.message,"ok");check();}else say(d.error||"Could not remove.","bad");};
 }
 $("sheet").addEventListener("click",async e=>{
   if(e.target.id==="tMake"){if(!PICK||!PICK.chat)return;e.target.disabled=true;const d=await api("/api/notify-groups/topic-create",{chat:PICK.chat,title:$("tNew").value});e.target.disabled=false;if(!d.ok){fm(d.error,"bad");return;}PICK.topic=d.topic;PICK.topicTitle=d.topicTitle;gDraw();return;}
