@@ -168,7 +168,7 @@ function register(app, ctx) {
   // Every other product type keeps 1A, 1B … 1Z, 2A …
   const isConType = pt => /\b(console|consult)/i.test(String(pt || ""));
   // v189: EVERY product type has its own ID prefix (CH1, CON1, TV1, WD1 …). Unknown / "Others" types use OT1, OT2 … so every product gets an ID.
-  const ID_PREFIXES = [["SH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i]];
+  const ID_PREFIXES = [["SH", /shoe\s*shelf/i], ["CON", /\b(console|consult)/i], ["CD", /chest\s*drawer/i], ["CTR", /\bcent(er|re)\b/i], ["TV", /\btv\b/i], ["DT", /dining/i], ["CT", /coffee/i], ["WD", /wardrobe/i], ["BD", /\bbed\b/i], ["SF", /sofa/i], ["CB", /cabinet/i], ["MR", /mirror/i], ["GD", /gadget/i]];
   // v250: the Shoe Shelf prefix is now SH (it was CH). Products that already have a CH… ID keep it; new Shoe Shelf IDs are SH… and continue the numbering after the last CH ID.
   const LEGACY_PREFIX = { SH: "CH" };
   const ALL_PREFIXES = [...ID_PREFIXES.map(x => x[0]), ...Object.values(LEGACY_PREFIX), "OT"];
@@ -770,7 +770,7 @@ function register(app, ctx) {
     if (f.photoBuf && f.photoBuf.length > 200 && f.photoBuf.length <= 1.5 * 1024 * 1024) { try { photo = await savePhoto("data:image/jpeg;base64," + f.photoBuf.toString("base64")); } catch {} }
     const requestedCode = clip(f.code, 30);
     const p = { id: uid(), ptype: clip(f.ptype, 40), code: requestedCode && !codeTaken(requestedCode) ? requestedCode : (f.seqId ? nextSeqCode(f.ptype) : nextCode()), sno: "", model: up(f.model, 40), desc: clip(f.desc, 160), orderType: f.orderType === "ORDER" ? "ORDER" : "READYMADE", priority: priorityOf2(f.priority || "MEDIUM"),
-      category: /^shoe shelf$/i.test(String(f.ptype || "").trim()) ? "SHOE SHELF" : "OTHERS", handle: clip(f.handle, 60), capacity: clip(f.capacity, 40), material: clip(f.material, 60), salesName: clip(f.salesName, 80), location: "", deliveryDate: dateOk(f.deliveryDate) ? clip(f.deliveryDate, 10) : "", changes: "", note: clip(f.note, 300),
+      category: /^shoe shelf$/i.test(String(f.ptype || "").trim()) ? "SHOE SHELF" : /^gadgets?$/i.test(String(f.ptype || "").trim()) ? "GADGETS" : "OTHERS", handle: clip(f.handle, 60), capacity: clip(f.capacity, 40), material: clip(f.material, 60), salesName: clip(f.salesName, 80), location: "", deliveryDate: dateOk(f.deliveryDate) ? clip(f.deliveryDate, 10) : "", changes: "", note: clip(f.note, 300),
       photo, status: "workflow", added: stamp(req), history: [], orderRef: clip(f.orderRef, 60), jobId: clip(f.jobId, 40), custom: !!f.custom, color: clip(f.color, 40), wsSaved: !!f.wsSaved }; // v177: custom = a one-off custom product (Workshop → Readymade → Custom products)
     hist(p, "Added to Workflow (sent to the workshop)", req);
     bumpCounter(p.code); db.products.unshift(p); persist(); scheduleBackup();
