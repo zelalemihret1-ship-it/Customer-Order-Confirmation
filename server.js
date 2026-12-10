@@ -3556,6 +3556,9 @@ app.post("/api/telegram/webhook", async (req, res) => {
       await deliverPendingCards(botMessage.chat, botMessage.from || botMessage.chat, botMessage.text || "").catch(e => console.warn("deliverPendingCards:", e.message));
     }
 
+    // v313: "Tap here if the ✅ button is not shown" link of a Workshop / Finishing post → finishes it for ANY member
+    if (botMessage?.text && botMessage.chat?.type === "private" && /^\/start(?:@\w+)?\s+w[fd]_/i.test(String(botMessage.text).trim())) await safely("workshop start link", () => workshopModule.handleStartLink(botMessage));
+
     // Customer typed a comment in the bot chat after tapping 💬 Comment.
     if (botMessage?.text && botMessage.chat?.type === "private" && !/^\/start(?:\s|$)/i.test(String(botMessage.text).trim())) {
       await supabaseReady;
