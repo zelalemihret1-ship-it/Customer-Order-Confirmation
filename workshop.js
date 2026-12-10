@@ -961,6 +961,13 @@ function register(app, ctx) {
     const word = { finishing: "moved back to Workshop (posted in the Workshop group)", stock: "moved back to Finishing (posted in the Finishing group)", sold: "moved back to Stock" }[String(req.body?.from || "")] || "moved back";
     res.json({ ...productsView(), ok: done > 0, error: done ? "" : err, warning: done && err ? err : "", message: done ? `↩ ${done} product${done === 1 ? "" : "s"} ${word}.` : undefined });
   });
+  // v315: ✏️ edit a product's details and photo (Products page, every stage). The Product ID is never changed.
+  app.post("/api/products/edit", requireAccess, express.json({ limit: "4mb" }), async (req, res) => {
+    if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
+    if (typeof R().wsEditProduct !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
+    const b = req.body || {}, r = await R().wsEditProduct(String(b.id || ""), b, clip(req.actor?.name || "Admin", 60));
+    res.json({ ...productsView(), ok: !!r.ok, error: r.error || "", message: r.ok ? `✅ ${r.code} saved.` : undefined });
+  });
   // v189: 🗑 delete products from the Products page (main admin only)
   // v209: hold & move on the Products page — the order is saved for everyone
   app.post("/api/products/reorder", requireAccess, express.json({ limit: "1mb" }), (req, res) => {
