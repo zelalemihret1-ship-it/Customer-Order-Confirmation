@@ -431,14 +431,16 @@ function register(app, ctx) {
       else await tg("editMessageText", { chat_id: chat, message_id: mid, text: batchCaption(b), parse_mode: "HTML", reply_markup: markup });
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Workshop: could not edit the post:", e?.message || e); }
   }
-  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity }) {
+  async function orderFromCatalog(c, actor, { qty, size, note, material, color, handle, capacity, photo }) {
     if (c.kind !== "custom") { material = clip(material, 60) || c.material; color = clip(color, 40) || c.color; handle = clip(handle, 60) || c.handle; } else { material = c.material; color = c.color; handle = c.handle; }
     const g = groupOf(actor), fg = finGroupOf(actor);
     if (!g) return { ok: false, error: noGroup };
     qty = Math.max(1, Math.min(parseInt(qty, 10) || 1, 20));
     const by = clip(actor?.name || "Admin", 60), measure = fmtSize(size) || c.size, custom = c.kind === "custom";
     capacity = clip(capacity, 40) || (c.sizeCaps || {})[measure] || c.capacity || "";
-    let buf = null; try { buf = c.photo ? await R().wsPhotoBuf(c.photo) : null; } catch {}
+    // v305: the admin can choose WHICH of the model's photos goes with this order (default: the first / main photo)
+    const havePh = [...(Array.isArray(c.photos) ? c.photos : []), c.photo].filter(Boolean), usePh = havePh.includes(String(photo || "")) ? String(photo) : (c.photo || havePh[0] || "");
+    let buf = null; try { buf = usePh ? await R().wsPhotoBuf(usePh) : null; } catch {}
     const made = [];
     try {
       for (let i = 0; i < qty; i++) {
@@ -762,7 +764,7 @@ function register(app, ctx) {
     if (items.some(x => !x.size)) return res.json({ ...view(req.actor), ok: false, error: "Type the measurement." });
     let sent = 0, err = ""; const codes = [];
     for (const it of items) {
-      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity });
+      const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note: req.body?.note, material: req.body?.material, color: req.body?.color, handle: req.body?.handle, capacity: it.capacity, photo: req.body?.photo });
       if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { err = r.error; break; }
     }
     res.json({ ...view(req.actor), ok: sent > 0, error: sent ? "" : err, warning: sent && err ? "Some were not sent: " + err : "", message: sent ? `✅ ${sent} product${sent === 1 ? "" : "s"} (${codes.join(", ")}) sent to the workshop group and added to Products → Workshop.` : undefined });
@@ -782,7 +784,7 @@ function register(app, ctx) {
       let all = true; // v216: each prepared product carries its own material / colour / handle / note
       const note = o.note != null ? o.note : req.body?.note, std = c.kind !== "custom";
       for (const it of items) {
-        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note, capacity: it.capacity, ...(std ? { material: o.material, color: o.color, handle: o.handle } : {}) });
+        const r = await orderFromCatalog(c, req.actor, { qty: it.qty, size: it.size, note, capacity: it.capacity, photo: o.photo, ...(std ? { material: o.material, color: o.color, handle: o.handle } : {}) });
         if (r.ok) { sent += r.sent; codes.push(...r.codes); } else { all = false; errs.push(c.model + ": " + (r.error || "not sent")); break; }
       }
       if (all) done.push(oi);
