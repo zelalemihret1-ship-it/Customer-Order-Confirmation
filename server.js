@@ -3976,9 +3976,27 @@ async function customerBoughtFromStock(customerId, text, by) {
   try { await sheets.callerSave(callerSheetRow(rec)); } catch {}
   return true;
 }
+// v328: QR scan → 🆕 Order this product: a readymade product (finished or still in the workshop) is assigned to a customer as an ORDER product.
+// An order record is made (like a normal order, no card is sent to the customer), the product becomes orderType ORDER with orderRef = that order, and the customer's Order id list is updated.
+async function assignProductToCustomer(p, cust, d, by) {
+  d = d || {};
+  const num = v => Math.max(0, Math.round((Number(String(v == null ? "" : v).replace(/[,\s]/g, "")) || 0) * 100) / 100);
+  const ambar = /ambar/i.test(String(d.type || "")), now = callerNow();
+  const o = { id: nextId++, token: require("crypto").randomBytes(12).toString("hex"), customerId: cust.id, customerName: cust.name || "", phone: cust.phone || "", location: cust.location || "", telegramUsername: cust.username || "", status: "Confirmed", createdAt: new Date().toISOString(), comments: [],
+    product: p.ptype || "", productModel: p.model || "", modelCode: p.model || "", productId: p.code, productCodes: [p.code], productIds: [p.id], color: p.color || "", material: p.material || "", handle: p.handle || "", photo: p.photo || "", photos: p.photo ? [p.photo] : [],
+    payment: num(d.total) ? String(num(d.total)) : "", advance: num(d.advance) ? String(num(d.advance)) : "", orderDate: now.date, completionDate: "", deliveryDate: "",
+    deliveryType: ambar ? "By Ambar Delivery" : "Self Pick Up", deliveryService: ambar ? (/^express$/i.test(String(d.service || "")) ? "Express" : "Economy") : "", deliveryFee: ambar && num(d.fee) ? String(num(d.fee)) : "",
+    createdByName: by || "", createdByRole: "admin", sent: false, closed: true, groupOnly: true, customerDelivered: false, deliveryNote: "Assigned from a scanned QR label — no card was sent to the customer.",
+    workshopSent: { at: now.date + " " + now.time, ts: Date.now(), by: by || "", count: 1, codes: [p.code], assigned: true }, source: "qr-assign" };
+  o.telegramName = telegramNameFor(o);
+  o.orderId = nextOrderId(cust.id, o.orderDate, ""); reservedOrderIds.add(o.orderId.toLowerCase());
+  await saveOrderRecord(o);
+  try { await linkOrderToCustomer(o); } catch (e) { console.warn("QR assign: customer order list not updated:", e.message); }
+  return o;
+}
 const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
-const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, assignProduct: assignProductToCustomer, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
 // ── Photo Collections v256: Home → 🖼 Photo Collections (main admin only): photos grouped by product type → select many → send to Telegram customers FROM THE ADMIN'S OWN ACCOUNT (module + page: /collections.html) ──
 const collectionsModule = require("./collections").register(app, { requireAccess, accountFor, resolveUser: resolveUserEntity, getCallers: () => callersDb, supabase, baseDir: BUSINESS_STORE_DIR });
