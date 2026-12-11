@@ -26,7 +26,7 @@ The app has two sides. Keep them apart — the monthly routine in section 4 only
 | Weekly Story | `/stories.html` | Plan 7 photos / videos, one posted per day (videos are converted with ffmpeg). |
 | 🖼 Photo Collections (v256) | `/collections.html` | **Main admins only.** Add many photos per product type (Shoe Shelf, Dining Table …), select several, pick several Telegram customers and send them as albums — always from the admin's own Telegram account, never the bot. |
 | Reports | `/reports.html` | **View only** (except Month end, section 4): Workflow · Stock · Stock view · Material, with the Google Sheet backup. |
-| Workshop | `/workshop.html` | Send Standard, Custom and order products to the workshop Telegram group; Sold Out group; restock. |
+| Workshop | `/workshop.html` | Send Standard, Custom and order products to the workshop Telegram group; Sold Out group; restock. **✏️ Edit tab:** change the photo and the text of a post already sent to the Workshop / Finishing group (the post is edited in place, the ✅ button stays, Reports is updated too). |
 | Material | `/material.html` | Cut · Add · Edit materials with main-admin confirmation. |
 | Stock | Home → Stock view | Every in-stock product with photo and full info (`GET /api/stock`). |
 | Administration | Home → Administration | **Original main admin only** — Manage Admins, Setup & Checks (assigned Telegram groups), Google Sheet connection, full Start from ZERO and Backups. |
