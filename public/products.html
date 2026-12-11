@@ -247,6 +247,8 @@ function editProduct(id){
     '<label>Product type</label><input type="text" id="e_ptype" list="e_ptl" value="'+esc(p.ptype||"")+'" autocomplete="off"><datalist id="e_ptl">'+PT_LIST.map(t=>'<option value="'+esc(t)+'">').join("")+'</datalist>'+
     f("desc","📐 Measurement",p.desc,"e.g. 80x30x120")+
     f("material","🧱 Material",p.material)+f("color","🎨 Color",p.color)+f("handle","🔧 Handle type",p.handle)+f("capacity","👟 Shoe capacity",p.capacity,"e.g. 12 pairs")+
+    '<label>🔁 Product type (READYMADE ⇄ ORDER)</label><select id="e_otype" style="width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #d9d3c4;font:inherit"><option value="READYMADE"'+(/CUS|ORD/i.test(p.orderType||"")?'':' selected')+'>READYMADE</option><option value="ORDER"'+(/CUS|ORD/i.test(p.orderType||"")?' selected':'')+'>ORDER</option></select>'+
+    '<div id="e_orefw" style="display:'+(/CUS|ORD/i.test(p.orderType||"")?'block':'none')+'">'+f("oref","🧾 Order ID (optional)",p.orderRef,"e.g. 0123T")+'</div>'+
     '<label>📝 Note</label><textarea id="e_note" maxlength="300">'+esc(p.note||"")+'</textarea>'+
     '<div class="msg" id="e_msg"></div><div class="btns"><button class="btn block" id="e_save" type="button">💾 Save changes</button><button class="btn sec block" id="e_cancel" type="button">Cancel</button></div>');
   const redraw=()=>{$("e_ph").innerHTML=photoBox();};
@@ -254,11 +256,12 @@ function editProduct(id){
   $("e_file").onchange=async()=>{const fl=$("e_file").files&&$("e_file").files[0];if(!fl)return;try{NEWP=await shrink(fl);GONE=false;redraw();}catch(e){$("e_msg").className="msg bad";$("e_msg").textContent=e.message;}};
   $("e_rm").onclick=()=>{NEWP="";GONE=true;redraw();};
   $("e_cancel").onclick=close;
+  $("e_otype").onchange=()=>{$("e_orefw").style.display=$("e_otype").value==="ORDER"?"block":"none";};
   $("e_save").onclick=async()=>{
     if(BUSY)return;const v=k=>$("e_"+k).value;
     const em=(t)=>{$("e_msg").className="msg bad";$("e_msg").textContent=t;};if(!v("model").trim()&&!v("desc").trim()&&!v("ptype").trim()){em("Write the model or the measurement.");return;}
     BUSY=true;$("e_save").disabled=true;$("e_save").textContent="Saving…";
-    const body={id,model:v("model"),ptype:v("ptype"),desc:v("desc"),material:v("material"),color:v("color"),handle:v("handle"),capacity:v("capacity"),note:$("e_note").value};
+    const body={id,model:v("model"),ptype:v("ptype"),desc:v("desc"),material:v("material"),color:v("color"),handle:v("handle"),capacity:v("capacity"),note:$("e_note").value,orderType:$("e_otype").value,orderRef:$("e_oref")?$("e_oref").value:""};
     if(NEWP)body.photo=NEWP;else if(GONE)body.removePhoto=true;
     const d=await api("/api/products/edit",body);
     if(d&&d.ok===false){BUSY=false;$("e_save").disabled=false;$("e_save").textContent="💾 Save changes";em(d.error||"Could not save.");return;}
