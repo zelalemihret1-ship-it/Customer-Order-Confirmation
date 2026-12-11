@@ -1,3 +1,24 @@
+## v327 — Workshop: ✏️ Edit sent posts (change the photo and the message in the Telegram group)
+- **Workshop → ✏️ Edit** (new tab after 📤 Sent). It lists the posts already sent to the **Workshop** and **Finishing** groups (newest first, search by Product ID / type / size, filter Workshop / Finishing). Tap one to change the **photo** (📷 Change photo — the picture is shrunk automatically), **product type, measurement, material, color, handle, capacity/seats/drawers…, order ID (order posts) and note**, then **💾 Save & update the Telegram post**.
+- The message **in the group is edited in place** (no new post): the picture is replaced, the text is rebuilt in the same AMBAR FURNITURE format, and the ✅ Finished button / "left" counter stay as they were. If Telegram refuses (post deleted, bot removed) nothing else is changed and the reason is shown.
+- The products in **Reports** (Products page, Workflow, Stock) get the same new details and photo, so the next Finishing post uses the corrected info. The **Product ID is never changed**.
+- A post that was sent without a photo gets a new post with the photo and the old one is removed (Telegram cannot add a photo to a text message).
+- Note: the workshop cards are posted by the AMBAR bot (needed for the ✅ button for every member), so the bot edits them; the bot must still be an admin of the group. Permission: same as ordering to the workshop (Manage Admins → Section access → Workshop → order).
+- Files: `workshop.js` (`GET /api/workshop/posts`, `POST /api/workshop/posts/edit`), `public/workshop.html`.
+
+
+## v326 — Workflow: always show which script the Google Sheet is really running
+- Reports → Workflow shows a green line **☁ Google Sheet script: reports-21 ✓ up to date · last backup HH:MM**, or the red ⚠ box with the running version vs the needed version. No guessing: if the line is not green, the sheet is not running the new script.
+- Checked end to end with the real code (add a product → Finished → build the sheet): the product stays in the Workflow tab as **red · FINISHED** with its finished date.
+- Files: `reports.js`, `public/reports.html`.
+
+
+## v325 — Home 📷 Scan QR shows for ALL admins
+- The floating **📷 Scan QR** button on Home now appears for every admin (main admins, assigned admins and view-only admins), not only the main admin. It opens the same popup with the scanned label information.
+- Scanning is read-only: **💰 Mark as SOLD**, the **🏷 QR Labels** tile (make / print labels, QR settings) and the customer list stay **main-admin only**; other admins just do not see those parts of the popup.
+- Files: `public/home.html`, `public/qrlabels.html`, `qrlabels.js`.
+
+
 ## v324 — Workflow: loud warning when the Google Sheet is not in step with the app
 - Reports → Workflow shows a big red **⚠ The Google Sheet is NOT up to date** box (with the exact steps and a button to the backup panel) when the sheet still runs an OLD deployed script or the last backup failed. That is the only case where the sheet can look different from the app list (finished rows red, nothing removed).
 - Files: `public/reports.html`.
