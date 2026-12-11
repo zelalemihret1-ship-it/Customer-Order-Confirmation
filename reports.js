@@ -143,7 +143,7 @@ function register(app, ctx) {
       // v316: the Google script that runs in the sheet is the LAST DEPLOYED version, not the pasted one. If it is older than the bundled file, say so (this is why a fix "does nothing" in the sheet).
       let want = ""; try { want = (/var VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "reports-sheet-script.gs"), "utf8")) || [])[1] || ""; } catch {}
       const old = want && String(d.version || "") !== want;
-      cfg.backup = { at: new Date().toISOString(), d: n.d, t: n.t, ok: !old, error: old ? `The Google script running in your sheet is the OLD version (${d.version || "unknown"}); this app needs ${want}. Open the sheet → Extensions → Apps Script, paste the newest reports-sheet-script.gs (replace everything), Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy. Until then the sheet keeps the old behaviour.` : "", count: d.rows || 0, month: n.d.slice(0, 7) };
+      cfg.backup = { at: new Date().toISOString(), d: n.d, t: n.t, scriptVersion: String(d.version || ""), ok: !old, error: old ? `The Google script running in your sheet is the OLD version (${d.version || "unknown"}); this app needs ${want}. Open the sheet → Extensions → Apps Script, paste the newest reports-sheet-script.gs (replace everything), Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy. Until then the sheet keeps the old behaviour.` : "", count: d.rows || 0, month: n.d.slice(0, 7) };
       if (d.url) cfg.sheetUrl = d.url;
       if (d.name) cfg.sheetName = d.name;
       await saveCfg();
@@ -214,7 +214,7 @@ function register(app, ctx) {
     if (db.log.length > 6000) db.log.length = 6000;
   };
   const fail = (res, error) => res.json({ ok: false, error });
-  const backupInfo = () => ({ configured: !!cfg.scriptUrl, sheetName: cfg.sheetName || "", sheetUrl: cfg.sheetUrl || "", at: cfg.backup.at || "", d: cfg.backup.d || "", t: cfg.backup.t || "", ok: cfg.backup.ok, error: cfg.backup.error || "", count: cfg.backup.count || 0 });
+  const backupInfo = () => ({ configured: !!cfg.scriptUrl, sheetName: cfg.sheetName || "", sheetUrl: cfg.sheetUrl || "", at: cfg.backup.at || "", d: cfg.backup.d || "", t: cfg.backup.t || "", ok: cfg.backup.ok, error: cfg.backup.error || "", count: cfg.backup.count || 0, scriptVersion: cfg.backup.scriptVersion || "", scriptWanted: (() => { try { return (/var VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "reports-sheet-script.gs"), "utf8")) || [])[1] || ""; } catch { return ""; } })() });
   const salesNames = () => [...new Set([...appAdminsLive().map(a => a.name), ...db.products.map(p => p.salesName), ...db.products.map(p => p.sold && p.sold.by)].map(x => clip(x, 80)).filter(Boolean))].sort();
   const view = () => ({ appBuild: "v174", viewOnly: true, workshop: feed(), tg: tgInfo(), sales: salesNames(), handles: [...new Set(db.products.map(p => p.handle).filter(Boolean))].sort(), cats: ["SHOE SHELF", "OTHERS", "GADGETS"], products: db.products, materials: orderedMaterials(), matGroups: groupsOrdered(), log: db.log.slice(0, 400), backup: backupInfo(), now: nowEth(), nextCode: nextCode() });
   const done = (res, message) => { persist(); scheduleBackup(); res.json({ ok: true, message, ...view() }); };
