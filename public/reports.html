@@ -484,8 +484,8 @@ function render(){
   const lrow=(p,metaTxt,acts,cls)=>'<div class="lrow '+(cls||"")+'">'+th(p)+'<div class="mid"><div class="nm">'+esc(lab(p))+'</div><div class="meta">'+small(p,metaTxt)+'</div></div><div class="rt">'+acts+'</div></div>';
   if(tab==="wf"){
     // v321: ONE list like the Google Sheet — a product that moved to Stock is NOT removed: it stays in the same place (oldest start first), in RED, with its FINISHED date at the end.
-    const isFin=p=>p.status!=="workflow"&&!!(p.finished&&p.finished.d);
-    const L=S.products.filter(p=>(p.status==="workflow"||isFin(p))&&hit(text(p))).sort((a,b)=>(((a.added||{}).d||"")+((a.added||{}).t||"")).localeCompare(((b.added||{}).d||"")+((b.added||{}).t||"")));
+    const isFin=p=>p.status==="stock"||p.status==="sold"; // v323: finished = in Stock or Sold (even if its finished date is missing) → only the colour changes, the row is NEVER removed
+    const L=S.products.filter(p=>hit(text(p))).sort((a,b)=>(((a.added||{}).d||"")+((a.added||{}).t||"")).localeCompare(((b.added||{}).d||"")+((b.added||{}).t||"")));
     const stx=p=>p.status==="sold"?"💰 SOLD":"📦 IN STOCK";
     h=L.map(p=>isFin(p)
       ?(LM?lrow(p,tyPill(p)+" "+prPill(p)+" · "+esc(fmtDT(p.added))+" · <b>FINISHED · "+stx(p)+"</b> · Finished date <b>"+esc(fmtDT(p.finished))+"</b>",ic("edit",p.id,"✏️ Edit")+ic("times",p.id,"🕒 Dates & times")+ic("hist",p.id,"📜 History"),"fin")
@@ -493,7 +493,7 @@ function render(){
       :(LM?lrow(p,tyPill(p)+" "+prPill(p)+(p.workshopStage?" · Workshop: "+(p.workshopStage==="finishing"?"In finishing":"In workshop"):"")+asgOf(p)+" · "+esc(fmtDT(p.added)),(p.jobId?'<span class="pill wait">Workshop manages stage</span>':'<button class="b sm main" data-a="finish" data-id="'+p.id+'" title="Finished → In Stock">✅</button>')+ic("edit",p.id,"✏️ Edit")+ic("times",p.id,"🕒 Dates & times")+ic("hist",p.id,"📜 History")+ic("del",p.id,"🗑 Delete","red"))
         :'<div class="item">'+head(p)+'<div class="meta">Started <b>'+esc(fmtDT(p.added))+'</b>'+(p.added&&p.added.by?' · '+esc(p.added.by):'')+(p.workshopStage?' · <b>Workshop: '+(p.workshopStage==='finishing'?'In finishing':'In workshop')+'</b>':'')+asgOf(p)+'</div>'
         +'<div class="acts">'+(p.jobId?'<span class="pill wait">Workshop manages stage</span>':'<button class="b main" data-a="finish" data-id="'+p.id+'">✅ Finished → In Stock</button>')+'<button class="b" data-a="hist" data-id="'+p.id+'">📜</button><button class="b" data-a="edit" data-id="'+p.id+'">✏️</button><button class="b" data-a="times" data-id="'+p.id+'" title="Dates & times">🕒</button><button class="b red" data-a="del" data-id="'+p.id+'">🗑</button></div></div>')).join("");
-    if(!L.length)h='<div class="empty">'+(S.products.some(p=>p.status==="workflow"||p.finished)?"No product matches your search.":"<b>No product in Workflow yet.</b><br>Products are added in the <b>Workshop</b> section (they get their Product ID there).<br>When it is finished, press <b>Finished → In Stock</b> — it stays here in red with its finished date, and also appears in <b>Stock</b> and <b>Stock view</b>.")+'</div>';
+    if(!L.length)h='<div class="empty">'+(S.products.length?"No product matches your search.":"<b>No product in Workflow yet.</b><br>Products are added in the <b>Workshop</b> section (they get their Product ID there).<br>When it is finished, press <b>Finished → In Stock</b> — it stays here in red with its finished date, and also appears in <b>Stock</b> and <b>Stock view</b>.")+'</div>';
   }else if(tab==="st"){
     if(sub==="stock"){
       const L=st.filter(p=>hit(text(p))).sort((a,b)=>((a.finished||{}).d+(a.finished||{}).t).localeCompare((b.finished||{}).d+(b.finished||{}).t));
