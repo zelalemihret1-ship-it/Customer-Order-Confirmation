@@ -89,7 +89,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
     </div>
   </div>
 
-  <div class="seg" id="seg"><button data-t="standard" class="on">📦 Standard</button><button data-t="custom">🎨 Custom</button><button data-t="orders">📋 Orders ↗</button><button data-t="sent">📤 Sent</button></div>
+  <div class="seg" id="seg"><button data-t="standard" class="on">📦 Standard</button><button data-t="custom">🎨 Custom</button><button data-t="orders">📋 Orders ↗</button><button data-t="sent">📤 Sent</button><button data-t="posts">✏️ Edit</button></div>
   <div id="out"></div>
 </main>
 
@@ -99,7 +99,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let S=null,TAB="ready",SEL=new Set(),Q="",BUSY=false;
-try{const t=localStorage.getItem("wsTab");if(["ready","sent"].includes(t))TAB=t;}catch{}
+try{const t=localStorage.getItem("wsTab");if(["ready","sent","posts"].includes(t))TAB=t;}catch{}
 let VIEW="list";try{if(localStorage.getItem("wsView")==="large")VIEW="large";}catch{}
 let RTAB="standard";try{const t=localStorage.getItem("wsRTab");if(["standard","custom"].includes(t))RTAB=t;}catch{}
 
@@ -142,13 +142,65 @@ function render(){
   const CAN=S.can||{};$("sgCard").style.display=CAN.sold===false?"none":"";$("grTog").closest(".card").style.display=CAN.groups===false?"none":""; // v191: the main admin can switch the group choice off for an admin
   $("grSum").textContent="· Workshop "+(S.group?"✓":"✗")+" · Finishing "+(S.finGroup?"✓":"✗")+(CAN.sold===false?"":" · Sold Out "+(S.soldGroup?"✓":"✗"));
   document.querySelectorAll("#seg button").forEach(b=>b.classList.toggle("on",TAB==="ready"?b.dataset.t===RTAB:b.dataset.t===TAB));
-    if(TAB==="orders")drawOrders();else if(TAB==="ready")drawReady();else drawSent();
+    if(TAB==="orders")drawOrders();else if(TAB==="ready")drawReady();else if(TAB==="posts")drawPosts();else drawSent();
   drawDraftBar();
 }
 $("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
   if(t==="orders"){location.href="/callers.html"+location.hash;return;} // orders are sent from the customer data (Customer ID → Move)
   if(t==="standard"||t==="custom"){TAB="ready";RTAB=t;try{localStorage.setItem("wsRTab",RTAB);}catch{}}else TAB=t;
-  SEL.clear();Q="";try{localStorage.setItem("wsTab",TAB);}catch{}render();});
+  SEL.clear();Q="";try{localStorage.setItem("wsTab",TAB);}catch{}if(TAB==="posts"){POSTS=null;}render();});
+
+
+// ── v327: ✏️ EDIT POSTS — change the photo and the text of a post that is already in the Telegram group ──────────────
+let POSTS=null,PQ="",PSTAGE="all";
+async function loadPosts(){const d=await api("/api/workshop/posts");if(d&&d.ok){POSTS=d;if(TAB==="posts")drawPosts();}else{POSTS=POSTS||{posts:[],error:(d&&d.error)||"Could not load."};if(TAB==="posts")drawPosts();}}
+function postRow(x){
+  const i=x.info,meta=[i.ptype,i.desc&&("📏 "+i.desc),i.material&&("🧱 "+i.material),i.color&&("🎨 "+i.color),i.handle&&("🔧 "+i.handle),i.capacity&&(specIc(i.ptype)+" "+i.capacity),i.note&&("📝 "+i.note)].filter(Boolean).join(" · ")||"—";
+  const th=i.photo?thumb("/api/reports-photo/"+i.photo+".jpg"):'<div class="th">🛋</div>';
+  return '<div class="it" data-post="'+esc(x.id)+'" style="cursor:pointer">'+th+'<div class="mid"><div class="t">'+esc(x.codes.slice(0,4).join(", "))+(x.codes.length>4?" +"+(x.codes.length-4):"")+'</div><div class="m">'+esc(meta)+'<br><span class="pill '+(x.stage==="finishing"?"blue":"wait")+'">'+(x.stage==="finishing"?"🎨 Finishing post":"🛠 Workshop post")+'</span> '+(x.left?'<span class="pill wait">⏳ '+x.left+' left</span>':'<span class="pill ok">✔ all finished</span>')+' '+(x.editedAt?'<span class="pill ok">✏️ edited '+esc(x.editedAt)+'</span>':'')+'</div></div><div class="rt"><button class="btn sm" data-post="'+esc(x.id)+'">✏️ Edit</button></div></div>';
+}
+function drawPosts(){
+  if(!POSTS){$("out").innerHTML='<div class="card"><div class="empty">Loading the sent posts…</div></div>';loadPosts();return;}
+  const q=PQ.toLowerCase(),all=POSTS.posts||[],L=all.filter(x=>(PSTAGE==="all"||x.stage===PSTAGE)&&(!q||[x.codes.join(" "),x.info.ptype,x.info.desc,x.info.model,x.info.orderId,x.info.color,x.info.material].join(" ").toLowerCase().includes(q)));
+  $("out").innerHTML='<div class="card"><h2>✏️ Edit posts in the Telegram group <span class="pill wait">'+all.length+'</span></h2><div class="hint keep" style="display:block!important">Pick a post that is already in the group → change the <b>photo</b> and the <b>message</b> → <b>Save</b>. The message in the group is edited (the ✅ button stays) and the product in Reports is updated too.</div>'+
+   '<span class="vt" style="margin:0 0 8px;display:flex"><button data-ps="all" class="'+(PSTAGE==="all"?"on":"")+'">All</button><button data-ps="workshop" class="'+(PSTAGE==="workshop"?"on":"")+'">🛠 Workshop</button><button data-ps="finishing" class="'+(PSTAGE==="finishing"?"on":"")+'">🎨 Finishing</button></span>'+
+   '<input type="text" id="pq" placeholder="Search Product ID, type, size…" value="'+esc(PQ)+'" autocomplete="off">'+
+   (L.length?L.map(postRow).join(""):'<div class="empty">'+(all.length?"No post matches your search.":(POSTS.error?esc(POSTS.error):"<b>No sent posts yet.</b><br>Posts sent to the workshop group from now on appear here."))+'</div>')+'</div>';
+  const qi=$("pq");qi.addEventListener("input",()=>{PQ=qi.value;const p=qi.selectionStart;drawPosts();const n=$("pq");n.focus();try{n.setSelectionRange(p,p);}catch{}});
+  document.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{PSTAGE=b.dataset.ps;drawPosts();});
+  document.querySelectorAll("[data-post]").forEach(el=>el.onclick=e=>{e.stopPropagation();editPost(el.dataset.post);});
+}
+// a picked picture is shrunk (max 1600 px, JPEG) so Telegram and the server accept it
+function shrinkPhoto(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error("Could not read the photo."));fr.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error("This file is not a picture."));im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,1600/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);let q=.88,u=c.toDataURL("image/jpeg",q);while(u.length>1.9*1024*1024&&q>.4){q-=.12;u=c.toDataURL("image/jpeg",q);}res(u);};im.src=fr.result;};fr.readAsDataURL(file);});}
+function editPost(id){
+  const x=(POSTS&&POSTS.posts||[]).find(p=>p.id===id);if(!x)return;const i=x.info;let NEWPH="";
+  const types=(POSTS.ptypes||S.ptypes||[]),pt=types.includes(i.ptype)||!i.ptype?types:[...types,i.ptype],sp=((POSTS.specs||S.specs||{})[i.ptype])||null,PR=POSTS.presets||S.presets||{};
+  const dl=(id,arr)=>'<datalist id="'+id+'">'+(arr||[]).map(v=>'<option value="'+esc(v)+'">').join("")+'</datalist>';
+  const cur=i.photo?"/api/reports-photo/"+i.photo+".jpg":"";
+  open('<div class="hd"><b>✏️ Edit post</b><button class="x" type="button">✕</button></div>'+
+   '<div class="hint keep" style="display:block!important"><b>'+esc(x.codes.slice(0,6).join(", "))+(x.codes.length>6?" …":"")+'</b> · '+(x.stage==="finishing"?"Finishing group":"Workshop group")+'. The Product ID stays the same.</div>'+
+   '<div class="pv"><div id="epPv">'+(cur?'<img src="'+esc(cur)+'" alt="" id="epImg" style="width:84px;height:84px;border-radius:14px;object-fit:cover" onerror="this.outerHTML=\'<div class=ph0>🛋</div>\'">':'<div class="ph0">🛋</div>')+'</div><div style="flex:1"><label for="epFile" class="btn sm sec" style="margin:0;cursor:pointer">📷 Change photo</label><input type="file" id="epFile" accept="image/*" style="display:none"><div class="hint keep" id="epPhNote" style="display:block!important;margin-top:6px">'+(x.hasPhoto?"The photo in the group will be replaced.":"This post has no photo; a new post with the photo is made and the old one removed.")+'</div></div></div>'+
+   '<label>Product type</label><select id="epType">'+pt.map(t=>'<option'+(t===i.ptype?" selected":"")+'>'+esc(t)+'</option>').join("")+'</select>'+
+   '<label>📏 Measurement</label><input type="text" id="epDesc" value="'+esc(i.desc)+'" placeholder="120*35*120" autocomplete="off">'+
+   '<label>🧱 Material</label><input type="text" id="epMat" list="dlMat" value="'+esc(i.material)+'" autocomplete="off">'+dl("dlMat",PR.material)+
+   '<label>🎨 Color</label><input type="text" id="epCol" list="dlCol" value="'+esc(i.color)+'" autocomplete="off">'+dl("dlCol",PR.color)+
+   '<label>🔧 Handle</label><input type="text" id="epHan" list="dlHan" value="'+esc(i.handle)+'" autocomplete="off">'+dl("dlHan",PR.handle)+
+   '<label id="epCapL">'+esc(sp?sp[0]+" "+sp[1]:"📌 Detail")+'</label><input type="text" id="epCap" list="dlCap" value="'+esc(i.capacity)+'" placeholder="'+esc(sp?sp[2]:"")+'" autocomplete="off">'+dl("dlCap",sp?sp[3]:PR.capacity)+
+   (i.order?'<label>🧾 Order ID</label><input type="text" id="epOrd" value="'+esc(i.orderId)+'" autocomplete="off">':'')+
+   '<label>📝 Note</label><textarea id="epNote" maxlength="300">'+esc(i.note)+'</textarea>'+
+   '<div class="btns"><button class="btn" id="epSave" type="button">💾 Save &amp; update the Telegram post</button><button class="btn sec" id="epNo" type="button">Cancel</button></div>');
+  $("epNo").onclick=close;
+  $("epType").onchange=()=>{const s2=((POSTS.specs||S.specs||{})[$("epType").value])||null;$("epCapL").textContent=s2?s2[0]+" "+s2[1]:"📌 Detail";$("epCap").placeholder=s2?s2[2]:"";$("dlCap").innerHTML=(s2?s2[3]:PR.capacity||[]).map(v=>'<option value="'+esc(v)+'">').join("");};
+  $("epFile").onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{NEWPH=await shrinkPhoto(f);$("epPv").innerHTML='<img src="'+NEWPH+'" alt="" style="width:84px;height:84px;border-radius:14px;object-fit:cover">';$("epPhNote").textContent="✔ New photo ready — it is sent when you press Save.";}catch(err){NEWPH="";say(err.message,"bad");}};
+  $("epSave").onclick=async()=>{
+    if(BUSY)return;BUSY=true;const b=$("epSave");b.disabled=true;b.textContent="Updating Telegram…";
+    const body={id:x.id,ptype:$("epType").value,desc:$("epDesc").value,material:$("epMat").value,color:$("epCol").value,handle:$("epHan").value,capacity:$("epCap").value,note:$("epNote").value,...($("epOrd")?{orderId:$("epOrd").value}:{}),...(NEWPH?{photo:NEWPH}:{})};
+    const d=await api("/api/workshop/posts/edit",body);BUSY=false;
+    if(d&&d.posts)POSTS={...POSTS,posts:d.posts};
+    if(d&&d.ok){close();say(d.message||"✅ Post updated.","ok");refresh();drawPosts();}
+    else{b.disabled=false;b.innerHTML="💾 Save &amp; update the Telegram post";say((d&&d.error)||"Could not update the post.","bad");}
+  };
+}
 
 // ── ORDER PRODUCTS ──────────────────────────────────────────────────────────
 const orderRow=(o,again)=>'<div class="it">'+thumb(o.photo)+'<div class="mid"><div class="t">'+esc(o.product||"Order")+'</div><div class="m">'+esc(o.orderId)+' · 👤 '+esc(o.customerName||"—")+(o.customerId?' ('+esc(o.customerId)+')':'')+'<br>'+esc(when(o.createdAt))+' <span class="pill '+(o.status==="Confirmed"?"ok":"wait")+'">'+esc(o.status||"Pending")+'</span> '+(o.sent?'<span class="pill blue">Sent '+esc(o.sent.at||"")+'</span>':'')+'</div></div><div class="rt">'+('<button class="btn sm '+(again?"sec":"")+'" data-send="'+esc(o.id)+'">'+(again?"Send again":"🛠 Send")+'</button>')+'</div></div>';
