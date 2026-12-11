@@ -1,3 +1,74 @@
+## v324 — Workflow: loud warning when the Google Sheet is not in step with the app
+- Reports → Workflow shows a big red **⚠ The Google Sheet is NOT up to date** box (with the exact steps and a button to the backup panel) when the sheet still runs an OLD deployed script or the last backup failed. That is the only case where the sheet can look different from the app list (finished rows red, nothing removed).
+- Files: `public/reports.html`.
+
+
+## v323 — Workflow: a finished product is NEVER removed, only its text turns red (app + Google Sheet)
+- **App (Reports → Workflow):** the list now shows EVERY product (working, in stock, sold). Before, a product in Stock without a saved finished date was hidden. Now finished = in Stock or Sold → the row stays in place, **red**, with FINISHED · IN STOCK.
+- **Google Sheet Workflow tab:** same rule. A product in Stock/Sold is always **red · FINISHED** (before, without a finished date it showed black WORKING). No row is ever filtered out by status or by month.
+- Script version **reports-21**: paste it, Save, Deploy → Manage deployments → New version, then press 🧱 Rebuild the whole sheet.
+- Files: `reports-sheet-script.gs`, `public/reports.html`.
+
+
+## v322 — Google Sheet Workflow: the number of products never goes down until the month is done
+- The app now keeps a **Workflow ledger** for the current Ethiopian month. A product that was in the app this month and is **deleted** afterwards (🗑 Delete) is still written to this month's **Workflow** tab (with its last state: black WORKING or red FINISHED + finished date), so the **Total** never decreases during the month.
+- The ledger starts again by itself when the Ethiopian month changes, and after **Month end · Start from zero** (the old tabs are archived first). A product rolled back because a send to the workshop failed is not kept (it never existed).
+- Script version **reports-20**: paste it, Save, Deploy → Manage deployments → New version, then press 🧱 Rebuild the whole sheet.
+- Files: `reports.js`, `reports-sheet-script.gs`.
+
+
+## v321 — Workflow: finished products stay IN the list, in red, with the Finished date at the end
+- **App (Reports → Workflow):** one single list, oldest start first, like the Google Sheet. A product that goes to Stock is no longer moved to a separate group: it stays in the same place, **red**, with **FINISHED · IN STOCK** and its **Finished date** at the end of the row. Edit / Dates / History stay; Delete and the Finished button are hidden for finished rows.
+- **Google Sheet Workflow tab:** a finished row is red from **No to Finished Date** (the date included). The Finished Date (last column) is always the full date dd/mm/yy (pink cell if finished in the same month).
+- Script version **reports-19**. The app compares it with the script running in the sheet: if the sheet still runs an older deployed version, Reports → ☁ Google Sheet backup shows ⚠ with the steps. Paste → Save → Deploy → Manage deployments → New version → press 🧱 Rebuild the whole sheet.
+- Files: `reports-sheet-script.gs`, `public/reports.html`.
+
+
+## v320 — Rebuild the whole Google Sheet (button)
+- **Reports → ☁ Google Sheet backup → 🧱 Rebuild the whole sheet.** Every **Workflow · / Stock · / Material ·** tab of every Ethiopian month is redrawn from the app data, even if the script thinks nothing changed. Use it after pasting a new script or when a tab looks wrong.
+- Workflow tabs follow the v319 rule: every product started in that month or earlier, black WORKING / red FINISHED, Total row, LAST box.
+- **Archive …** tabs and your own tabs are not touched. Sold products removed by "Month end · Start from zero" stay gone, as before.
+- Script version **reports-18**: paste it, Save, Deploy → Manage deployments → New version, then press **🧱 Rebuild the whole sheet**.
+- **Fixed in the app:** Reports → Workflow no longer removes finished products at the next Ethiopian month. Every finished product stays under the red **✅ Finished → In Stock** group (newest first, with its finished date and IN STOCK / SOLD), so the app matches the Google Sheet. Sold products are still removed only by "Month end · Start from zero". The Workflow PDF export follows the same rule.
+- Files: `reports-sheet-script.gs`, `reports.js` (new `/api/reports/backup/rebuild`), `public/reports.html`.
+
+
+## v319 — Google Sheet Workflow: nothing vanishes in the new month
+- Every month's **Workflow** tab now lists **every product started in that month or earlier** — it is never removed when it is finished, and never removed when a new month starts. Not finished = **black · WORKING**; finished (in Stock) = **red · FINISHED** with its **Finished date** always filled (the day number on pink when it was finished in that same month, the full date dd/mm/yy otherwise).
+- Before (v192 rule) finished products were dropped from the next month's tab; that rule is removed for Workflow.
+- Stock and Material tabs are unchanged.
+- Script version **reports-17**: paste it, Save, Deploy → Manage deployments → New version, then 🔄 Back up now.
+- Files: `reports-sheet-script.gs`.
+
+
+## v318 — Google Sheet Workflow: red = finished (in Stock) · black = not finished, in every month tab
+- Workflow tab now follows ONE rule, like your reference sheet: a product that is **finished (moved to Stock) is shown in RED** (No … Status red, FINISHED, pink Finished-date cell) and a product **not finished is BLACK (WORKING)**. A product is never removed from the month it was started in, even when it is finished in a later month (before, such a row turned back to black WORKING in the old month's tab).
+- A new month's Workflow tab lists the products still WORKING from before plus everything started or finished in that month (finished ones red until the month is done).
+- Layout unchanged (title, header, Total row, LAST box, dropdowns). Script version **reports-16** — paste it, Save, Deploy → Manage deployments → New version.
+- Files: `reports-sheet-script.gs`.
+
+
+## v317 — Google Sheet: tell the admin when the sheet runs an OLD script · safer Workflow rows
+- The Google script in the sheet runs the **last DEPLOYED version**, not the text you pasted. If it was pasted but not deployed as a **New version**, the sheet keeps the old behaviour (finished products missing from Workflow / no red). The app now checks the script version after every backup and, if it is older than the bundled `reports-sheet-script.gs`, shows **⚠ Last backup failed** with the exact steps (Reports → ☁ Google Sheet backup).
+- The script (now **reports-15**) no longer stops if a product has no start date, so one bad record can never freeze the whole sheet.
+- Checked with a simulation of the real script: a finished product stays in the month's **Workflow** tab with the whole row red (FINISHED + date) AND is in the **Stock** tab; the next month's Workflow tab lists only products still working.
+- Files: `reports.js`, `reports-sheet-script.gs`.
+
+
+## v316 — Google Sheet Workflow: a finished product stays in the month's Workflow tab (red) until the month is done
+- **Fixed:** a product STARTED in an earlier month and FINISHED in the current month was dropped from the current month's **Workflow** sheet at the moment it was finished. It now stays in that month's Workflow tab with the whole row in **red** (FINISHED + finished date) until the month ends; the next month's tab no longer lists it. (Products started and finished in the same month already stayed.)
+- Reports → Workflow in the mini app is unchanged: products finished this month stay under **✅ Finished → In Stock** in red until the Ethiopian month ends.
+- **You must paste the new `reports-sheet-script.gs` (script version reports-14) into the reports Google Sheet's Apps Script, save, and Deploy → Manage deployments → New version.** Then the tabs rebuild by themselves.
+- Files: `reports-sheet-script.gs`.
+
+
+## v315 — Products: ✏️ Edit photo & details (Stock and every other tab)
+- Every product on **Products** now has **✏️ Edit** (on the card and inside the product's detail sheet): change the **photo** (📷 Change photo / Remove photo) and the **details** — model, product type, measurement, material, color, handle type, shoe capacity and note. Works for Workshop, Finishing, Stock and Sold products.
+- The **Product ID never changes**. The change is saved at once in Reports, the Stock view, the daily Stock → Telegram message and the Google Sheet backup, and it is written in the product's history.
+- Who can: every admin who has the Products section and is not view-only.
+- Files: `reports.js` (new `wsEditProduct`), `workshop.js` (new `/api/products/edit`), `public/products.html`.
+
+
 ## v314 — Reply "done" to a Workshop / Finishing post to finish it (any member, no button needed)
 - Under the product ID every Workshop and Finishing post now says **↩️ Reply “done” to this post to mark it finished**. Any member of the group replies **done** (also finished · ✅ · ተጠናቀቀ) to the post → the post is finished (Workshop → Finishing, Finishing → In Stock), the group post is updated and the bot answers under the reply. It finishes ALL waiting pieces of that post. Works even when a member's Telegram shows neither the ✅ button nor the tap link.
 - The ✅ button and the tap link stay.
