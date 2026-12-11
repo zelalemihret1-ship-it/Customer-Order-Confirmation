@@ -6,7 +6,7 @@
 //                             Scanning the QR opens the product description.
 // QR PAYLOAD (short, safe for a Telegram "startapp" link):   o_<orderId>_<productCode>   or   o_<orderId>   or   p_<productCode>
 //   v213: the QR holds a signed WEB link  <PUBLIC_BASE_URL>/q/<payload>/<signature>  (opens in any phone browser, no Telegram). Set QR_SECRET to change the signing key.
-// ACCESS: main admins only (original + assigned main admins). Everybody else gets 403 here and does not see the Home tile.
+// ACCESS: main admins only (original + assigned main admins) for labels / settings / selling. v325: SCANNING a label (read-only) is open to every admin.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -232,9 +232,9 @@ function register(app, ctx) {
   };
   // admin (inside the app): GET /api/qr/scan?c=<payload or link>
   app.get("/api/qr/scan", requireAccess, (req, res) => {
-    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Scanning labels is only for the main admin." });
-    const c = normPayload(req.query.c), r = scanData(c);
-    if (r.ok) { const p = pieceOf(c); r.payload = c; r.sale = p ? { status: p.status, code: productId(p) } : { status: "none", code: "" }; } // v298: the Scan page offers 💰 Mark as SOLD
+    // v325: scanning a label (read-only) is open to EVERY admin; 💰 Mark as SOLD, the label list and the customer list stay main-admin only
+    const c = normPayload(req.query.c), r = scanData(c), main = isMain(req.actor);
+    if (r.ok) { const p = pieceOf(c); r.payload = c; r.canSell = main; r.sale = main && p ? { status: p.status, code: productId(p) } : { status: "none", code: p ? productId(p) : "" }; } // v298: the Scan page offers 💰 Mark as SOLD (main admin only)
     res.json(r);
   });
   // v299: customers to choose from when a READYMADE product is sold from the Scan page
