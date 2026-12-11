@@ -818,6 +818,16 @@ function register(app, ctx) {
     else if (b.removePhoto) newPhoto = "";
     const req = wsReq(byName), before = JSON.stringify([p.ptype, p.model, p.desc, p.material, p.color, p.handle, p.capacity, p.note]);
     Object.assign(p, { ptype, model, desc, material: clip(b.material, 60), color: clip(b.color, 40), handle: clip(b.handle, 60), capacity: clip(b.capacity, 40), note: clip(b.note, 300) });
+    // v329: switch the product type READYMADE ⇄ ORDER from the Products page
+    if (b.orderType !== undefined) {
+      const was = orderTypeOf(p.orderType), now = orderTypeOf(b.orderType);
+      if (now === "ORDER") p.orderRef = clip(b.orderRef !== undefined ? b.orderRef : p.orderRef, 60);
+      if (was !== now) {
+        p.orderType = now;
+        if (now === "READYMADE") { const oldRef = p.orderRef; p.orderRef = ""; hist(p, "Type changed: ORDER → READYMADE" + (oldRef ? " (was order " + oldRef + ")" : ""), req); }
+        else hist(p, "Type changed: READYMADE → ORDER" + (p.orderRef ? " · order " + p.orderRef : ""), req);
+      }
+    }
     if (/^shoe shelf$/i.test(ptype)) p.category = "SHOE SHELF"; else if (/^gadgets?$/i.test(ptype)) p.category = "GADGETS"; else if (p.category === "SHOE SHELF" || p.category === "GADGETS") p.category = "OTHERS";
     if (newPhoto !== null) { p.photo = newPhoto; hist(p, newPhoto ? "Photo changed" : "Photo removed", req); await dropPhoto(oldPhoto); }
     if (before !== JSON.stringify([p.ptype, p.model, p.desc, p.material, p.color, p.handle, p.capacity, p.note])) hist(p, "Edited", req);
