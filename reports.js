@@ -839,6 +839,17 @@ function register(app, ctx) {
     audit("Report: product sold", `${p.code} ${p.sold.d} ${p.sold.t}`, req.actor);
     return { ok: true, code: p.code };
   }
+  // v328: a readymade product (even one that is not finished yet) is ASSIGNED to a customer's order → it becomes an ORDER product
+  function wsAssignOrder(id, orderRef, byName, customer) {
+    const p = findP(id); if (!p) return { ok: false, error: "The product is not in Reports any more." };
+    if (p.status === "sold") return { ok: false, error: "This product is already sold." };
+    if (/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef) return { ok: false, error: "This product is already assigned to order " + p.orderRef + "." };
+    const req = wsReq(byName);
+    p.orderType = "ORDER"; p.orderRef = clip(orderRef, 60); if (customer) p.salesInfo = clip(customer, 120);
+    hist(p, "Assigned to order " + p.orderRef + (customer ? " · " + clip(customer, 120) : "") + " (QR scan)", req);
+    persist(); scheduleBackup(); audit("Report: product assigned to an order", `${p.code} → ${p.orderRef}`, req.actor);
+    return { ok: true, code: p.code, status: p.status };
+  }
   function wsRestock(id, byName) { // Workshop stock-group button: Sold Out → In Stock
     const p = findP(id); if (!p) return { ok: false, error: "The product is not in Reports any more." };
     if (p.status === "stock") return { ok: true, already: true, code: p.code };
@@ -1101,6 +1112,6 @@ function register(app, ctx) {
     await persist(); try { scheduleBackup(1500); } catch {}
     return true;
   }
-  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
+  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsAssignOrder, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
 }
 module.exports = { register };
