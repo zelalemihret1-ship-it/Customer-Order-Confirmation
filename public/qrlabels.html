@@ -494,7 +494,7 @@ function viewHtml(d){ // same sections, same fields, same order as the public pa
 }
 const FI='width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:10px 11px;font-size:14.5px;background:#fbfcfd;font-family:inherit;box-sizing:border-box';
 const FL=t=>'<div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 4px">'+t+'</div>';
-function saleHtml(d){const sl=d.sale||{};
+function saleHtml(d){const sl=d.sale||{};if(d.canSell===false)return"";
   if(sl.status==="stock"&&d.type==="product")return '<div class="card" style="border:2px solid #17824c"><h2>💰 Sell this product · '+eh(sl.code)+'</h2>'
     +FL("Customer")+'<input id="sqC" style="'+FI+'" placeholder="Search name, phone or ID…" autocomplete="off"><div id="sqL" style="display:grid;gap:6px;margin-top:6px"></div><div id="sqPick" class="hint" style="margin-top:6px"></div>'
     +FL("Product price (Birr)")+'<input id="sqT" style="'+FI+'" inputmode="decimal" placeholder="0">'
@@ -522,7 +522,7 @@ function wireSaleForm(){
 function showScan(d){
   $("maker").hidden=true;$("bar").hidden=true;$("scan").hidden=false;$("ttl").textContent="🏷 Scanned label";$("sub").textContent=d.type==="order"?"Customer · Order · Product":"Readymade product";
   let h=saleHtml(d)+viewHtml(d)+'<button class="btn" type="button" id="scanAgain" style="width:100%;margin-bottom:8px">📷 Scan another</button><button class="btn sec" type="button" id="toMk" style="width:100%">🏷 Open QR Labels</button>';
-  $("scan").innerHTML=h;$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{if(EMBED){try{parent.postMessage({ambScan:1},location.origin);}catch(e){}return;}$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
+  $("scan").innerHTML=h;if(d.canSell===false)$("toMk").style.display="none";$("toMk").onclick=()=>{location.href="/qrlabels.html";};$("scanAgain").onclick=()=>{if(EMBED){try{parent.postMessage({ambScan:1},location.origin);}catch(e){}return;}$("scan").hidden=true;$("msg").textContent="";$("msg").className="msg";startScan();};
   wireSaleForm();
   const sb=$("soldBtn");if(sb)sb.onclick=async()=>{
     const extra=window.__sqGet?window.__sqGet():{};
