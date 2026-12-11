@@ -86,7 +86,7 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .btn .d3{background:rgba(255,255,255,.95);border-radius:10px;padding:3px}
 
 .hide{display:none!important}
-/* v304: floating 📷 Scan QR symbol on Home (main admin) — drag it anywhere, tap = same as QR Labels → Scan QR, result opens in a popup */
+/* v304/v325: floating 📷 Scan QR symbol on Home (every admin) — drag it anywhere, tap = same as QR Labels → Scan QR, result opens in a popup */
 #scFab{position:fixed;left:0;top:0;z-index:70;width:54px;height:54px;border-radius:50%;border:2px solid #e0b22e;padding:0;background:radial-gradient(circle at 30% 25%,#2a9a78,#0f3d30 72%);box-shadow:0 8px 20px rgba(15,61,48,.45),inset 0 1px 0 rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab;transition:transform .12s,box-shadow .12s}
 #scFab.drag{transform:scale(1.12);box-shadow:0 14px 28px rgba(15,61,48,.5);cursor:grabbing;transition:none}
 #scFab svg{display:block;pointer-events:none}
@@ -484,7 +484,7 @@ document.addEventListener("click",function(e){var d=e.target.closest&&e.target.c
       // Section access: the main admin decides which sections each assigned admin sees (e.g. turn on Reports → it appears here).
       const full=m.role==="owner"||m.enforced===false,have=m.perms||[];
       const cd=$("colDot");if(cd)cd.classList.remove("hide"); // v263: Photo Collections dot is shown to every admin (adding / editing / deleting photos stays main-admin only, checked by the server)
-      const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); const sf=$("scFab");if(sf)sf.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); // v304: floating 📷 Scan QR (same people as QR Labels) // v212: QR Labels = main admin only (original + assigned main admins)
+      const qt=$("qrTile");if(qt)qt.classList.toggle("hide",!(m.role==="owner"||m.enforced===false)); const sf=$("scFab");if(sf)sf.classList.toggle("hide",!(m.role==="owner"||m.role==="admin"||m.enforced===false)); // v325: floating 📷 Scan QR is shown to EVERY admin (scan = read-only; selling / labels stay main-admin only) // v212: QR Labels = main admin only (original + assigned main admins)
       document.querySelectorAll("[data-perm]").forEach(function(e){const ok=full||e.dataset.perm.split(",").some(function(k){return have.indexOf(k)>-1;});e.classList.toggle("hide",!ok);});
       // v203: the Telegram Groups section shows ONLY for the main admin or an admin the main admin assigned it to (Manage Admins -> Section access -> Telegram groups). Not assigned = hidden.
       const tgOk=m.groupsAccess===true; // v306: the Telegram Groups buttons are visible to every admin; other admins send a request and the main admin confirms it
