@@ -234,7 +234,7 @@ function register(app, ctx) {
   app.get("/api/qr/scan", requireAccess, (req, res) => {
     // v325: scanning a label (read-only) is open to EVERY admin; 💰 Mark as SOLD, the label list and the customer list stay main-admin only
     const c = normPayload(req.query.c), r = scanData(c), main = isMain(req.actor);
-    if (r.ok) { const p = pieceOf(c); r.payload = c; r.canSell = main; r.sale = main && p ? { status: p.status, code: productId(p) } : { status: "none", code: p ? productId(p) : "" }; } // v298: the Scan page offers 💰 Mark as SOLD (main admin only)
+    if (r.ok) { const p = pieceOf(c); r.payload = c; r.canSell = main; const asg = p && /CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef ? String(p.orderRef) : ""; r.sale = main && p ? { status: p.status, code: productId(p), assigned: asg, readymade: c[0] === "p" } : { status: "none", code: p ? productId(p) : "", assigned: asg }; } // v298: the Scan page offers 💰 Mark as SOLD (main admin only)
     res.json(r);
   });
   // v299: customers to choose from when a READYMADE product is sold from the Scan page
@@ -265,6 +265,23 @@ function register(app, ctx) {
       if (typeof ctx.onSold === "function") Promise.resolve().then(() => ctx.onSold(cust.id, productId(p), by)).catch(() => {});
     }
     res.json({ ok: true, already: !!r.already, code: productId(p), status: "sold", customer: cust ? clip(cust.name, 60) : "" });
+  });
+  // v328: Scan → 🆕 Order this product (main admin only). A readymade product — In stock OR still in the workshop (not finished) — is assigned to a customer as an ORDER product.
+  app.post("/api/qr/assign", requireAccess, async (req, res) => {
+    if (!isMain(req.actor)) return res.status(403).json({ ok: false, error: "🔒 Only the main admin can order a product for a customer." });
+    const body = req.body || {}, c = normPayload(body.c), p = pieceOf(c);
+    if (!p) return res.status(404).json({ ok: false, error: "This label has no Product ID yet." });
+    if (!ctx.reports || typeof ctx.reports.wsAssignOrder !== "function" || typeof ctx.assignProduct !== "function") return res.status(500).json({ ok: false, error: "Orders are not ready." });
+    if (p.status === "sold") return res.json({ ok: false, error: productId(p) + " is already sold." });
+    if (/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef) return res.json({ ok: false, error: productId(p) + " is already assigned to order " + p.orderRef + "." });
+    const cust = customerOf(body.customerId); if (!cust) return res.json({ ok: false, error: "First choose the customer this product is ordered for." });
+    const by = clip(req.actor.name, 60) || "Main admin", pay = body.pay || {}, d = body.delivery || {};
+    try {
+      const o = await ctx.assignProduct(p, cust, { total: pay.total, advance: pay.advance, fee: pay.fee, type: d.type, service: d.service }, by);
+      const r = ctx.reports.wsAssignOrder(p.id, o.orderId, by, clip(cust.name, 60) + " (ID " + clip(cust.id, 20) + ")");
+      if (!r.ok) return res.json({ ok: false, error: r.error });
+      res.json({ ok: true, code: productId(p), orderId: o.orderId, status: p.status, customer: clip(cust.name, 60) });
+    } catch (e) { res.status(500).json({ ok: false, error: "Could not save the order: " + clip(e.message, 160) }); }
   });
   // public web (any browser, no Telegram): only a link carrying the right signature opens
   app.get("/api/qr/public", (req, res) => {
