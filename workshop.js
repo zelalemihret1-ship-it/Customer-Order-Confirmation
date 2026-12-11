@@ -327,6 +327,7 @@ function register(app, ctx) {
   }
 
   // a product that IS in stock: product info + customer info → the Sold Out group; the product is marked Sold Out (linked to the customer)
+  const editing = new Set(); // v327: a post being edited cannot be edited twice at once
   const soldBusy = new Set(); // v222: a product being sent to the Sold Out group cannot be sent twice
   async function sendSold(list, actor, customerId, note, delivery) {
     const g = soldGroupOf(actor); if (!g) return { ok: false, error: noSoldGroup, sent: 0 };
@@ -641,9 +642,76 @@ function register(app, ctx) {
   router.use((req, res, next) => hasPerm(req.actor, "workshop") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "30mb" }));
   // v191: what each route needs (the main admin turns these on/off per admin)
-  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/catalog/preview": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold" };
+  const NEED = { "/catalog/add": "catalog", "/catalog/update": "catalog", "/catalog/delete": "catalog", "/to-standard": "catalog", "/catalog/order": "order", "/catalog/order-many": "order", "/catalog/preview": "order", "/send-order": "order", "/product/finish": "order", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups", "/restock": "sold", "/send-sold": "sold", "/product/sold": "sold", "/posts/edit": "order" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "workshop", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
+
+  // ── v327: ✏️ EDIT POSTS — change the photo and the text of a post that is ALREADY in the Telegram group ──────────────────
+  // The post (workshop or finishing) was posted by the AMBAR bot together with its ✅ button, so the bot is also the one that edits it
+  // (Telegram only lets the sender edit a message). The ✅ button and the pieces' state are kept. The products in Reports are updated too.
+  const postsView = () => Object.values(db.batches).filter(b => b && b.mid && b.chat && Array.isArray(b.pieces)).sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0)).slice(0, 80).map(b => {
+    const i = b.info || {}, pid = x => (x.code || "") + (i.model ? "-" + i.model : "");
+    return { id: b.id, stage: b.stage === "finishing" ? "finishing" : "workshop", codes: b.pieces.map(pid), left: pendingIdx(b).length, total: b.pieces.length, by: b.by || "", at: b.ts ? new Date(b.ts).toISOString() : "", editedAt: b.editedAt || "", hasPhoto: !!b.photo,
+      info: { model: clip(i.model, 40), ptype: clip(i.ptype, 40), desc: clip(i.desc, 160), material: clip(i.material, 60), color: clip(i.color, 40), handle: clip(i.handle, 60), capacity: clip(i.capacity, 40), note: clip(i.note, 300), order: !!i.order, orderId: clip(i.orderId, 40), photo: i.photo || "" } };
+  });
+  const dataUrlBuf = u => { const m = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i.exec(String(u || "")); if (!m) return null; const buf = Buffer.from(m[1].replace(/\s+/g, ""), "base64"); return buf.length > 200 && buf.length <= 4 * 1024 * 1024 ? buf : null; };
+  async function editPost(b, f, actor) {
+    const by = clip(actor?.name || "Admin", 60), i = b.info || (b.info = {});
+    const buf = f.photo ? dataUrlBuf(f.photo) : null;
+    if (f.photo && !buf) return { ok: false, error: "That photo could not be read (use a JPG / PNG / WEBP under 4 MB)." };
+    const next = { ptype: clip(f.ptype, 40) || i.ptype || "", desc: clip(f.desc, 160), material: clip(f.material, 60), color: clip(f.color, 40), handle: clip(f.handle, 60), capacity: clip(f.capacity, 40), note: clip(f.note, 300) };
+    if (!next.desc && !i.model) return { ok: false, error: "Write the measurement." };
+    const old = { ...i };
+    // 1) the new photo is saved ONCE in Reports (the products point to the same file)
+    let photoId = i.photo || "";
+    if (buf) { try { photoId = (typeof R().wsSavePhoto === "function" ? await R().wsSavePhoto(buf) : "") || ""; } catch {} if (!photoId) return { ok: false, error: "The photo could not be saved. Try a smaller picture." }; }
+    // 2) Telegram first: if the group message cannot be changed, nothing else is changed
+    Object.assign(i, next); if (i.order && f.orderId !== undefined) i.orderId = clip(f.orderId, 40) || i.orderId;
+    const chat = b.chat, mid = b.mid, markup = b.mode === "pick" ? kbPick(b) : kbMain(b), caption = batchCaption(b);
+    await ensureBotUser();
+    try {
+      if (buf && b.photo) { // replace the picture of a photo post
+        const fd = () => { const x = new FormData(); x.append("chat_id", String(chat)); x.append("message_id", String(mid)); x.append("media", JSON.stringify({ type: "photo", media: "attach://photo", caption, parse_mode: "HTML" })); x.append("reply_markup", JSON.stringify(markup)); x.append("photo", new Blob([buf], { type: "image/jpeg" }), "product.jpg"); return x; };
+        await ctx.tgApi.sendForm("editMessageMedia", fd);
+      } else if (buf && !b.photo) { // the post had no picture: Telegram cannot add one to a text message → post it again with the picture, then remove the old one
+        const g = { chat: String(chat), topic: 0 }, sameTopic = (b.stage === "finishing" ? finGroupOf(actor) : groupOf(actor)) || null;
+        const target = sameTopic && String(sameTopic.chat).replace(/^@/, "") === String(chat) ? sameTopic : g;
+        const keep = { chat: b.chat, mid: b.mid, photo: b.photo };
+        await postBatch(target, buf, b, actor);
+        if (b.mid !== keep.mid) tg("deleteMessage", { chat_id: keep.chat, message_id: keep.mid }).catch(() => {});
+      } else if (b.photo) await tg("editMessageCaption", { chat_id: chat, message_id: mid, caption, parse_mode: "HTML", reply_markup: markup });
+      else await tg("editMessageText", { chat_id: chat, message_id: mid, text: b.short ? shortCaption(b) : caption, parse_mode: "HTML", reply_markup: markup });
+    } catch (e) {
+      const m = String(e?.message || e || "");
+      if (!/not modified/i.test(m)) { Object.keys(i).forEach(k => delete i[k]); Object.assign(i, old); return { ok: false, error: /message to edit not found|message can't be edited|MESSAGE_ID_INVALID/i.test(m) ? "That post was deleted in Telegram, so it cannot be edited." : botFriendly(e) }; }
+    }
+    b.editedAt = stamp(); b.editedBy = by;
+    // 3) the products in Reports follow (Products page, Workflow, Stock, the next finishing post)
+    let upd = 0;
+    for (const x of b.pieces) {
+      if (x.gone || typeof R().wsEditProduct !== "function") continue;
+      const p = allProducts().find(q => q.id === x.id); if (!p) continue;
+      try { const r = await R().wsEditProduct(p.id, { ptype: next.ptype, model: p.model, desc: next.desc || p.desc, material: next.material, color: next.color, handle: next.handle, capacity: next.capacity, note: next.note, ...(buf ? { photo: "data:image/jpeg;base64," + buf.toString("base64") } : {}) }, by); if (r && r.ok) upd++; } catch {}
+    }
+    if (buf) { // the batch points to the product's own copy of the new photo (no orphan file is left)
+      const own = b.pieces.map(x => allProducts().find(q => q.id === x.id)).find(q => q && q.photo && q.photo !== old.photo);
+      if (own && own.photo) { i.photo = own.photo; if (photoId && photoId !== own.photo && typeof R().wsDropPhoto === "function") Promise.resolve(R().wsDropPhoto(photoId)).catch(() => {}); } else i.photo = photoId;
+    }
+    persist();
+    return { ok: true, updated: upd };
+  }
+  router.get("/posts", (req, res) => res.json({ ok: true, posts: postsView(), ptypes: PTYPES, specs: TYPE_SPECS, presets: presetsView() }));
+  router.post("/posts/edit", async (req, res) => {
+    const f = req.body || {}, b = db.batches[String(f.id || "")];
+    if (!b || !b.mid) return res.json({ ok: false, error: "That post is not saved any more." });
+    if (editing.has(b.id)) return res.json({ ok: false, error: "This post is being edited. Wait a moment." });
+    editing.add(b.id);
+    try {
+      const r = await editPost(b, f, req.actor);
+      res.json({ ok: !!r.ok, error: r.error || "", message: r.ok ? "✅ Post updated in the Telegram group" + (f.photo ? " (new photo)" : "") + "." : undefined, posts: postsView() });
+    } catch (e) { res.json({ ok: false, error: clip(e?.message || e, 200) || "Could not edit the post.", posts: postsView() }); }
+    finally { editing.delete(b.id); }
+  });
   // v243: the EXACT Product IDs the prepared list will get when sent: body-less GET, ?m=[{"p":"Wardrobe","n":3},…] in the order they will be created
   router.get("/peek-many", (req, res) => {
     let seq = []; try { seq = JSON.parse(String(req.query.m || "[]")); } catch {}
@@ -887,7 +955,7 @@ function register(app, ctx) {
     const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
   });
-  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v233" }));
+  app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v327" }));
 
   // v187 Products page (Home → beside Stock view): Workshop · Stock · Sold Out products with ALL their info.
   // Viewing: Stock view / Reports / Workshop access. Advancing and restocking: Workshop or Reports access (view-only admins are blocked by requireAccess).
