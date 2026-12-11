@@ -3348,6 +3348,35 @@ async function refreshCardMessages(order, filePath) {
   }
   return { admins, customer };
 }
+// v329: replace the card photo + caption of the customer's EXISTING message in place (no second card).
+// Works for the bot's own card, for messages sent through the admin account ("via bot") and for business-account cards.
+// Returns true when Telegram accepted the change; false when we have no usable message reference (caller then re-sends).
+async function replaceCustomerCard(order, filePath) {
+  const caption = cardCaptionHtml(order, "", "", { edited: true });
+  const markup = keyboard(order.id, order);
+  const r = order.btnRef || {};
+  const base = String(PUBLIC_BASE_URL || "").replace(/\/+$/, "");
+  if (r.inline_message_id) {
+    if (!/^https:/i.test(base)) return false; // an inline message can only take the new picture from a public https URL
+    const url = `${base}/cards/${encodeURIComponent(order.id)}.jpg?v=${Date.now()}`;
+    await telegram("editMessageMedia", { inline_message_id: r.inline_message_id, media: { type: "photo", media: url, caption, parse_mode: "HTML" }, reply_markup: markup });
+    return true;
+  }
+  const chatId = String(r.chat_id || (order.sender === "bot" ? order.telegramChatId : "") || "");
+  const msgId = r.message_id || (order.sender === "bot" ? (order.botButtonsMessageId || order.telegramMessageId) : 0);
+  if (!/^-?\d{5,}$/.test(chatId) || !msgId) return false;
+  const bytes = await fs.promises.readFile(filePath);
+  await tgApi.sendForm("editMessageMedia", () => {
+    const body = new FormData();
+    body.append("chat_id", chatId); body.append("message_id", String(msgId));
+    if (r.business_connection_id) body.append("business_connection_id", String(r.business_connection_id));
+    body.append("media", JSON.stringify({ type: "photo", media: "attach://card", caption, parse_mode: "HTML" }));
+    body.append("card", new Blob([bytes], { type: "image/jpeg" }), "order-card.jpg");
+    body.append("reply_markup", JSON.stringify(markup));
+    return body;
+  });
+  return true;
+}
 app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 }, { name: "cardImage", maxCount: 1 }]), async (req, res) => {
   try {
     await supabaseReady; if (supabase) await loadOrders();
@@ -3377,9 +3406,12 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       // The customer gets the edited order again (new card + answer button); they can answer it again.
       order.status = "Pending"; order.closed = false; order._edited = true;
       const chat = String(order.telegramChatId || ""), errs = [];
-      let ok = false;
+      let ok = false, inPlace = false;
+      // v329: first try to REPLACE the card in the customer's existing chat message (same message, new photo)
+      try { inPlace = await replaceCustomerCard(order, cardImage.path); ok = inPlace; if (inPlace) { order.sender = order.sender || "bot"; tgNote += " ✅ The customer's card was replaced in their chat (same message, new photo)."; } }
+      catch (e) { if (!/not modified/i.test(e.message)) errs.push("replace: " + e.message); }
       // v193h: the edited card also goes to the customer's USER chat from the admin's own account first — the bot is only the last resort
-      try { const r2 = await sendCardViaUserAccount(order, cardImage.path); ok = true; order.sender = "admin_user_account"; order.telegramChatId = r2.chatId; order.telegramMessageId = r2.message_id; }
+      if (!ok) try { const r2 = await sendCardViaUserAccount(order, cardImage.path); ok = true; order.sender = "admin_user_account"; order.telegramChatId = r2.chatId; order.telegramMessageId = r2.message_id; }
       catch (e) { errs.push("account: " + e.message); }
       if (!ok && /^-?\d{5,}$/.test(chat)) {
         try {
@@ -3389,7 +3421,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
         if (!ok) { const s1 = await sendBotCard(order, chat, cardImage.path, { edited: true }); if (s1.ok) { ok = true; order.sender = "bot"; order.botButtonsMessageId = s1.messageId; order.telegramMessageId = s1.messageId; } else errs.push("bot: " + s1.error); }
       }
       delete order._edited;
-      if (ok) { order.sent = true; order.customerDelivered = true; order.deliveryNote = ""; tgNote += " ✅ Edited order sent to the customer again."; }
+      if (ok) { order.sent = true; order.customerDelivered = true; order.deliveryNote = ""; if (!inPlace) tgNote += " ✅ Edited order sent to the customer again."; }
       else tgNote += ` ❌ Edited order NOT sent to the customer (${errs.join(" | ").slice(0, 300) || "no route"}). The customer must press Start in the AMBAR bot, or your Telegram account must be connected.`;
       await saveOrderRecord(order).catch(() => {});
       await updateAuditCopies(order).catch(() => {});
