@@ -31,7 +31,7 @@ function register(app, ctx) {
   const R = () => ctx.reports || {};
   // tasks: { <id>: { kind, desc, date, time, arrive, from, to, state: planned|sent|done, … } }  (v267 extra schedules: buy material · sorting · other)
   // admins: { <telegramId|open>: { group, delivered } } · delivery: { <productId>: { type, service, by, at } } · items: { <productId>: { state, … } }
-  let db = { admins: {}, delivery: {}, items: {}, tasks: {}, savedAt: "" };
+  let db = { admins: {}, delivery: {}, items: {}, tasks: {}, bundles: {}, savedAt: "" };
 
   // ── storage (file + Supabase) ───────────────────────────────────────────────────────────────
   let chain = Promise.resolve();
@@ -44,8 +44,8 @@ function register(app, ctx) {
     let d = null;
     if (supabase) { try { const { data } = await supabase.from("app_settings").select("value").eq("key", "driver_data").maybeSingle(); if (data?.value && typeof data.value === "object") d = data.value; } catch {} }
     if (!d) { try { d = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch {} }
-    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, tasks: {}, savedAt: "", ...d };
-    for (const k of ["admins", "delivery", "items", "tasks"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
+    if (d && typeof d === "object") db = { admins: {}, delivery: {}, items: {}, tasks: {}, bundles: {}, savedAt: "", ...d };
+    for (const k of ["admins", "delivery", "items", "tasks", "bundles"]) if (!db[k] || typeof db[k] !== "object" || Array.isArray(db[k])) db[k] = {};
   }
 
   // ── helpers ─────────────────────────────────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ function register(app, ctx) {
       if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
       else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
       if (it?.state === "delivered") { delivered.push({ ...b, state: "done", deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "", sentAt: it.sentAt || "", whenDate: it.whenDate || "", whenTime: it.whenTime || "", whenArrive: it.whenArrive || "", whenFrom: it.whenFrom || "", whenTo: it.whenTo || "" }); continue; }
-      ready.push({ ...b, state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "" });
+      ready.push({ ...b, bundle: it?.bundle || "", state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "" });
     }
     return { ready, chooser, delivered };
   }
@@ -316,15 +316,128 @@ function register(app, ctx) {
     return { ok: true, via, warning: err };
   }
 
+
+  // ── v330: ONE customer bought SEVERAL products → ONE message in the driver group (all photos as one album + one caption) ──
+  // Caption: every Product ID · customer info · total payment · advance · remaining · delivery fee · what to collect · schedule.
+  // One ✅ Delivered button (answers the album) marks ALL the products of the message as delivered.
+  const money2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const custKeyOf = b => { const c = b.customer || {}; return String(c.id || "").trim() ? "id:" + String(c.id).trim() : String(c.phone || "").replace(/\D/g, "").slice(-9) ? "ph:" + String(c.phone || "").replace(/\D/g, "").slice(-9) : "nm:" + String(c.name || "").trim().toLowerCase(); };
+  function bundleSums(items, o) {
+    const sum = k => money2(items.reduce((a, b) => a + Math.max(0, Number(b[k]) || 0), 0));
+    const total = o && o.total !== undefined && String(o.total).trim() !== "" ? money2(Math.max(0, num(o.total))) : sum("total");
+    const advance = o && o.advance !== undefined && String(o.advance).trim() !== "" ? money2(Math.max(0, num(o.advance))) : sum("advance");
+    const fee = o && o.fee !== undefined && String(o.fee).trim() !== "" ? money2(Math.max(0, num(o.fee))) : money2(Math.max(0, ...items.map(b => Number(b.fee) || 0)));
+    const balance = money2(Math.max(0, total - advance));
+    return { total, advance, balance, fee, due: money2(balance + fee) };
+  }
+  function bundleCaption(items, S, w, note, by, max) {
+    const c = items[0].customer || {}, ln = (n, t) => n > 0 ? t : false;
+    const prods = items.map((b, i) => (i + 1) + ". <b>" + esc(clip(b.code || "—", 30)) + "</b>" + (b.model ? " · " + esc(clip(b.model, 28)) : "") + (b.ptype ? " · " + esc(clip(b.ptype, 24)) : "") + (b.desc ? " · " + esc(clip(b.desc, 24)) : ""));
+    const hasPay = S.total > 0 || S.advance > 0 || S.fee > 0;
+    return capLines([
+      "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(items[0].category) + " · <b>" + items.length + " products</b>", "",
+      "<b>PRODUCT IDs</b>", ...prods, "",
+      "<b>CUSTOMER</b>", c.name ? "👤 " + esc(clip(c.name, 80)) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(clip(c.phone, 60)) : false, c.location ? "📍 " + esc(clip(c.location, 120)) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
+      hasPay ? "" : false, hasPay ? "<b>PAYMENT</b>" : false,
+      ln(S.total, "🏷 Total payment: <b>" + esc(String(S.total)) + " Birr</b>"), ln(S.advance, "💵 Advance: " + esc(String(S.advance)) + " Birr"), hasPay ? (S.balance > 0 ? "💰 Remaining: <b>" + esc(String(S.balance)) + " Birr</b>" : "✅ Paid in full") : false, ln(S.fee, "🚚 Delivery fee: " + esc(String(S.fee)) + " Birr"),
+      S.due > 0 ? "💳 <b>To collect: " + esc(String(S.due)) + " Birr</b>" + (S.fee > 0 && S.balance > 0 ? " (remaining + delivery fee)" : S.fee > 0 ? " (delivery fee)" : " (remaining)") : (hasPay ? "✅ Nothing to collect" : false),
+      "", "<b>DELIVERY SCHEDULE</b>", "📅 Date: " + esc(w.shown) + (dayAm(w.date) ? " · <b>" + esc(dayAm(w.date)) + "</b>" : ""), "🕒 Departure: <b>" + esc(w.time) + "</b>" + (w.arrive ? " · Arrival (ETA): <b>" + esc(w.arrive) + "</b>" : ""),
+      w.from ? "📍 Pickup point: " + esc(clip(w.from, 70)) : false, w.to ? "🏁 Drop-off destination: " + esc(clip(w.to, 70)) : false,
+      clip(note, 200) ? "📝 " + esc(clip(note, 200)) : false, "", "Sent by " + esc(clip(by, 60))
+    ], max || 1024);
+  }
+  async function userAlbum(acc, g, bufs, caption) { // one album from the admin's own account (the first photo carries the caption)
+    const entity = await resolveTarget(acc, g), replyTo = g.topic > 1 ? Number(g.topic) : undefined, tmps = [];
+    try {
+      for (const b of bufs) { const ext = b.slice(0, 4).toString("hex") === "89504e47" ? ".png" : b.slice(0, 4).toString("hex") === "52494646" ? ".webp" : ".jpg"; const t = path.join(os.tmpdir(), "ambar-dr-" + uid() + ext); fs.writeFileSync(t, b); tmps.push(t); }
+      const r = await acc.client.sendFile(entity, { file: tmps, caption, parseMode: "html", forceDocument: false, ...(replyTo ? { replyTo } : {}) });
+      return Array.isArray(r) ? r[0] : r;
+    } finally { tmps.forEach(t => fs.unlink(t, () => {})); }
+  }
+  async function botAlbum(g, bufs, caption) { // one album from the bot
+    const topic = g.topic > 1 ? g.topic : 0;
+    const r = await ctx.tgApi.sendForm("sendMediaGroup", () => {
+      const fd = new FormData(); fd.append("chat_id", chatKey(g)); if (topic) fd.append("message_thread_id", String(topic));
+      fd.append("media", JSON.stringify(bufs.map((_, i) => ({ type: "photo", media: "attach://p" + i, ...(i === 0 ? { caption, parse_mode: "HTML" } : {}) }))));
+      bufs.forEach((b, i) => fd.append("p" + i, new Blob([b], { type: "image/jpeg" }), "p" + i + ".jpg"));
+      return fd;
+    });
+    const m = Array.isArray(r) ? r[0] : r; return m ? { id: m.message_id } : null;
+  }
+  async function sendBundle(ids, actor, o) {
+    const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
+    const w = cleanWhen(o?.when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
+    ids = [...new Set((ids || []).map(x => String(x || "")).filter(Boolean))];
+    if (ids.length < 2) return { ok: false, error: "Tick at least 2 products of the same customer." };
+    if (ids.length > 10) return { ok: false, error: "A message can hold up to 10 photos. Send the products in groups of 10 or fewer." };
+    const prods = ids.map(id => allProducts().find(x => x.id === id)); if (prods.some(p => !p || (p.status !== "stock" && p.status !== "sold"))) return { ok: false, error: "One of the products was not found." };
+    const items = [];
+    for (const p of prods) {
+      const it = itemOf(p); if (it?.state === "delivered") return { ok: false, error: labelOf(p) + " was already delivered." };
+      const b = build(p); if (b.type !== AMBAR) return { ok: false, error: labelOf(p) + " is not set to By Ambar Delivery." };
+      items.push(b);
+    }
+    if (new Set(items.map(custKeyOf)).size > 1) return { ok: false, error: "These products belong to different customers. Tick only the products of ONE customer." };
+    const S = bundleSums(items, o), by = clip(actor?.name || "Admin", 60), note = clip(o?.note, 300), acc = accountOf(actor), caption = bundleCaption(items, S, w, note, by, 1024);
+    const bufs = []; for (const p of prods) { const b = await photoBuf(p, orderOfProduct(p)); if (b) bufs.push(b); }
+    const bid = uid(); let via = "", first = null, err = "";
+    if (acc?.ready) { try { first = bufs.length > 1 ? await userAlbum(acc, g, bufs, caption) : await userPost(acc, g, bufs[0] || null, caption); via = "your Telegram account"; } catch (e) { err = tgFriendly(e); } }
+    if (!via) {
+      try { first = bufs.length > 1 ? await botAlbum(g, bufs, caption) : (await botPost(g, bufs[0] || null, caption), null); via = "the AMBAR bot"; err = ""; }
+      catch (e) { return { ok: false, error: err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.") }; }
+    }
+    let btnMsg = null, warn = "";
+    try {
+      const names = items.map(b => b.code || "").filter(Boolean).join(", ");
+      const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(first?.id ? { reply_to_message_id: first.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + items.length + " products</b> · " + esc(items[0].category) + " · 👤 " + esc(clip(items[0].customer?.name, 60)) + "\n" + esc(clip(names, 300)) + "\nPress when ALL the products are delivered 👇", parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✅ Delivered (all " + items.length + ")", callback_data: "dr:b:" + bid }]] } });
+      btnMsg = r?.message_id || null;
+    } catch (e) { warn = "The products were posted, but the ✅ Delivered button could not be added: " + botFriendly(e); }
+    const at = stamp(), common = { state: "sent", sentAt: at, sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, bundle: bid, note, whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to };
+    prods.forEach(p => { db.items[p.id] = { sig: sigOf(p), ...common }; });
+    db.bundles[bid] = { id: bid, ids, state: "sent", sentAt: at, sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), btnMsg, btnChat: chatKey(g), via, sums: S, customer: items[0].customer, category: items[0].category, labels: items.map(b => (b.code || "") + (b.model ? "-" + b.model : "")) };
+    persist();
+    return { ok: true, via, warning: err ? "" : warn, count: items.length, sums: S };
+  }
+  function bundleDeliveredCaption(bd, who, at, max) {
+    const c = bd.customer || {}, S = bd.sums || {};
+    return capLines(["<b>AMBAR FURNITURE</b>", "✅ <b>DELIVERED</b> · " + esc(bd.category || "") + " · <b>" + (bd.ids || []).length + " products</b>", "", "<b>PRODUCT IDs</b>", ...(bd.labels || []).map((l, i) => (i + 1) + ". <b>" + esc(clip(l, 60)) + "</b>"), "",
+      "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) : false,
+      S.due > 0 ? "" : false, S.due > 0 ? "💳 To collect was: " + esc(String(S.due)) + " Birr" : false,
+      "", "🚚 Delivered by " + esc(clip(who, 60)) + " · " + esc(at), bd.sentBy ? "Sent to the driver by " + esc(clip(bd.sentBy, 60)) : false], max || 1000);
+  }
+  // marks every product of the message delivered and posts ONE message in the Delivered topic → { ok, already, warn[] }
+  async function finishBundle(bd, who, at) {
+    if (bd.state === "delivered") return { ok: true, already: true, warn: [] };
+    const warn = [];
+    for (const id of bd.ids || []) { const p = allProducts().find(x => x.id === id), it = db.items[id]; if (!p) continue; const rec = it && it.sig === sigOf(p) ? it : (db.items[id] = { sig: sigOf(p), sentBy: bd.sentBy, key: bd.key, dest: bd.dest }); rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; rec.bundle = bd.id; }
+    bd.state = "delivered"; bd.deliveredAt = at; bd.deliveredBy = who; persist();
+    if (bd.dest) {
+      try { const p0 = allProducts().find(x => x.id === (bd.ids || [])[0]); await postPlain(actorOfKey(bd.key || "open"), bd.dest, p0 ? await photoBuf(p0, orderOfProduct(p0)) : null, bundleDeliveredCaption(bd, who, at, 1000)); }
+      catch (e) { warn.push("could not post in the Delivered topic: " + clip(e.message, 100)); }
+    } else warn.push("no Delivered topic is chosen yet");
+    return { ok: true, warn };
+  }
+  const bundleBtnText = (bd, who, at) => "✅ <b>DELIVERED</b> · <b>" + (bd.ids || []).length + " products</b>\n" + esc(clip((bd.labels || []).join(", "), 300)) + "\n🚚 " + esc(who) + " · " + esc(at);
+
   // ── the ✅ Delivered button in the driver group ─────────────────────────────────────────────
   let cbChain = Promise.resolve(); // one press at a time (two people can press the same post)
   function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
   async function handleCallbackNow(cb) {
     const mt = /^dr:t:([0-9a-f]{6,32})$/.exec(String(cb?.data || "")); if (mt) return await handleTaskCallback(cb, mt[1]); // v267: ✅ Done on an extra schedule
-    const m = /^dr:(d|n):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
+    const m = /^dr:(d|n|b):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
     const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     if (m[1] === "n") { await answer(""); return true; }
     const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Driver", 60);
+    if (m[1] === "b") { // v330: ✅ Delivered (all) on a message with several products
+      const bd = db.bundles[m[2]], chat0 = cb.message?.chat?.id, mid0 = cb.message?.message_id;
+      const mark0 = async (text, html) => { if (!chat0 || !mid0) return; try { await tg("editMessageText", { chat_id: chat0, message_id: mid0, text: String(html || text).slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not edit the bundle post:", e?.message || e); } };
+      if (!bd) { await answer("These products were not found any more.", true); await mark0("✔ Not found"); return true; }
+      if (bd.state === "delivered") { await answer("Already marked as delivered."); await mark0("✔ Delivered · " + (bd.deliveredBy || "")); return true; }
+      const at0 = stamp(), r0 = await finishBundle(bd, who, at0);
+      await mark0("✔ Delivered · " + who + " · " + at0, bundleBtnText(bd, who, at0));
+      await answer("✅ Delivered (" + (bd.ids || []).length + " products) — thank you" + (r0.warn.length ? " (" + r0.warn.join("; ") + ")" : ""), !!r0.warn.length);
+      return true;
+    }
     const p = allProducts().find(x => x.id === m[2]), it = p ? db.items[p.id] : null;
     const chat = cb.message?.chat?.id, mid = cb.message?.message_id;
     const mark = async (text, html) => {
@@ -458,6 +571,19 @@ function register(app, ctx) {
     res.json({ ...boardView(req.actor), ok: r.ok, error: r.error, message: r.ok ? `✅ ${r.label} marked as delivered (own delivery).` : undefined });
   });
 
+  // v330: several products of ONE customer → ONE message
+  router.post("/send-bundle", async (req, res) => {
+    const b = req.body || {};
+    const r = await sendBundle(Array.isArray(b.ids) ? b.ids : [], req.actor, { note: b.note, total: b.total, advance: b.advance, fee: b.fee, when: { date: b.deliveryDate, time: b.deliveryTime, arrive: b.arriveTime, from: b.fromPlace, to: b.toPlace } });
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${r.count} products sent to the driver group as ONE message (posted by ${r.via}) with one ✅ Delivered button.` : undefined });
+  });
+  router.post("/delivered-bundle", async (req, res) => {
+    const bd = db.bundles[String(req.body?.bundle || "")]; if (!bd) return res.json({ ...view(req.actor), ok: false, error: "This message was not found." });
+    if (bd.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "Already marked as delivered." });
+    const who = clip(req.actor?.name || "Admin", 60), at = stamp(), r = await finishBundle(bd, who, at), warn = [...r.warn];
+    if (bd.btnMsg && bd.btnChat) { try { await tg("editMessageText", { chat_id: bd.btnChat, message_id: bd.btnMsg, text: bundleBtnText(bd, who, at), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✔ Delivered · " + who + " · " + at, callback_data: "dr:n:" }]] } }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the driver group post could not be updated"); } }
+    res.json({ ...view(req.actor), ok: true, warning: warn.length ? "Marked delivered, but " + warn.join("; ") + "." : "", message: `✅ ${(bd.ids || []).length} products marked as delivered. They left the Driver section.` });
+  });
   router.post("/send", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
     if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
@@ -601,9 +727,9 @@ function register(app, ctx) {
   app.get("/api/driver-badge", requireAccess, (req, res) => hasPerm(req.actor, "driver") ? res.json({ ok: true, ...badgeCount() }) : res.status(403).json({ ok: false }));
 
   // v231 START ALL NEW: delivery choices + driver records of the erased products are cleared; the driver / delivered Telegram groups are kept.
-  const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items, tasks: db.tasks }));
-  async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; db.tasks = {}; await persist(); return n; }
-  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; db.tasks = snap.tasks && typeof snap.tasks === "object" ? snap.tasks : {}; await persist(); return true; }
+  const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items, tasks: db.tasks, bundles: db.bundles }));
+  async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; db.tasks = {}; db.bundles = {}; await persist(); return n; }
+  async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; db.tasks = snap.tasks && typeof snap.tasks === "object" ? snap.tasks : {}; db.bundles = snap.bundles && typeof snap.bundles === "object" ? snap.bundles : {}; await persist(); return true; }
   return { load, handleCallback, setDelivery, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
