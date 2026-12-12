@@ -166,7 +166,7 @@ function chooserRow(p){
 }
 function doneRow(p){
   const cu=p.customer||{};
-  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' <span class="pill ok">'+esc(p.category)+'</span></div><div class="m">'+(cu.name?'👤 '+esc(cu.name)+'<br>':'')+'🚚 '+esc(p.deliveredBy||"—")+' · '+esc(p.deliveredAt||"")+'</div></div></div>';
+  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' <span class="pill ok">'+esc(p.category)+'</span></div><div class="m">'+(cu.name?'👤 '+esc(cu.name)+'<br>':'')+'🚚 '+esc(p.deliveredBy||"—")+' · '+esc(p.deliveredAt||"")+'</div></div><div class="rt"><button class="btn sm red" data-und="'+esc(p.id)+'" type="button">↩ Not delivered</button></div></div>';
 }
 const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)return x;}return (S.chooser||[]).find(i=>i.id===id)||(S.delivered||[]).find(i=>i.id===id);};
 // tap a product → ALL its description (product · customer · payment · delivery), then the actions
@@ -175,7 +175,7 @@ function detailSheet(p){
   const st=p.state==="done"?"✅ Delivered":p.state==="sent"?"🚚 On the way":"⏳ Waiting";
   const money=n=>n>0?esc(n)+' Birr':'';
   const loc=cu.location?esc(cu.location)+' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(cu.location)+'" target="_blank" rel="noopener">🗺 Map</a>':'';
-  const acts=p.state==="done"?'':'<div class="btns"><button class="btn" id="dtSend" type="button">'+(p.state==="sent"?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn gold" id="dtDone" type="button">✅ Delivered</button></div>';
+  const acts=p.state==="done"?'<div class="btns"><button class="btn red" id="dtUndo" type="button">↩ Not delivered (undo)</button></div>':'<div class="btns"><button class="btn" id="dtSend" type="button">'+(p.state==="sent"?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn gold" id="dtDone" type="button">✅ Delivered</button></div>';
   open('<div class="hd"><b>'+esc(lbl(p))+'</b><button class="x" type="button">✕</button></div>'+
     (p.photo?'<img class="dph" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'')+
     '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Service",esc(p.category))+r("Kind",p.orderId?"Customer order":"Sold out product")+r("Order ID",esc(p.orderId))+r("Note",esc(p.note))+
@@ -185,6 +185,7 @@ function detailSheet(p){
     acts);
   if($("dtSend"))$("dtSend").onclick=()=>sendSheet(p);
   if($("dtDone"))$("dtDone").onclick=()=>confirmDone(p);
+  if($("dtUndo"))$("dtUndo").onclick=()=>confirmUndo(p);
 }
 
 // ── send to driver ──
@@ -312,6 +313,12 @@ function bundleSheet(items){
     const d=await api("/api/driver/send-bundle",{ids:items.map(i=>i.id),note:$("bkNote").value.trim(),total:$("bkTotal").value,advance:$("bkAdv").value,fee:$("bkFee").value,deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to});
     BUSY=false;close();if(d&&d.ok)SELB.clear();take(d);};
 }
+// ── ↩ Not delivered (undo a delivered product) ──
+function confirmUndo(p){
+  open('<div class="hd"><b>↩ Not delivered?</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'<br>It goes back to the not-delivered list, and the ✅ Delivered button in the driver group is enabled again. If it was sent in ONE message with other products, all of them go back.</p><div class="btns"><button class="btn red" id="unOk" type="button">↩ Yes, not delivered</button><button class="btn sec" id="unNo" type="button">Cancel</button></div>');
+  $("unNo").onclick=close;
+  $("unOk").onclick=async()=>{if(BUSY)return;BUSY=true;$("unOk").disabled=true;$("unOk").textContent="Saving…";const d=await api("/api/driver/undeliver",{id:p.id});BUSY=false;close();take(d);};
+}
 // ── ✅ Delivered from the mini app ──
 function confirmDone(p){
   open('<div class="hd"><b>✅ Mark as delivered?</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'<br>'+(p.bundle?'<b>This product was sent in ONE message with other products — ALL of them will be marked delivered.</b><br>':'')+'It leaves the Driver section and is posted in the Delivered topic.</p><div class="btns"><button class="btn" id="dnOk" type="button">✅ Yes, delivered</button><button class="btn sec" id="dnNo" type="button">Cancel</button></div>');
@@ -380,6 +387,7 @@ $("out").addEventListener("click",e=>{
     if(pd)ethPicker(D(),v=>save(v,T(),A()));else if(pt)timePicker(T(),v=>save(D(),v,A()));else timePicker(A()||T(),v=>save(D(),T(),v));
     return;}
   if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):detailSheet(p);}return;}} // tap the product → its full description, then Send / Delivered
+  const ud=e.target.closest("[data-und]");if(ud){const p=find(ud.dataset.und);if(p)confirmUndo(p);return;}
   const s=e.target.closest("[data-send],[data-sc]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
   if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
   if(s){const p=find(s.dataset.send||s.dataset.sc);if(p)sendSheet(p);}
