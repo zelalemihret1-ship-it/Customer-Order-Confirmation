@@ -485,6 +485,36 @@ function register(app, ctx) {
     return { ok: true, label: labelOf(p), warning: warn.length ? "Marked delivered, but " + warn.join("; ") + "." : "" };
   }
 
+  // ── v331: ↩ UNDO DELIVERED — a product marked delivered by mistake goes back to the not-delivered list,
+  //    and the button in the driver group is ENABLED again (✅ Delivered). A product that was sent to the driver goes back to
+  //    "On the way"; one that was never sent goes back to "Waiting". The post already written in the Delivered topic stays there.
+  const clearDelivered = rec => { for (const k of ["deliveredAt", "deliveredTs", "deliveredBy", "own"]) delete rec[k]; rec.state = rec.sentAt ? "sent" : "ready"; };
+  async function undeliverBundle(bd) {
+    const warn = [];
+    for (const id of bd.ids || []) { const rec = db.items[id]; if (rec && rec.state === "delivered") clearDelivered(rec); }
+    bd.state = "sent"; delete bd.deliveredAt; delete bd.deliveredBy; persist();
+    if (bd.btnMsg && bd.btnChat) {
+      const n = (bd.ids || []).length;
+      try { await tg("editMessageText", { chat_id: bd.btnChat, message_id: bd.btnMsg, text: ("🚚 <b>" + n + " products</b> · " + esc(bd.category || "") + " · 👤 " + esc(clip(bd.customer?.name, 60)) + "\n" + esc(clip((bd.labels || []).join(", "), 300)) + "\nPress when ALL the products are delivered 👇").slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✅ Delivered (all " + n + ")", callback_data: "dr:b:" + bd.id }]] } }); }
+      catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the button in the driver group could not be enabled again"); }
+    }
+    return { ok: true, label: (bd.labels || []).join(", "), count: (bd.ids || []).length, warning: warn.length ? "Moved back, but " + warn.join("; ") + "." : "" };
+  }
+  async function undeliver(p) {
+    const it = db.items[p.id];
+    if (!it || it.state !== "delivered") return { ok: false, error: "This product is not marked as delivered." };
+    if (it.bundle && db.bundles[it.bundle]) return await undeliverBundle(db.bundles[it.bundle]);
+    const b = build(p), warn = [];
+    clearDelivered(it); persist();
+    if (it.btnMsg && it.btnChat) {
+      try {
+        if (it.btnPhoto && it.capHtml) await tg("editMessageCaption", { chat_id: it.btnChat, message_id: it.btnMsg, caption: it.capHtml.slice(0, 1024), parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+        else await tg("editMessageText", { chat_id: it.btnChat, message_id: it.btnMsg, text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+      } catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the button in the driver group could not be enabled again"); }
+    }
+    return { ok: true, label: labelOf(p), count: 1, warning: warn.length ? "Moved back, but " + warn.join("; ") + "." : "" };
+  }
+
   // ── v267: extra SCHEDULES for the driver — buy a material · sorting / arrangement · other task ────────────
   // Each schedule has a description, date, Departure time, Arrival time (ETA), Pickup point and Destination; it is posted in the driver
   // group (your own account, the bot adds a ✅ Done button) and can be closed by the driver or in the mini app.
@@ -548,7 +578,7 @@ function register(app, ctx) {
   router.use(requireAccess);
   router.use((req, res, next) => hasPerm(req.actor, "driver") ? next() : res.status(403).json({ ok: false, error: "The main admin has not given you the Driver section. Ask them to turn it on in Manage Admins." }));
   router.use(express.json({ limit: "1mb" }));
-  const NEED = { "/task": "send", "/task/done": "send", "/task/delete": "send", "/send": "send", "/schedule": "send", "/delivered": "send", "/delivery": "delivery", "/board/type": "delivery", "/board/own-delivered": "send", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
+  const NEED = { "/task": "send", "/task/done": "send", "/task/delete": "send", "/send": "send", "/schedule": "send", "/delivered": "send", "/undeliver": "send", "/delivery": "delivery", "/board/type": "delivery", "/board/own-delivered": "send", "/settings": "groups", "/settings/clear": "groups", "/dialogs": "groups", "/topics": "groups", "/resolve": "groups", "/test": "groups" };
   router.use((req, res, next) => { const need = req.method === "POST" ? NEED[req.path.replace(/\/+$/, "")] : null; return !need || canDo(req.actor, "driver", need) ? next() : res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT }); });
   router.get("/state", (req, res) => res.json(view(req.actor)));
 
@@ -637,6 +667,12 @@ function register(app, ctx) {
   router.post("/task/delete", (req, res) => {
     const t = db.tasks[String(req.body?.id || "")]; if (!t) return res.json({ ...view(req.actor), ok: false, error: "Schedule not found." });
     delete db.tasks[t.id]; persist(); res.json({ ...view(req.actor), ok: true, message: "🗑 Schedule removed." });
+  });
+  router.post("/undeliver", async (req, res) => {
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const r = await undeliver(p);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `↩ ${r.label} is NOT delivered again — it is back in the ${(db.items[p.id] || {}).state === "sent" ? "On the way" : "Waiting"} list` + (r.count > 1 ? ` (${r.count} products)` : "") + ". The ✅ Delivered button in the group is enabled again." : undefined });
   });
   router.post("/delivered", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
