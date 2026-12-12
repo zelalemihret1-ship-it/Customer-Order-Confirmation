@@ -3389,7 +3389,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       let nv = String(body[k] ?? "").trim();
       if (k === "orderId") { nv = nv.slice(0, 40); if (!nv) return res.status(400).json({ ok: false, error: "Order code cannot be empty." }); }
       if (k === "deliveryTime" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(nv)) nv = "";
-      if (k === "orderDate" || k === "completionDate" || k === "deliveryDate") { nv = ethDate(nv); if (ethDate(order[k]) === nv) continue; } // old Gregorian date == same Ethiopian date → not a change
+      if (k === "orderDate" || k === "completionDate" || k === "deliveryDate") { nv = cH.ethDate(nv); if (cH.ethDate(order[k]) === nv) continue; } // old Gregorian date == same Ethiopian date → not a change
       if (String(order[k] ?? "") !== nv) { order[k] = nv; changed.push(k); }
     }
     if (order.deliveryType !== "By Ambar Delivery") { order.deliveryFee = ""; order.deliveryService = ""; }
