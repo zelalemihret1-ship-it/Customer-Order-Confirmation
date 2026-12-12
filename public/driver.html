@@ -10,7 +10,429 @@
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
 (function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
 </script>
+<style><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d30">
+<title>Ambar Furniture — Driver</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch{}
+(function(){const f=window.fetch;window.fetch=function(u,o){o=o||{};if(typeof u==="string"&&u.startsWith("/api/")){const h=new Headers(o.headers||{});let id="";try{id=Telegram.WebApp.initData||"";}catch{}if(id)h.set("X-Telegram-Init-Data",id);let k="";try{k=localStorage.getItem("ownerKey")||"";}catch{}if(k)h.set("X-Setup-Key",k);o.headers=h;}return f.call(this,u,o);};})();
+</script>
 <style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--blue:#14598f;--bluebg:#e5f1fb;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0a2a20,var(--brand) 55%,var(--brand2));color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 14px;box-shadow:0 6px 24px rgba(8,30,22,.25)}
+header .in{max-width:820px;margin:auto;display:flex;align-items:center;gap:12px}
+header a.back{color:#fff;text-decoration:none;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;white-space:nowrap}
+header h1{margin:0;font-size:18px;line-height:1.15}header .sub{font-size:11.5px;opacity:.7;margin-top:2px}
+main{max-width:820px;margin:auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 6px;font-size:15.5px}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin:2px 0 8px}
+.msg{display:none;border-radius:13px;padding:11px 14px;font-size:13px;font-weight:600;margin-bottom:12px;line-height:1.5;border:1px solid transparent}
+.msg.ok{display:block;background:var(--okbg);color:var(--ok);border-color:#bfe6cf}.msg.bad{display:block;background:var(--badbg);color:var(--bad);border-color:#f4c4c0}.msg.warn{display:block;background:var(--warnbg);color:var(--warn);border-color:#ecd49a}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 15px;font-weight:700;font-size:14px;cursor:pointer;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;font-family:inherit}
+.btn.sec{background:#edf0f4;color:var(--brand)}.btn.gold{background:linear-gradient(135deg,#f0cd6a,var(--gold));color:#2f2100}.btn.red{background:var(--badbg);color:var(--bad)}.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}.btn.block{width:100%}.btn:disabled{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+input[type=text],input[type=number],select,textarea{width:100%;border:1.5px solid #e1e5eb;border-radius:12px;padding:11px 12px;font-size:15px;background:#fbfcfd;color:var(--ink);font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 4px rgba(23,96,75,.12)}
+textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;font-weight:700;margin:10px 0 4px}
+.seg{display:flex;gap:6px;margin-bottom:14px}.seg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:11px 4px;font-weight:700;font-size:13px;color:var(--brand);cursor:pointer;font-family:inherit}.seg button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.wait{background:var(--warnbg);color:var(--warn)}.pill.blue{background:var(--bluebg);color:var(--blue)}
+.vt{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.vt button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted)}.vt button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.bigGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.bigc{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;position:relative}.bigc .ph{width:100%;aspect-ratio:1;object-fit:cover;background:#eef1f5;display:flex;align-items:center;justify-content:center;font-size:44px}.bigc img.ph{display:block}.bigc .bd{padding:9px 10px 10px}.bigc .t{font-weight:800;font-size:14px}.bigc .m{font-size:12px;color:var(--muted);margin:3px 0 8px;line-height:1.4}.bigc .chk{position:absolute;top:8px;left:8px;width:22px;height:22px}.bigc .btns{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.it{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.it:last-child{border-bottom:0}
+.it .th{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#eef0f3;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}
+.it .mid{flex:1;min-width:0}.it .t{font-weight:800;font-size:14.5px;word-break:break-word}.it .m{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
+.it .rt{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.empty{text-align:center;color:var(--muted);padding:26px 8px;font-size:13.5px;line-height:1.6}
+.pill.wait2{background:var(--warnbg);color:var(--warn)}
+.grp{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.grp b{font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.sheet .hd b{font-size:17px}.sheet .x{border:0;background:#eef0f3;border-radius:50%;width:34px;height:34px;font-size:17px;font-weight:800;cursor:pointer}
+.opt{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:13px;margin-top:8px;cursor:pointer;font-weight:700;font-size:14px}.opt.on{border-color:var(--brand2);background:#eef8f3}.opt small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.pv{display:flex;gap:12px;align-items:center}.pv img,.pv .ph0{width:84px;height:84px;border-radius:14px;object-fit:cover;background:#eef0f3;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
+.chk{width:22px;height:22px;flex:none;accent-color:var(--brand2)}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;justify-content:space-between;z-index:20;box-shadow:0 -8px 24px rgba(16,24,40,.08)}.bar.on{display:flex}
+#gate{display:none;position:fixed;inset:0;z-index:99;background:#0b1511;color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
+.hint:not(.keep){display:none!important}header .sub{display:none!important}
+.it[data-id]{cursor:pointer}.it[data-id]:active{background:#f6faf8}
+.ethov{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}.ethcal{background:#fff;border-radius:18px;width:100%;max-width:340px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.ethhd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}.ethhd b{flex:1;text-align:center;font-size:15px}.ethhd button{border:0;padding:8px 14px;background:var(--brand);color:#fff;border-radius:10px;font-size:16px;line-height:1;cursor:pointer}
+.ethgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ethgrid .dw{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
+.ethgrid button.dy{border:0;padding:0;height:38px;border-radius:10px;background:#f2f5f4;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}.ethgrid button.dy.td{box-shadow:inset 0 0 0 2px var(--gold)}.ethgrid button.dy.sel{background:var(--brand);color:#fff}.ethgrid button.dy:disabled{opacity:.3;cursor:default}
+.dl div span{display:block;font-size:11px;color:var(--muted);font-weight:700}.dl div b{font-size:13.5px;word-break:break-word}.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;border:0;border-radius:12px;padding:11px 4px;font-weight:800;font-size:13px;background:#eef0f3;color:var(--ink);cursor:pointer;font-family:inherit}.tabs button.on{background:var(--brand);color:#fff}
+.dr{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.dr span{color:var(--muted);font-weight:700;flex:none}.dr b{text-align:right;word-break:break-word}.dsec{margin:14px 0 2px;font-size:12px;font-weight:800;color:var(--brand);letter-spacing:.5px}.dph{display:block;width:100%;max-height:230px;object-fit:contain;background:#eef0f3;border-radius:14px;margin:6px 0 4px}
+</style>
+<style>.tabs button{font-size:12px!important;padding:10px 2px!important}.tkd{white-space:pre-wrap}</style>
+</head>
+<body>
+<div id="gate"><div><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your access…</p><a class="btn" href="/home.html" style="text-decoration:none">← Home</a></div></div>
+<header><div class="in"><a class="back" href="/home.html">← Home</a><div style="flex:1;min-width:0"><h1>🚚 Driver</h1><div class="sub">Finished order products &amp; sold out products going by Ambar Delivery</div></div></div></header>
+<main>
+  <div class="msg" id="msg"></div>
+
+  <div class="card" style="padding:10px 15px">
+    <button type="button" id="grTog" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:800;font-size:14px;padding:4px 0"><span>📨 Telegram groups <span id="grSum" style="font-weight:500;color:var(--muted);font-size:12px"></span></span><span id="grArrow" style="color:var(--muted)">▾</span></button>
+    <div id="grBody" style="display:none;margin-top:10px">
+      <div class="card" style="box-shadow:none;margin-bottom:10px">
+        <h2>🚚 Driver group</h2>
+        <div class="grp"><div><b id="gName">—</b><div class="hint keep" id="gHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="gPick">Choose group</button><button class="btn sm sec" id="gTest">Send test</button></div></div>
+      </div>
+      <div class="card" style="box-shadow:none;margin-bottom:0">
+        <h2>✅ Delivered topic</h2>
+        <div class="grp"><div><b id="dgName">—</b><div class="hint keep" id="dgHint" style="margin:2px 0 0"></div></div><div class="btns" style="margin:0"><button class="btn sm" id="dgPick">Choose topic</button><button class="btn sm sec" id="dgTest">Send test</button></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</main>
+
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S=null,BUSY=false,TAB="ready",SELB=new Set();
+const custKey=p=>{const c=p.customer||{};return c.id?"id:"+c.id:(String(c.phone||"").replace(/\D/g,"").slice(-9)?"ph:"+String(c.phone||"").replace(/\D/g,"").slice(-9):"nm:"+String(c.name||"").trim().toLowerCase());};
+
+async function api(path,body){
+  try{const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    let d={};try{d=await r.json();}catch{}
+    if(r.status===401||r.status===403){if(!d.code||d.code!=="NO_RIGHT")gate(d.error||"No access.");}
+    return d;}catch(e){return{ok:false,error:"Could not reach the server. Try again."};}
+}
+function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
+function say(text,kind){const m=$("msg");m.className="msg "+(kind||"ok");m.textContent=text;m.scrollIntoView({block:"nearest"});if(kind!=="bad"&&kind!=="warn")setTimeout(()=>{if(m.textContent===text)m.className="msg";},6000);}
+function take(d){if(d&&d.cats)S=d;if(d&&d.ok===false)say(d.error||"Something went wrong.","bad");else if(d&&d.warning)say(d.warning,"warn");else if(d&&d.message)say(d.message,"ok");render();}
+function open(h){$("sheet").innerHTML=h;$("ov").classList.add("on");}
+function close(){$("ov").classList.remove("on");}
+$("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
+const isOpen=()=>$("ov").classList.contains("on");
+
+async function refresh(){const d=await api("/api/driver/state");if(d&&d.ok){S=d;render();}else if(!S)$("out").innerHTML='<div class="empty">'+esc((d&&d.error)||"Could not load.")+'</div>';}
+const thumb=p=>p.photo?'<img class="th" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=th>🛋</div>\'">':'<div class="th">🛋</div>';
+const lbl=p=>(p.code||"—")+(p.model?"-"+p.model:"");
+
+function render(){
+  if(!S)return;
+  const CAN=S.can||{};
+  $("gName").textContent=S.group?S.groupName:"No driver group chosen yet";
+  $("gHint").textContent=S.group?"Products are posted here (from your Telegram account) with a ✅ Delivered button under each.":"Choose the Telegram group (and topic) of the driver.";
+  $("gTest").style.display=S.group?"":"none";
+  $("dgName").textContent=S.deliveredGroup?S.deliveredGroupName:"No Delivered topic chosen yet";
+  $("dgHint").textContent=S.deliveredGroup?"When the driver presses ✅ Delivered, the product is posted here.":"Choose the topic that receives the delivered products.";
+  $("dgTest").style.display=S.deliveredGroup?"":"none";
+  $("grTog").closest(".card").style.display=CAN.groups===false?"none":"";
+  $("grSum").textContent="· Driver "+(S.group?"✓":"✗")+" · Delivered "+(S.deliveredGroup?"✓":"✗");
+  const c=S.counts||{};let h='';
+  const nD=c.delivered!=null?c.delivered:(S.delivered||[]).length;
+  h+='<div class="card" style="padding:8px"><div class="tabs">'+[["ready","⏳ Waiting",c.ready||0],["sent","🚚 On the way",c.onTheWay||0],["done","✅ Delivered",nD],["tasks","📋 Schedule",c.tasks||0]].map(t=>'<button type="button" data-tab="'+t[0]+'" class="'+(TAB===t[0]?"on":"")+'">'+t[1]+' '+t[2]+'</button>').join("")+'</div></div>';
+  if(TAB==="tasks"){
+    const T=S.tasks||[],CANS=(S.can||{}).send!==false;
+    h+='<div class="card">'+(CANS?'<button class="btn block" data-tnew="1" type="button">➕ New schedule</button>':'')+'<div class="hint keep" style="margin-top:8px">Another schedule for the driver — buy a material, sorting / arrangement or any other task — with the description, departure time, arrival time, pickup point and destination.</div></div>';
+    h+=T.length?'<div class="card"><h2>📋 Schedules <span class="pill">'+T.length+'</span></h2>'+T.map(taskCard).join("")+'</div>':'<div class="card"><div class="empty"><b>No schedule yet.</b><br>Press ➕ New schedule to send the driver for a material, sorting or another task.</div></div>';
+  }else if(TAB==="done"){
+    const L=S.delivered||[];
+    h+=L.length?'<div class="card"><h2>✅ Delivered <span class="pill">'+nD+'</span></h2>'+L.map(doneRow).join("")+'</div>':'<div class="card"><div class="empty"><b>No delivered product yet.</b><br>Products you (or the driver) mark ✅ Delivered appear here, each one separately.</div></div>';
+  }else{
+    const want=TAB==="sent"?"sent":"ready";let shown=0;
+    if(TAB==="ready"){const rd=[];S.cats.forEach(c=>c.items.forEach(i=>{if(i.state==="ready")rd.push(i);}));for(const id of [...SELB])if(!rd.some(x=>x.id===id))SELB.delete(id);
+      const n=SELB.size,multi=rd.length>1;
+      if(multi||n)h+='<div class="card" style="border:1.5px dashed var(--brand2)"><div class="hint keep" style="margin:0 0 8px">🧺 <b>One customer, several products?</b> Tick the products (or press <b>🧺 Same customer</b> on one) and send them as <b>ONE message</b> — all photos, Product IDs, total payment, advance, remaining, delivery fee and the customer info together.</div>'+(n?'<div class="btns" style="margin:0"><button class="btn" data-bgo="1" type="button"'+(n<2?' disabled':'')+'>🚚 Send '+n+' as ONE message</button><button class="btn sec" data-bclear="1" type="button">✖ Clear</button></div>':'')+'</div>';}
+    S.cats.forEach(cat=>{const items=cat.items.filter(i=>i.state===want);if(!items.length)return;shown+=items.length;
+      h+='<div class="card"><h2>'+(cat.name==="Express"?"⚡":"🚚")+' '+esc(cat.name)+' <span class="pill">'+items.length+'</span></h2>'+items.map(row).join("")+'</div>';});
+    if(!shown)h+='<div class="card"><div class="empty"><b>'+(TAB==="sent"?"No product is on the way.":"No product is waiting.")+'</b><br>'+(TAB==="sent"?"Products you send to the driver group appear here until they are delivered.":"Finished order products (Delivery Type “By Ambar Delivery”) and Sold Out products going by Ambar Delivery appear here.")+'</div></div>';
+    if(TAB==="ready"&&(S.chooser||[]).length)h+='<div class="card"><h2>❓ Sold out — how does the customer get it?</h2><div class="hint keep">Choose By Ambar Delivery to bring the product into the Driver section.</div>'+S.chooser.map(chooserRow).join("")+'</div>';
+  }
+  $("out").innerHTML=h;
+}
+function row(p){
+  const cu=p.customer||{},sent=p.state==="sent";
+  const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
+  return '<div class="it" data-id="'+esc(p.id)+'">'+(p.state==="ready"?'<input class="chk" type="checkbox" data-bsel="'+esc(p.id)+'" '+(SELB.has(p.id)?"checked":"")+' aria-label="Select">':'')+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+(p.bundle?' <span class="pill">🧺 One message</span>':'')+'</div>'+
+    '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
+    (p.total>0?'<br>🏷 Price '+esc(p.total)+' Birr':'')+(p.advance>0?' · 💵 Advance '+esc(p.advance)+' Birr':'')+(p.balance>0?'<br>💰 Remaining balance '+esc(p.balance)+' Birr':(p.paid?'<br>✅ Paid in full':''))+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm sec" data-pd="'+esc(p.id)+'" type="button">📅 '+(p.whenDate?esc(ethTxt(p.whenDate)):'Select date')+' ▾</button><button class="btn sm sec" data-pt="'+esc(p.id)+'" type="button">🕒 Departs '+(p.whenTime?esc(fmt12(p.whenTime)):'—')+' ▾</button><button class="btn sm sec" data-pa="'+esc(p.id)+'" type="button">🏁 Arrives '+(p.whenArrive?esc(fmt12(p.whenArrive)):'—')+' ▾</button></div>'+(p.whenFrom||p.whenTo?'<div style="margin-top:5px">📍 '+esc(p.whenFrom||"—")+' → 🏁 '+esc(p.whenTo||"—")+'</div>':'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
+    '<div class="rt">'+(p.state==="ready"?'<button class="btn sm sec" data-bsame="'+esc(p.id)+'" type="button">🧺 Same customer</button>':'')+'<button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div></div>';
+}
+function chooserRow(p){
+  const cu=p.customer||{};
+  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+'</div><div class="m">'+esc([p.ptype,p.desc].filter(Boolean).join(" · "))+(cu.name?'<br>👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+'</div></div>'+
+    '<div class="rt"><button class="btn sm" data-dv="'+esc(p.id)+'" type="button">🚚 Delivery</button></div></div>';
+}
+function doneRow(p){
+  const cu=p.customer||{};
+  return '<div class="it" data-id="'+esc(p.id)+'">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' <span class="pill ok">'+esc(p.category)+'</span></div><div class="m">'+(cu.name?'👤 '+esc(cu.name)+'<br>':'')+'🚚 '+esc(p.deliveredBy||"—")+' · '+esc(p.deliveredAt||"")+'</div></div></div>';
+}
+const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)return x;}return (S.chooser||[]).find(i=>i.id===id)||(S.delivered||[]).find(i=>i.id===id);};
+// tap a product → ALL its description (product · customer · payment · delivery), then the actions
+function detailSheet(p){
+  const cu=p.customer||{},r=(k,v)=>v?'<div class="dr"><span>'+k+'</span><b>'+v+'</b></div>':'';
+  const st=p.state==="done"?"✅ Delivered":p.state==="sent"?"🚚 On the way":"⏳ Waiting";
+  const money=n=>n>0?esc(n)+' Birr':'';
+  const loc=cu.location?esc(cu.location)+' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(cu.location)+'" target="_blank" rel="noopener">🗺 Map</a>':'';
+  const acts=p.state==="done"?'':'<div class="btns"><button class="btn" id="dtSend" type="button">'+(p.state==="sent"?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn gold" id="dtDone" type="button">✅ Delivered</button></div>';
+  open('<div class="hd"><b>'+esc(lbl(p))+'</b><button class="x" type="button">✕</button></div>'+
+    (p.photo?'<img class="dph" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'')+
+    '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Service",esc(p.category))+r("Kind",p.orderId?"Customer order":"Sold out product")+r("Order ID",esc(p.orderId))+r("Note",esc(p.note))+
+    '<div class="dsec">CUSTOMER</div>'+r("Name",esc(cu.name))+r("Customer ID",esc(cu.id))+r("Phone",esc(cu.phone))+r("Location",loc)+
+    '<div class="dsec">PAYMENT</div>'+r("Product price",money(p.total))+r("Advance paid",money(p.advance))+r("Remaining balance",p.balance>0?money(p.balance):(p.paid?"✅ Paid in full":""))+r("Delivery fee",money(p.fee))+(p.balance>0||p.fee>0?r("Total to collect",'<span style="color:var(--brand2)">'+money((p.balance>0?p.balance:0)+(p.fee>0?p.fee:0))+'</span>'):"")+
+    '<div class="dsec">DELIVERY</div>'+r("Status",st)+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Departure time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Arrival time (ETA)",p.whenArrive?esc(fmt12(p.whenArrive)):"")+r("Pickup point",esc(p.whenFrom))+r("Drop-off destination",esc(p.whenTo))+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+r("Sold out",esc(p.soldAt))+
+    acts);
+  if($("dtSend"))$("dtSend").onclick=()=>sendSheet(p);
+  if($("dtDone"))$("dtDone").onclick=()=>confirmDone(p);
+}
+
+// ── send to driver ──
+const pad2=n=>String(n).padStart(2,"0");
+// 🇪🇹 Ethiopia time + Ethiopian calendar (whatever the phone's own clock/zone says)
+const EAT="Africa/Addis_Ababa",EM=["Meskerem","Tikimt","Hidar","Tahsas","Tir","Yekatit","Megabit","Miazia","Ginbot","Sene","Hamle","Nehase","Pagume"],EDOW=["Su","Mo","Tu","We","Th","Fr","Sa"];
+function ethNow(){const o={};try{new Intl.DateTimeFormat("en-CA",{timeZone:EAT,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date()).forEach(x=>o[x.type]=x.value);}catch{const n=new Date(Date.now()+3*3600000);return{date:n.toISOString().slice(0,10),time:n.toISOString().slice(11,16)};}
+  return{date:o.year+"-"+o.month+"-"+o.day,time:(o.hour==="24"?"00":o.hour)+":"+o.minute};}
+function gregToEth(y,m,d){const a=Math.floor((14-m)/12),yy=y+4800-a,mm=m+12*a-3,jdn=d+Math.floor((153*mm+2)/5)+365*yy+Math.floor(yy/4)-Math.floor(yy/100)+Math.floor(yy/400)-32045,r=(jdn-1723856)%1461,n=(r%365)+365*Math.floor(r/1460);return{y:4*Math.floor((jdn-1723856)/1461)+Math.floor(r/365)-Math.floor(r/1460),m:Math.floor(n/30)+1,d:(n%30)+1};}
+const ethJdn=(y,m,d)=>1723856+365*y+Math.floor(y/4)+30*m+d-31;
+function ethToGreg(y,m,d){const j=ethJdn(y,m,d),a=j+32044,b=Math.floor((4*a+3)/146097),c=a-Math.floor(146097*b/4),dd=Math.floor((4*c+3)/1461),e=c-Math.floor(1461*dd/4),mm=Math.floor((5*e+2)/153);return(100*b+dd-4800+Math.floor(mm/10))+"-"+pad2(mm+3-12*Math.floor(mm/10))+"-"+pad2(e-Math.floor((153*mm+2)/5)+1);}
+const ethDays=(y,m)=>m<13?30:(y%4===3?6:5),ethWday=(y,m,d)=>(ethJdn(y,m,d)+1)%7;
+const AMD=["እሁድ","ሰኞ","ማክሰኞ","ረቡዕ","ሃሙስ","አርብ","ቅዳሜ"];const dayAm=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?AMD[new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay()]:"";};
+const gTxt=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";};
+function ethTxt(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");if(!m)return"Select date";const e=gregToEth(+m[1],+m[2],+m[3]);return dayAm(iso)+" · "+EM[e.m-1]+" "+e.d+", "+e.y;}
+function dDef(p){const today=ethNow().date;let v="";
+  const a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.whenDate||""),b=/^(\d{4})\/(\d{2})\/(\d{2})/.exec(p.deliveryDate||""),c=/^(\d{4})-(\d{2})-(\d{2})/.exec(p.deliveryDate||"");
+  if(a&&+a[1]>=2024)v=a[0];else if(b&&+b[1]<2100)v=ethToGreg(+b[1],+b[2],+b[3]);else if(c&&+c[1]>=2024)v=c[0].slice(0,10);
+  return v||today;}
+function tDef(p){return p.whenTime||p.orderTime||ethNow().time;}
+// Ethiopian-calendar day picker (days before today in Ethiopia are not selectable)
+function ethPicker(cur,onPick){
+  const today=ethNow().date,tm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(today),te=gregToEth(+tm[1],+tm[2],+tm[3]);
+  const cm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(cur||""),se=cm?gregToEth(+cm[1],+cm[2],+cm[3]):te;
+  let vy=se.y,vm=se.m;const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
+  const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
+  const draw=()=>{let h='<div class="ethhd"><button type="button" id="ePrev">‹</button><b>'+EM[vm-1]+' '+vy+'</b><button type="button" id="eNext">›</button></div><div class="ethgrid">'+EDOW.map(n=>'<div class="dw">'+n+'</div>').join("");
+    for(let i=0;i<ethWday(vy,vm,1);i++)h+='<div></div>';
+    for(let d=1;d<=ethDays(vy,vm);d++){const g=ethToGreg(vy,vm,d);h+='<button type="button" class="dy'+(g===today?" td":"")+(g===cur?" sel":"")+'" data-g="'+g+'"'+'>'+d+'</button>';}
+    h+='</div><div class="btns"><button type="button" class="btn sm gold" id="eToday">Today</button><button type="button" class="btn sm sec" id="eClose">Close</button></div>';cal.innerHTML=h;
+    cal.querySelector("#ePrev").onclick=()=>{vm--;if(vm<1){vm=13;vy--;}draw();};cal.querySelector("#eNext").onclick=()=>{vm++;if(vm>13){vm=1;vy++;}draw();};
+    cal.querySelector("#eToday").onclick=()=>{onPick(today);shut();};cal.querySelector("#eClose").onclick=shut;
+    cal.querySelectorAll(".dy").forEach(b=>b.onclick=()=>{onPick(b.dataset.g);shut();});};
+  document.body.appendChild(ov);draw();}
+function fmt12(t){const m=/^(\d{2}):(\d{2})$/.exec(t||"");if(!m)return t||"";const hr=+m[1];return pad2(hr%12||12)+":"+m[2]+" "+(hr<12?"AM":"PM");}
+// 🕒 clock picker: tap the hour, tap the minutes, press OK (Ethiopia time)
+function timePicker(cur,onPick){
+  const m=/^(\d{2}):(\d{2})$/.exec(cur||"")||[0,"09","00"];let hh=m[1],mi=m[2];
+  const mins=["00","05","10","15","20","25","30","35","40","45","50","55"];if(!mins.includes(mi))mins.push(mi),mins.sort();
+  const ov=document.createElement("div");ov.className="ethov";const cal=document.createElement("div");cal.className="ethcal";ov.appendChild(cal);
+  const shut=()=>ov.remove();ov.addEventListener("click",e=>{if(e.target===ov)shut();});
+  const draw=()=>{cal.innerHTML='<div class="ethhd"><button type="button" id="tMin">−1</button><b style="font-size:22px">🕒 '+fmt12(hh+":"+mi)+'</b><button type="button" id="tPls">+1</button></div><div class="hint keep" style="margin:0 0 6px;text-align:center">Hour</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
+      Array.from({length:24},(_,i)=>pad2(i)).map(x=>'<button type="button" class="dy'+(x===hh?" sel":"")+'" data-h="'+x+'">'+x+'</button>').join("")+'</div><div class="hint keep" style="margin:10px 0 6px;text-align:center">Minutes</div><div class="ethgrid" style="grid-template-columns:repeat(6,1fr)">'+
+      mins.map(x=>'<button type="button" class="dy'+(x===mi?" sel":"")+'" data-m="'+x+'">'+x+'</button>').join("")+'</div><div class="btns"><button type="button" class="btn sm" id="tOk" style="flex:1">✅ OK</button><button type="button" class="btn sm gold" id="tNow">Now</button><button type="button" class="btn sm sec" id="tX">Close</button></div>';
+    cal.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hh=b.dataset.h;draw();});cal.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mi=b.dataset.m;draw();});
+    cal.querySelector("#tMin").onclick=()=>{let m=+mi-1,h=+hh;if(m<0){m=59;h=(h+23)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tPls").onclick=()=>{let m=+mi+1,h=+hh;if(m>59){m=0;h=(h+1)%24;}hh=pad2(h);mi=pad2(m);draw();};cal.querySelector("#tOk").onclick=()=>{onPick(hh+":"+mi);shut();};cal.querySelector("#tNow").onclick=()=>{const n=ethNow().time;hh=n.slice(0,2);mi=n.slice(3,5);if(!mins.includes(mi))mins.push(mi),mins.sort();draw();};cal.querySelector("#tX").onclick=shut;};
+  document.body.appendChild(ov);draw();}
+// 💰 price section shown before sending: remaining balance + delivery fee = total the driver collects
+function priceBlock(p){
+  const money=n=>esc(n)+" Birr",row=(k,v)=>v?'<div class="dr"><span>'+k+'</span><b>'+v+'</b></div>':'',bal=p.balance>0?p.balance:0,fee=p.fee>0?p.fee:0,due=Math.round((bal+fee)*100)/100;
+  return '<div class="dsec">💰 PRICE &amp; COLLECTION</div>'+row("Product price",p.total>0?money(p.total):"")+row("Advance paid",p.advance>0?money(p.advance):"")+
+    row("Remaining balance",bal>0?money(bal):(p.paid?"✅ Paid in full":"—"))+
+    row("Delivery fee",fee>0?money(fee):'<span style="color:var(--bad)">Not set</span>')+
+    '<div class="dr" style="border-bottom:0"><span style="color:var(--brand)">💳 Total to collect</span><b style="color:var(--brand2);font-size:15px">'+(due>0?money(due):"Nothing to collect")+'</b></div>'+
+    (fee>0?'':'<div class="hint keep" style="margin:2px 0 0">The delivery fee is not set, so it is not in the message.</div>');
+}
+function sendSheet(p){
+  const cu=p.customer||{};
+  open('<div class="hd"><b>🚚 Send to driver · 📅 Date &amp; time</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<div class="pv">'+(p.photo?'<img src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'<div class="ph0">🛋</div>')+'<div><b>'+esc(lbl(p))+'</b><div class="hint keep" style="margin:3px 0 0">'+esc([p.category,p.ptype,p.desc].filter(Boolean).join(" · "))+'<br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'</div></div></div>'+
+   '<div class="hint keep" style="margin-top:10px">➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>The post gets a <b>✅ Delivered</b> button. When the driver presses it, the product leaves this section and is posted in the Delivered topic'+(S.deliveredGroup?' (<b>'+esc(S.deliveredGroupName)+'</b>)':' — <b>choose the Delivered topic first</b>')+'.</div>'+
+   priceBlock(p)+
+   '<div class="dsec">🗓 DELIVERY SCHEDULE</div>'+
+   '<div class="hint keep" id="drHead" style="margin-top:6px;cursor:pointer"><b>📅 Delivery date · 🕒 Departure &amp; Arrival time — Ethiopia</b>'+(p.deliveryDate?' (order says: '+esc(p.deliveryDate)+(p.orderTime?' · '+esc(fmt12(p.orderTime)):'')+')':'')+' <u>tap to change</u></div>'+
+   '<button type="button" class="opt" id="drDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="drDateTxt"></b><small id="drDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
+   '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="drTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
+   '<button type="button" class="opt" id="drArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="drArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="drArr" value="'+esc(p.whenArrive||"")+'">'+
+   '<label>📍 Pickup point (origin)</label><input type="text" id="drFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(p.whenFrom||"AMBAR Furniture")+'">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+
+   '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
+   '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
+   '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
+  let dd=dDef(p);
+  const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
+  const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
+  $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});$("drHead").onclick=()=>$("drDateBtn").click();
+  const showT=()=>{$("drTimeTxt").textContent=fmt12($("drTime").value)||"Select time";};showT();
+  $("drTimeBtn").onclick=()=>timePicker($("drTime").value,v=>{$("drTime").value=v;showT();});
+  const showA=()=>{$("drArrTxt").textContent=fmt12($("drArr").value)||"Select time";};showA();
+  $("drArrBtn").onclick=()=>timePicker($("drArr").value||$("drTime").value,v=>{$("drArr").value=v;showA();});
+  // everything the schedule needs; returns an error text or the values
+  const sched=()=>{const tt=$("drTime").value,ar=$("drArr").value,fr=$("drFrom").value.trim(),to=$("drTo").value.trim();
+    if(!dd)return{err:"Choose the delivery date first."};if(!tt)return{err:"Choose the departure time."};if(!ar)return{err:"Choose the arrival time (ETA)."};
+    if(ar<=tt)return{err:"The arrival time must be later than the departure time."};
+    if(!fr)return{err:"Write the pickup point (origin)."};if(!to)return{err:"Write the drop-off destination."};
+    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to};};
+  $("drSave").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,...w});BUSY=false;close();take(d);};
+  $("drGo").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim();
+    const d=await api("/api/driver/send",{id:p.id,note,...w});BUSY=false;close();take(d);};
+}
+
+// ── v330: ONE message for several products of one customer ──
+function bundleSheet(items){
+  const cu=items[0].customer||{},p0=items[0],sum=k=>Math.round(items.reduce((a,b)=>a+Math.max(0,Number(b[k])||0),0)*100)/100,mxFee=Math.max(0,...items.map(b=>Number(b.fee)||0));
+  const v0=n=>n>0?String(n):"";
+  open('<div class="hd"><b>🧺 Send '+items.length+' products as ONE message</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<div class="pv" style="flex-wrap:wrap;gap:6px">'+items.map(i=>'<div style="text-align:center;width:64px">'+(i.photo?'<img src="/api/reports-photo/'+esc(i.photo)+'.jpg" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px">':'<div class="ph0">🛋</div>')+'<div style="font-size:10.5px;font-weight:700;margin-top:2px">'+esc(i.code||"—")+'</div></div>').join("")+'</div>'+
+   '<div class="hint keep" style="margin-top:8px"><b>'+items.map(i=>esc(lbl(i))).join(" · ")+'</b><br>'+(cu.name?'👤 '+esc(cu.name)+(cu.phone?' · 📞 '+esc(cu.phone):''):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+'<br>➡️ '+(S.group?'Driver group: <b>'+esc(S.groupName)+'</b>':'<b style="color:var(--bad)">No driver group chosen yet.</b>')+'<br>One album with all the photos + ONE caption, and one <b>✅ Delivered (all)</b> button.</div>'+
+   '<div class="dsec">💰 PAYMENT (all '+items.length+' products)</div>'+
+   '<label>🏷 Total payment (Birr)</label><input type="number" inputmode="decimal" id="bkTotal" min="0" value="'+esc(v0(sum("total")))+'" placeholder="Total of all products">'+
+   '<label>💵 Advance paid (Birr)</label><input type="number" inputmode="decimal" id="bkAdv" min="0" value="'+esc(v0(sum("advance")))+'" placeholder="0">'+
+   '<label>🚚 Delivery fee (Birr) — once for the whole delivery</label><input type="number" inputmode="decimal" id="bkFee" min="0" value="'+esc(v0(mxFee))+'" placeholder="0">'+
+   '<div class="dr"><span>💰 Remaining</span><b id="bkRem">—</b></div><div class="dr" style="border-bottom:0"><span style="color:var(--brand)">💳 Total to collect</span><b id="bkDue" style="color:var(--brand2);font-size:15px">—</b></div>'+
+   '<div class="dsec">🗓 DELIVERY SCHEDULE</div>'+
+   '<button type="button" class="opt" id="bkDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><b id="bkDateTxt"></b><small id="bkDateG"></small><small>Tap to open the calendar</small></span><span>📅</span></button>'+
+   '<button type="button" class="opt" id="bkTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="bkTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="bkTime" value="'+esc(tDef(p0))+'">'+
+   '<button type="button" class="opt" id="bkArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="bkArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="bkArr" value="">'+
+   '<label>📍 Pickup point (origin)</label><input type="text" id="bkFrom" maxlength="120" value="AMBAR Furniture">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="bkTo" maxlength="120" value="'+esc(cu.location||"")+'" placeholder="Customer delivery address">'+
+   '<textarea id="bkNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
+   '<div class="btns"><button class="btn block" id="bkGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send '+items.length+' products as ONE message</button></div>');
+  const n=id=>Math.max(0,parseFloat($(id).value)||0),R2=x=>Math.round(x*100)/100,money=x=>R2(x)+" Birr";
+  const calc=()=>{const t=n("bkTotal"),a=n("bkAdv"),f=n("bkFee"),rem=Math.max(0,t-a);$("bkRem").textContent=t>0?(rem>0?money(rem):"✅ Paid in full"):"—";const due=rem+f;$("bkDue").textContent=due>0?money(due):"Nothing to collect";};
+  ["bkTotal","bkAdv","bkFee"].forEach(id=>$(id).oninput=calc);calc();
+  let dd=dDef(p0);
+  const showD=()=>{$("bkDateTxt").textContent=ethTxt(dd);$("bkDateG").textContent=gTxt(dd);};showD();
+  $("bkDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  const showT=()=>{$("bkTimeTxt").textContent=fmt12($("bkTime").value)||"Select time";};showT();
+  $("bkTimeBtn").onclick=()=>timePicker($("bkTime").value,v=>{$("bkTime").value=v;showT();});
+  const showA=()=>{$("bkArrTxt").textContent=fmt12($("bkArr").value)||"Select time";};showA();
+  $("bkArrBtn").onclick=()=>timePicker($("bkArr").value||$("bkTime").value,v=>{$("bkArr").value=v;showA();});
+  $("bkGo").onclick=async()=>{if(BUSY)return;const tt=$("bkTime").value,ar=$("bkArr").value,fr=$("bkFrom").value.trim(),to=$("bkTo").value.trim();
+    if(!dd){fm("Choose the delivery date first.","bad");return;}if(!tt){fm("Choose the departure time.","bad");return;}if(!ar){fm("Choose the arrival time (ETA).","bad");return;}if(ar<=tt){fm("The arrival time must be later than the departure time.","bad");return;}if(!fr){fm("Write the pickup point (origin).","bad");return;}if(!to){fm("Write the drop-off destination.","bad");return;}
+    BUSY=true;$("bkGo").disabled=true;$("bkGo").textContent="Sending…";
+    const d=await api("/api/driver/send-bundle",{ids:items.map(i=>i.id),note:$("bkNote").value.trim(),total:$("bkTotal").value,advance:$("bkAdv").value,fee:$("bkFee").value,deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to});
+    BUSY=false;close();if(d&&d.ok)SELB.clear();take(d);};
+}
+// ── ✅ Delivered from the mini app ──
+function confirmDone(p){
+  open('<div class="hd"><b>✅ Mark as delivered?</b><button class="x" type="button">✕</button></div><p style="font-size:14.5px;line-height:1.6"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'<br>'+(p.bundle?'<b>This product was sent in ONE message with other products — ALL of them will be marked delivered.</b><br>':'')+'It leaves the Driver section and is posted in the Delivered topic.</p><div class="btns"><button class="btn" id="dnOk" type="button">✅ Yes, delivered</button><button class="btn sec" id="dnNo" type="button">Cancel</button></div>');
+  $("dnNo").onclick=close;
+  $("dnOk").onclick=async()=>{if(BUSY)return;BUSY=true;$("dnOk").disabled=true;$("dnOk").textContent="Saving…";const d=p.bundle?await api("/api/driver/delivered-bundle",{bundle:p.bundle}):await api("/api/driver/delivered",{id:p.id});BUSY=false;close();take(d);};
+}
+// ── delivery of a sold out product ──
+function deliverySheet(p){
+  open('<div class="hd"><b>🚚 How does the customer get it?</b><button class="x" type="button">✕</button></div><div class="hint keep"><b>'+esc(lbl(p))+'</b>'+((p.customer||{}).name?' · 👤 '+esc(p.customer.name):'')+'</div>'+
+   '<div class="opt" data-dt="Express">⚡ By Ambar Delivery · Express</div><div class="opt" data-dt="Economy">🚚 By Ambar Delivery · Economy</div><div class="opt" data-dt="SELF">🏠 Self Pick Up (not in the Driver section)</div>');
+  $("sheet").querySelectorAll("[data-dt]").forEach(el=>el.onclick=async()=>{const v=el.dataset.dt;close();take(await api("/api/driver/delivery",{id:p.id,type:v==="SELF"?"Self Pick Up":"By Ambar Delivery",service:v==="SELF"?"Economy":v}));});
+}
+// ── 📋 extra schedules: buy material · sorting · other ──
+const tkIcon=k=>k==="Material Purchase"?"🛒":k==="Sorting & Arrangement"?"🗂":"📋";
+function taskCard(t){
+  const done=t.state==="done",sent=t.state==="sent",CANS=(S.can||{}).send!==false;
+  const pill=done?'<span class="pill ok">✅ Done</span>':sent?'<span class="pill blue">🚚 Sent</span>':'<span class="pill wait">📝 Saved</span>';
+  let a="";
+  if(CANS){a=done?'<button class="btn sm sec" data-tdel="'+esc(t.id)+'" type="button">🗑</button>':
+    (sent?'<button class="btn sm gold" data-tdone="'+esc(t.id)+'" type="button">✅ Done</button>':'')+'<button class="btn sm'+(sent?' sec':'')+'" data-tsend="'+esc(t.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send')+'</button><button class="btn sm sec" data-tedit="'+esc(t.id)+'" type="button">✏️ Edit</button><button class="btn sm sec" data-tdel="'+esc(t.id)+'" type="button">🗑</button>';}
+  return '<div class="it" style="align-items:flex-start"><div class="th">'+tkIcon(t.kind)+'</div><div class="mid"><div class="t">'+esc(t.kind)+' '+pill+'</div><div class="m"><span class="tkd">'+esc(t.desc)+'</span><br>📅 '+esc(ethTxt(t.date))+' · 🕒 '+esc(fmt12(t.time))+(t.arrive?' → 🏁 '+esc(fmt12(t.arrive)):'')+'<br>📍 '+esc(t.from)+' → 🏁 '+esc(t.to)+(sent?'<br>Sent '+esc(t.sentAt)+(t.sentBy?' · '+esc(t.sentBy):''):'')+(done?'<br>Done '+esc(t.doneAt)+(t.doneBy?' · '+esc(t.doneBy):''):'')+'</div></div><div class="rt">'+a+'</div></div>';
+}
+const taskBody=t=>({id:t.id,kind:t.kind,deliveryDate:t.date,deliveryTime:t.time,arriveTime:t.arrive,fromPlace:t.from,toPlace:t.to,desc:t.desc});
+function taskSheet(t){
+  const kinds=S.taskKinds||["Material Purchase","Sorting & Arrangement","Other Task"];
+  open('<div class="hd"><b>📋 '+(t?"Edit schedule":"New schedule")+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div>'+
+   '<label>Schedule type</label><select id="tkKind">'+kinds.map(k=>'<option value="'+esc(k)+'"'+(t&&t.kind===k?' selected':'')+'>'+tkIcon(k)+' '+esc(k)+'</option>').join("")+'</select>'+
+   '<label>📝 Description</label><textarea id="tkDesc" maxlength="600" placeholder="What the driver has to do, e.g. Buy 20 sheets of 18 mm MDF and 4 boxes of screws; get the receipt.">'+esc(t?t.desc:"")+'</textarea>'+
+   '<div class="dsec">🗓 SCHEDULE</div>'+
+   '<button type="button" class="opt" id="tkDateBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Date</small><b id="tkDateTxt" style="display:block"></b></span><span>📅</span></button>'+
+   '<button type="button" class="opt" id="tkDepBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="tkDepTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="tkDep" value="'+esc(t?t.time:ethNow().time)+'">'+
+   '<button type="button" class="opt" id="tkArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="tkArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="tkArr" value="'+esc(t?t.arrive:"")+'">'+
+   '<label>📍 Pickup point (origin)</label><input type="text" id="tkFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(t?t.from:"AMBAR Furniture")+'">'+
+   '<label>🏁 Destination</label><input type="text" id="tkTo" maxlength="120" placeholder="e.g. Merkato — MDF supplier" value="'+esc(t?t.to:"")+'">'+
+   '<div class="btns"><button class="btn block" id="tkGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="tkSave" type="button">💾 Save only</button></div>'+(S.group?'':'<div class="hint keep">Choose the driver group first (Telegram groups).</div>'));
+  let dd=t?t.date:ethNow().date;
+  const showD=()=>{$("tkDateTxt").textContent=ethTxt(dd)+"  ·  "+gTxt(dd);};showD();
+  const showT=()=>{$("tkDepTxt").textContent=fmt12($("tkDep").value)||"Select time";$("tkArrTxt").textContent=fmt12($("tkArr").value)||"Select time";};showT();
+  $("tkDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
+  $("tkDepBtn").onclick=()=>timePicker($("tkDep").value,v=>{$("tkDep").value=v;showT();});
+  $("tkArrBtn").onclick=()=>timePicker($("tkArr").value||$("tkDep").value,v=>{$("tkArr").value=v;showT();});
+  const val=()=>{const o={id:t?t.id:undefined,kind:$("tkKind").value,desc:$("tkDesc").value.trim(),deliveryDate:dd,deliveryTime:$("tkDep").value,arriveTime:$("tkArr").value,fromPlace:$("tkFrom").value.trim(),toPlace:$("tkTo").value.trim()};
+    if(!o.desc)return{err:"Write the description (what the driver has to do)."};if(!o.deliveryDate)return{err:"Choose the date."};if(!o.deliveryTime)return{err:"Choose the departure time."};if(!o.arriveTime)return{err:"Choose the arrival time (ETA)."};
+    if(o.arriveTime<=o.deliveryTime)return{err:"The arrival time must be later than the departure time."};if(!o.fromPlace)return{err:"Write the pickup point (origin)."};if(!o.toPlace)return{err:"Write the destination."};return o;};
+  const go=async send=>{if(BUSY)return;const o=val();if(o.err){fm(o.err,"bad");return;}BUSY=true;$("tkGo").disabled=true;$("tkSave").disabled=true;const d=await api("/api/driver/task",{...o,send});BUSY=false;close();take(d);};
+  $("tkGo").onclick=()=>go(true);$("tkSave").onclick=()=>go(false);
+}
+$("out").addEventListener("click",e=>{
+  const tn=e.target.closest("[data-tnew]");if(tn){taskSheet(null);return;}
+  const tk=e.target.closest("[data-tedit],[data-tsend],[data-tdone],[data-tdel]");
+  if(tk){const id=tk.dataset.tedit||tk.dataset.tsend||tk.dataset.tdone||tk.dataset.tdel,t=(S.tasks||[]).find(x=>x.id===id);if(!t)return;
+    if(tk.dataset.tedit)taskSheet(t);
+    else if(tk.dataset.tsend){if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task",{...taskBody(t),send:true}).then(d=>{BUSY=false;take(d);});}
+    else if(tk.dataset.tdone){if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task/done",{id}).then(d=>{BUSY=false;take(d);});}
+    else{if(BUSY)return;BUSY=true;tk.disabled=true;api("/api/driver/task/delete",{id}).then(d=>{BUSY=false;take(d);});}
+    return;}
+  const bs=e.target.closest("[data-bsel]");if(bs){bs.checked?SELB.add(bs.dataset.bsel):SELB.delete(bs.dataset.bsel);render();return;}
+  const bsm=e.target.closest("[data-bsame]");if(bsm){const p=find(bsm.dataset.bsame);if(p){const k=custKey(p);S.cats.forEach(c=>c.items.forEach(i=>{if(i.state==="ready"&&custKey(i)===k)SELB.add(i.id);}));render();}return;}
+  if(e.target.closest("[data-bclear]")){SELB.clear();render();return;}
+  const bg=e.target.closest("[data-bgo]");if(bg){const ids=[...SELB].map(find).filter(Boolean);if(ids.length<2)return;if(new Set(ids.map(custKey)).size>1){say("These products belong to different customers. Tick only the products of ONE customer.","bad");return;}if(ids.length>10){say("A message can hold up to 10 photos. Tick 10 products or fewer.","bad");return;}bundleSheet(ids);return;}
+  const tb=e.target.closest("[data-tab]");if(tb){TAB=tb.dataset.tab;render();return;}
+  const pd=e.target.closest("[data-pd]"),pt=e.target.closest("[data-pt]"),pa=e.target.closest("[data-pa]");
+  if(pd||pt||pa){const el=pd||pt||pa,p=find(el.dataset.pd||el.dataset.pt||el.dataset.pa);if(!p)return;
+    const save=async(d,t,a)=>{if(a&&a<=t){say("The arrival time must be later than the departure time.","bad");return;}const r=await api("/api/driver/schedule",{id:p.id,deliveryDate:d,deliveryTime:t,...(a?{arriveTime:a}:{})});take(r);};
+    const D=()=>p.whenDate||dDef(p),T=()=>p.whenTime||tDef(p),A=()=>p.whenArrive||"";
+    if(pd)ethPicker(D(),v=>save(v,T(),A()));else if(pt)timePicker(T(),v=>save(D(),v,A()));else timePicker(A()||T(),v=>save(D(),T(),v));
+    return;}
+  if(!e.target.closest("button")){const r=e.target.closest(".it[data-id]");if(r){const p=find(r.dataset.id);if(p){(S.chooser||[]).some(x=>x.id===p.id)?deliverySheet(p):detailSheet(p);}return;}} // tap the product → its full description, then Send / Delivered
+  const s=e.target.closest("[data-send],[data-sc]"),d=e.target.closest("[data-dv]"),n=e.target.closest("[data-dn]");
+  if(n){const p=find(n.dataset.dn);if(p)confirmDone(p);return;}
+  if(s){const p=find(s.dataset.send||s.dataset.sc);if(p)sendSheet(p);}
+  if(d){const p=find(d.dataset.dv);if(p)deliverySheet(p);}
+});
+
+// ── GROUP PICKER ──
+$("grTog").onclick=()=>{const b=$("grBody"),o=b.style.display==="none";b.style.display=o?"block":"none";$("grArrow").textContent=o?"▴":"▾";};
+let PICK=null,GK="group";
+const GKN={group:["🚚 Driver group","driver"],delivered:["✅ Delivered topic","Delivered"]},curOf=k=>k==="delivered"?S.deliveredGroup:S.group;
+$("gPick").onclick=()=>groupSheet("group");$("dgPick").onclick=()=>groupSheet("delivered");
+function fm(t,k){const m=$("fMsg");if(!m)return;m.className="msg "+(k||"ok");m.textContent=t;}
+function groupSheet(k){GK=k;const cur=curOf(GK);PICK=cur?{...cur}:null;open('<div class="hd"><b>'+GKN[GK][0]+'</b><button class="x" type="button">✕</button></div><div class="msg" id="fMsg"></div><div id="gBody"></div>');gDraw();}
+function gDraw(extra){
+  $("gBody").innerHTML='<div class="hint keep">Current choice: <b>'+esc(PICK?((PICK.title||PICK.chat)+(PICK.topic?" › "+(PICK.topicTitle||"topic "+PICK.topic):"")):"none")+'</b></div>'+
+   '<div class="btns"><button class="btn sm" id="gList">📂 Choose from my groups</button></div>'+
+   '<label>…or paste a group / topic link, @username or id</label><input type="text" id="gLink" placeholder="https://t.me/c/123456789/2" autocomplete="off"><div class="btns"><button class="btn sm sec" id="gCheck">Check link</button></div>'+
+   '<div id="gExtra">'+(extra||"")+'</div>'+
+   '<div class="btns"><button class="btn block" id="gSave" '+(PICK?"":"disabled")+'>💾 Save '+GKN[GK][1]+(GK==="delivered"?" topic":" group")+'</button>'+(curOf(GK)?'<button class="btn sm red" id="gClear">Remove</button>':'')+'</div>'+
+   '<p class="hint keep">The group must contain your Telegram account (or the AMBAR bot as admin) so it can post. The AMBAR bot must be in the driver group as admin so it can add the ✅ Delivered button.</p>';
+  $("gList").onclick=async()=>{$("gList").disabled=true;$("gList").textContent="Loading…";const d=await api("/api/driver/dialogs",{});$("gList").disabled=false;$("gList").textContent="📂 Choose from my groups";
+    if(!d.ok){fm(d.error,"bad");return;}
+    $("gExtra").innerHTML=d.groups.length?d.groups.map(g=>'<div class="opt" data-g="'+esc(g.chat)+'" data-t="'+esc(g.title)+'" data-f="'+(g.forum?1:0)+'">'+(g.forum?"🗂":"👥")+'<span>'+esc(g.title)+(g.forum?"<small>has topics</small>":"")+'</span></div>').join(""):'<div class="empty">No groups found.</div>';};
+  $("gCheck").onclick=async()=>{const v=$("gLink").value.trim();if(!v)return;const d=await api("/api/driver/resolve",{link:v});if(!d.ok){fm(d.error,"bad");return;}
+    PICK={chat:d.chat,title:d.title||"",topic:d.topic||0,topicTitle:d.topicTitle||""};
+    if(d.forum&&!d.topic&&d.topics&&d.topics.length)return gDraw(topicsHtml(d.topics));gDraw();};
+  $("gSave").onclick=async()=>{const d=await api("/api/driver/settings",{group:PICK,kind:GK});if(d&&d.ok!==false){close();take(d);}else fm((d&&d.error)||"Could not save.","bad");};
+  if($("gClear"))$("gClear").onclick=async()=>{close();take(await api("/api/driver/settings/clear",{kind:GK}));};
+}
+const topicsHtml=T=>'<div class="hint keep" style="margin-top:10px">Choose the topic:</div>'+T.filter(t=>!t.closed).map(t=>'<div class="opt" data-tp="'+t.id+'" data-tt="'+esc(t.title)+'">🧵 <span>'+esc(t.title)+'</span></div>').join("");
+$("sheet").addEventListener("click",async e=>{
+  const g=e.target.closest("[data-g]"),tp=e.target.closest("[data-tp]");
+  if(g){PICK={chat:g.dataset.g,title:g.dataset.t,topic:0,topicTitle:""};
+    if(g.dataset.f==="1"){const d=await api("/api/driver/topics",{chat:g.dataset.g});if(d.ok&&d.forum){gDraw(topicsHtml(d.topics));return;}if(!d.ok)fm(d.error,"bad");}
+    gDraw();}
+  if(tp){PICK.topic=Number(tp.dataset.tp)>1?Number(tp.dataset.tp):0;PICK.topicTitle=tp.dataset.tt;gDraw();}
+});
+$("gTest").onclick=async()=>{$("gTest").disabled=true;const d=await api("/api/driver/test",{kind:"group"});$("gTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
+$("dgTest").onclick=async()=>{$("dgTest").disabled=true;const d=await api("/api/driver/test",{kind:"delivered"});$("dgTest").disabled=false;say(d.ok?d.message:d.error,d.ok?"ok":"bad");};
+
+// the driver presses ✅ Delivered in Telegram → the product vanishes here by itself
+setInterval(()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refresh();},8000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!isOpen()&&!BUSY)refresh();});
+refresh();
+</script>
+<script src="/emoji.js?v=197" defer></script>
+</body>
+</html>
+
 :root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--muted:#6b7680;--line:#e8ebf0;--brand:#0f3d30;--brand2:#17604b;--gold:#e0b22e;--ok:#17824c;--okbg:#e2f5ea;--bad:#b3261e;--badbg:#fde8e6;--warn:#8a5a00;--warnbg:#fff1d4;--blue:#14598f;--bluebg:#e5f1fb;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px rgba(16,24,40,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
