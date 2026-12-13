@@ -766,6 +766,7 @@ function register(app, ctx) {
   const zeroSnapshot = () => JSON.parse(JSON.stringify({ delivery: db.delivery, items: db.items, tasks: db.tasks, bundles: db.bundles }));
   async function zeroWipe() { const n = { items: Object.keys(db.items).length }; db.delivery = {}; db.items = {}; db.tasks = {}; db.bundles = {}; await persist(); return n; }
   async function zeroRestore(snap) { if (!snap || typeof snap !== "object") return false; db.delivery = snap.delivery && typeof snap.delivery === "object" ? snap.delivery : {}; db.items = snap.items && typeof snap.items === "object" ? snap.items : {}; db.tasks = snap.tasks && typeof snap.tasks === "object" ? snap.tasks : {}; db.bundles = snap.bundles && typeof snap.bundles === "object" ? snap.bundles : {}; await persist(); return true; }
-  return { load, handleCallback, setDelivery, zeroSnapshot, zeroWipe, zeroRestore };
+  const isDelivered = id => db.items[id]?.state === "delivered";
+  return { isDelivered, load, handleCallback, setDelivery, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
