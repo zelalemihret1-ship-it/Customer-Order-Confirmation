@@ -373,6 +373,6 @@ go.addEventListener("click",async()=>{go.disabled=true;try{const r=await fetch("
   });
 
   app.use("/api/ratings", router);
-  return { load, start, autoTick };
+  return { load, start, autoTick, exportLinks: () => db.links };
 }
 module.exports = { register };
