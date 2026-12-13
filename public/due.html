@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Due soon</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--ink:#14231e;--mu:#6b7680;--line:#e8ebf0;--br:#0f3d30}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:var(--br);color:#fff;padding:14px 16px;display:flex;gap:14px}header a{color:#fff;text-decoration:none}
+main{padding:12px;max-width:560px;margin:auto}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.r{display:flex;justify-content:space-between;gap:8px}.m{color:var(--mu);font-size:13px}
+.t{font-size:12px;border-radius:8px;padding:2px 8px;height:max-content;white-space:nowrap;background:#e6f1fb;color:#0c447c}.late{background:#fcebeb;color:#a32d2d}.soon{background:#faeeda;color:#854f0b}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sum b{display:block;font-size:22px}
+.btn{display:inline-block;margin:8px 8px 0 0;padding:6px 14px;border:1px solid var(--line);border-radius:8px;color:var(--br);text-decoration:none}
+</style></head><body>
+<header><a href="/home.html">← Home</a><b>⏰ Due soon</b></header>
+<main><div id="out" class="m">Loading…</div></main>
+<script>
+try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch(e){}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// day number (days since 1970) of a stored date: Gregorian, or Ethiopian when the year is before 2022
+function dayOf(s){const m=String(s||"").match(/^(\d{4})-(\d\d)-(\d\d)/)||String(s||"").match(/^(\d{4})\/(\d\d)\/(\d\d)/);if(!m)return null;const y=+m[1],mo=+m[2],d=+m[3];
+  return y<2022?1723856+365+365*(y-1)+Math.floor(y/4)+30*mo+d-31-2440588:Date.UTC(y,mo-1,d)/864e5;}
+const today=Math.floor((Date.now()+3*36e5)/864e5); // Addis Ababa
+(async()=>{
+  const out=document.getElementById("out"),h={};let id="",k="";
+  try{id=Telegram.WebApp.initData||""}catch(e){}try{k=localStorage.getItem("ownerKey")||""}catch(e){}
+  if(id)h["X-Telegram-Init-Data"]=id;if(k)h["X-Setup-Key"]=k;
+  try{
+    const d=await(await fetch("/api/orders/view",{headers:h,cache:"no-store"})).json();if(!d.ok)throw new Error(d.error||"Not available");
+    const list=d.orders.filter(o=>o.status!=="Rejected"&&!o.delivered).map(o=>{const date=o.deliveryDate||o.completionDate,n=dayOf(date);return n===null?null:{o,date,left:n-today};})
+      .filter(x=>x&&x.left<=3).sort((a,b)=>a.left-b.left);
+    const late=list.filter(x=>x.left<0).length;
+    out.className="";
+    out.innerHTML=`<div class="sum"><div class="c"><span class="m">Late</span><b style="color:#a32d2d">${late}</b></div><div class="c"><span class="m">Today and next 3 days</span><b>${list.length-late}</b></div></div>`+
+    (list.length?list.map(({o,date,left})=>{
+      const bal=o.paidFull?0:Math.max(0,(parseFloat(String(o.payment).replace(/,/g,""))||0)-(parseFloat(String(o.advance).replace(/,/g,""))||0));
+      const tag=left<0?`${-left} day${left<-1?"s":""} late`:left===0?"Due today":left===1?"Due tomorrow":`Due in ${left} days`;
+      const tel=String(o.phone||"").replace(/[^\d+]/g,"");
+      return `<div class="c"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t ${left<0?"late":left<2?"soon":""}">${tag}</span></div>
+      <div class="m">${esc(o.customerName)} · ${esc(o.orderId)}</div><div class="m">${o.deliveryDate?"Delivery":"Completion"}: ${esc(date)}</div>
+      <div class="r"><span>Balance</span><span>${o.paidFull?"Paid in full":bal.toLocaleString("en")+" Birr"}</span></div>
+      ${tel?`<a class="btn" href="tel:${tel}">📞 ${esc(o.phone)}</a>`:""}<a class="btn" href="/orderview.html">Orders</a></div>`;}).join(""):`<div class="c">Nothing due in the next 3 days.</div>`);
+  }catch(e){out.textContent="Could not load: "+e.message;}
+})();
+</script></body></html>
