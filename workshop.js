@@ -700,6 +700,28 @@ function register(app, ctx) {
     persist();
     return { ok: true, updated: upd };
   }
+  // v332: a product edited on the Products page ALSO changes the live posts in the Workshop / Finishing Telegram groups that hold it
+  // (photo and details), exactly like Workshop → ✏️ Edit. Only posts where the product is still waiting (not finished) are touched.
+  // A post is shared by every piece of its batch, so the other pieces of that batch get the same details. A Telegram problem never
+  // undoes the product edit — it is only reported as a warning.
+  async function syncPostsFromProduct(id, form, actor) {
+    const p = allProducts().find(q => q.id === id); if (!p) return { n: 0, warn: "" };
+    const list = Object.values(db.batches).filter(b => b && b.mid && b.chat && Array.isArray(b.pieces) && b.pieces.some(x => x.id === id && !x.gone && !x.done));
+    let n = 0; const warn = [];
+    for (const b of list) {
+      if (editing.has(b.id)) { warn.push("a post is being edited right now"); continue; }
+      editing.add(b.id);
+      try {
+        const i = b.info || (b.info = {}); if (p.model) i.model = p.model;
+        const f = { ptype: p.ptype, desc: p.desc, material: p.material, color: p.color, handle: p.handle, capacity: p.capacity, note: p.note };
+        if (form && typeof form.photo === "string" && form.photo) f.photo = form.photo;
+        const r = await editPost(b, f, actor);
+        if (r.ok) n++; else warn.push((b.stage === "finishing" ? "Finishing" : "Workshop") + " post: " + (r.error || "not updated"));
+      } catch (e) { warn.push(clip(e?.message || e, 100)); }
+      finally { editing.delete(b.id); }
+    }
+    return { n, warn: warn.length ? "Saved, but " + [...new Set(warn)].join("; ") : "" };
+  }
   router.get("/posts", (req, res) => res.json({ ok: true, posts: postsView(), ptypes: PTYPES, specs: TYPE_SPECS, presets: presetsView() }));
   router.post("/posts/edit", async (req, res) => {
     const f = req.body || {}, b = db.batches[String(f.id || "")];
@@ -1034,7 +1056,10 @@ function register(app, ctx) {
     if (!hasPerm(req.actor, "products")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Products section." });
     if (typeof R().wsEditProduct !== "function") return res.json({ ...productsView(), ok: false, error: "Reports is not ready." });
     const b = req.body || {}, r = await R().wsEditProduct(String(b.id || ""), b, clip(req.actor?.name || "Admin", 60));
-    res.json({ ...productsView(), ok: !!r.ok, error: r.error || "", message: r.ok ? `✅ ${r.code} saved.` : undefined });
+    // v332: the Workshop / Finishing posts that hold this product follow the edit (photo + details), like Workshop → ✏️ Edit
+    let sync = { n: 0, warn: "" };
+    if (r.ok) { try { sync = await syncPostsFromProduct(String(b.id || ""), b, req.actor); } catch (e) { sync.warn = clip(e?.message || e, 160); } }
+    res.json({ ...productsView(), ok: !!r.ok, error: r.error || "", warning: sync.warn || "", message: r.ok ? `✅ ${r.code} saved` + (sync.n ? ` · ${sync.n} post${sync.n === 1 ? "" : "s"} updated in the Workshop / Finishing group${sync.n === 1 ? "" : "s"}` : "") + "." : undefined });
   });
   // v189: 🗑 delete products from the Products page (main admin only)
   // v209: hold & move on the Products page — the order is saved for everyone
