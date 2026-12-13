@@ -3991,6 +3991,26 @@ const ratingModule = require("./ratings").register(app, {
   businessConnections, isUsable, ownerIds: OWNER_IDS, notifyAdminsText, notifyRatingText, supabase, helpers: sheets.helpers, baseDir: BUSINESS_STORE_DIR,
   publicBaseUrl: PUBLIC_BASE_URL, noZoomHead: NOZOOM_HEAD, getAppAdmins: () => appAdmins, getCallers: () => callersDb
 });
+// v344: 💾 Backup — main admin only. Sends orders, customers and ratings as one file to the admin's PRIVATE chat with the bot.
+app.post("/api/data-backup", requireAccess, async (req, res) => {
+  try {
+    if (!["owner", "open"].includes(req.actor?.role)) return res.status(403).json({ ok: false, error: "Only the main admin can make a backup." });
+    const chat = req.actor.telegramId || [...OWNER_IDS][0];
+    if (!chat) return res.json({ ok: false, error: "No main admin Telegram ID is set." });
+    await supabaseReady; if (supabase) await loadOrders();
+    const customers = callersDb.list || [], ratings = Object.entries(ratingModule.exportLinks()).map(([orderId, { token, ...x }]) => ({ orderId, ...x }));
+    const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+    const text = JSON.stringify({ madeAt: new Date().toISOString(), counts: { orders: orders.length, customers: customers.length, ratings: ratings.length }, orders, customers, ratings }, null, 1);
+    await tgApi.sendForm("sendDocument", () => {
+      const f = new FormData();
+      f.append("chat_id", String(chat));
+      f.append("document", new Blob([text], { type: "application/json" }), `ambar-data-${day}.json`);
+      f.append("caption", `💾 AMBAR backup ${day}\nOrders: ${orders.length} · Customers: ${customers.length} · Ratings: ${ratings.length}`);
+      return f;
+    });
+    res.json({ ok: true, message: `Backup sent to your bot chat (${orders.length} orders, ${customers.length} customers, ${ratings.length} ratings).` });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 // ── Reports: Workflow / Stock / Material from a SECOND Google Sheet (separate module + page: /reports.html; main admins only) ──
 const reportsModule = require("./reports").register(app, { requireAccess, hasPerm, getOrders: () => orders, supabase, baseDir: BUSINESS_STORE_DIR, tgApi, helpers: sheets.helpers, log: sheets.log, accountFor, ownerIds: OWNER_IDS, getAppAdmins: () => appAdmins });
 // ── Workshop v176 (rebuilt): order + readymade products → the workshop Telegram group, with the customer info (module + page: /workshop.html) ──
