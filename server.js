@@ -3676,14 +3676,8 @@ app.post("/api/telegram/webhook", async (req, res) => {
           order.paidFullAt = new Date().toISOString();
           await saveOrderRecord(order);
           await updateAuditCopies(order);
-          // v275: NOTHING is sent to the customer by the bot. The WORKSHOP group gets an ORDER REMINDER instead.
-          let reminder = { ok: false, error: "not sent" };
-          if (!order.workshopReminderSent) {
-            const who = [callback.from?.first_name, callback.from?.last_name].filter(Boolean).join(" ") || callback.from?.username || "Admin";
-            reminder = await safely("Workshop reminder", () => workshopModule.sendReminder(order, { telegramId: fromId, name: who, role: "admin" })) || reminder;
-            if (reminder.ok) { order.workshopReminderSent = new Date().toISOString(); await saveOrderRecord(order); }
-          }
-          await answer(reminder.ok ? "💰 Recorded as paid in full. 🔔 Reminder sent to the workshop group." : "💰 Recorded as paid in full. ⚠ Workshop reminder NOT sent" + (reminder.error ? ": " + String(reminder.error).slice(0, 120) : "."));
+          // v342: NOTHING is sent to the customer, and NO "Paid in full" message is sent to the WORKSHOP group.
+          await answer("💰 Recorded as paid in full.");
           await notifyTopic(order, "paid", paidTopicText(order, [callback.from?.first_name, callback.from?.last_name].filter(Boolean).join(" ") || (callback.from?.username ? "@" + callback.from.username : "")));
           await saveOrderRecord(order);
         }
