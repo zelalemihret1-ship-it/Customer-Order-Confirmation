@@ -282,6 +282,15 @@ button.tile{appearance:none}
 
 <main>
 <a href="/due.html" onclick="this.href='/due.html'+location.hash" style="display:block;margin:0 0 12px;padding:12px 16px;border-radius:14px;background:#fff;color:#0f3d30;font-weight:700;text-decoration:none;border:1px solid #e8ebf0">⏰ Due soon →</a>
+<button type="button" id="bkBtn" hidden style="display:none;width:100%;margin:0 0 12px;padding:12px 16px;border-radius:14px;background:#fff;color:#0f3d30;font:700 15px system-ui;text-align:left;border:1px solid #e8ebf0">💾 Backup my data</button>
+<div id="bkMsg" role="status" style="margin:0 0 12px;font-size:13px;color:#6b7680"></div>
+<script>
+(function(){const b=document.getElementById("bkBtn"),m=document.getElementById("bkMsg");
+fetch("/api/me").then(r=>r.json()).then(d=>{if(d.role==="owner"||d.role==="open"){b.hidden=false;b.style.display="block";}}).catch(()=>{});
+b.onclick=async()=>{b.disabled=true;m.textContent="Sending backup…";
+try{const d=await(await fetch("/api/data-backup",{method:"POST"})).json();m.textContent=d.ok?d.message:d.error;}catch(e){m.textContent="Backup not sent. Try again.";}
+b.disabled=false;};})();
+</script>
   <p class="hello skel dk" id="hello" style="width:46%;height:20px"></p>
   <a class="matAlert" id="matAlert" href="/material.html"></a>
 
