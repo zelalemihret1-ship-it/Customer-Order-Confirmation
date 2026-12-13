@@ -3316,7 +3316,7 @@ app.get("/api/orders/view", async (req, res) => {
       const pieces = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)
         .map(p => ({ code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
       const out = Object.fromEntries([...EDITABLE_FIELDS, "id", "photo", "cardImage", "status", "createdAt", "createdByName"].map(k => [k, o[k] ?? ""]));
-      return { ...out, paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces };
+      return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces };
     });
     res.json({ ok: true, orders: list });
   } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
