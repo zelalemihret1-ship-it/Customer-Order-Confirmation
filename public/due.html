@@ -20,11 +20,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 function dayOf(s){const m=String(s||"").match(/^(\d{4})-(\d\d)-(\d\d)/)||String(s||"").match(/^(\d{4})\/(\d\d)\/(\d\d)/);if(!m)return null;const y=+m[1],mo=+m[2],d=+m[3];
   return y<2022?1723856+365+365*(y-1)+Math.floor(y/4)+30*mo+d-31-2440588:Date.UTC(y,mo-1,d)/864e5;}
 const today=Math.floor((Date.now()+3*36e5)/864e5); // Addis Ababa
-document.addEventListener("click",e=>{const a=e.target.closest("[data-tel],[data-id]");if(!a)return;e.preventDefault();
-  if(a.dataset.id){location.href="/orderview.html?id="+encodeURIComponent(a.dataset.id)+location.hash;return;}
-  const u=location.origin+"/contact.html#n="+encodeURIComponent(a.dataset.tel);
-  let inTg=false;try{inTg=!!Telegram.WebApp.initData}catch(x){} // Telegram blocks tel: links inside the mini app: open in the phone browser
-  if(inTg)Telegram.WebApp.openLink(u);else location.href=u;});
+document.addEventListener("click",e=>{const a=e.target.closest("[data-id]");if(!a)return;e.preventDefault();
+  location.href="/orderview.html?id="+encodeURIComponent(a.dataset.id)+location.hash;});
 (async()=>{
   const out=document.getElementById("out"),h={};let id="",k="";
   try{id=Telegram.WebApp.initData||""}catch(e){}try{k=localStorage.getItem("ownerKey")||""}catch(e){}
@@ -43,7 +40,7 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-tel],[data
       return `<div class="c"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t ${left<0?"late":left<2?"soon":""}">${tag}</span></div>
       <div class="m">${esc(o.customerName)} · ${esc(o.orderId)}</div><div class="m">${o.deliveryDate?"Delivery":"Completion"}: ${esc(date)}</div>
       <div class="r"><span>Balance</span><span>${o.paidFull?"Paid in full":bal.toLocaleString("en")+" Birr"}</span></div>
-      ${tel?`<a class="btn" href="#" data-tel="${tel}">📞 ${esc(o.phone)}</a>`:""}<a class="btn" href="#" data-id="${esc(o.id)}">Open order</a></div>`;}).join(""):`<div class="c">Nothing due in the next 3 days.</div>`);
+      ${tel?`<a class="btn" href="tel:${tel}">📞 ${esc(o.phone)}</a><a class="btn" href="sms:${tel}">💬 Text</a>`:""}<a class="btn" href="#" data-id="${esc(o.id)}">Open order</a></div>`;}).join(""):`<div class="c">Nothing due in the next 3 days.</div>`);
   }catch(e){out.textContent="Could not load: "+e.message;}
 })();
 </script></body></html>
