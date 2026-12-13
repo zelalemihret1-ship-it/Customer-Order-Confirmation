@@ -2470,7 +2470,7 @@ async function adminForOrder(order) {
 async function sendPlainCardViaUserAccount(order, filePath) {
   const admin = await adminForOrder(order);
   const entity = await resolveUserEntity(admin.client, order);
-  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}${answerLink(order) ? `\n\n🔗 <a href="${answerLink(order)}">መልስ ለመስጠት ክፈት</a>` : ""}`;
+  const caption = `<b>AMBAR FURNITURE — ${order._edited ? "✏️ EDITED ORDER" : "ORDER CARD"}</b>\n<b>Order:</b> ${esc(order.orderId)}\n<b>Product:</b> ${esc(order.product || "Furniture order")}\n<b>Customer:</b> ${esc(order.customerName || "")}${!order.closed && answerLink(order) ? `\n\n🔗 <a href="${answerLink(order)}">መልስ ለመስጠት ክፈት</a>` : ""}`;
   const photoPath = filePath + ".jpg";
   await fs.promises.copyFile(filePath, photoPath);
   let sent;
@@ -3352,7 +3352,7 @@ async function refreshCardMessages(order, filePath) {
 // Works for the bot's own card, for messages sent through the admin account ("via bot") and for business-account cards.
 // Returns true when Telegram accepted the change; false when we have no usable message reference (caller then re-sends).
 async function replaceCustomerCard(order, filePath) {
-  const caption = cardCaptionHtml(order, "", "", { edited: true });
+  const caption = cardCaptionHtml(order, order.status === "Confirmed" ? "✅ CONFIRMED" : "", "", { edited: true });
   const markup = keyboard(order.id, order);
   const r = order.btnRef || {};
   const base = String(PUBLIC_BASE_URL || "").replace(/\/+$/, "");
@@ -3384,6 +3384,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
     if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
     if (order.paidFull) return res.status(403).json({ ok: false, error: "This order is closed (paid in full). It can no longer be edited." });
     const body = req.body || {}, changed = [];
+    const wasConfirmed = order.status === "Confirmed"; // v346: a confirmed order stays confirmed after an edit
     for (const k of EDITABLE_FIELDS) {
       if (!(k in body)) continue;
       let nv = String(body[k] ?? "").trim();
@@ -3404,7 +3405,8 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       const r = await refreshCardMessages(order, cardImage.path).catch(() => ({ admins: 0 }));
       tgNote = ` Card updated in the admin bot (${r.admins}).`;
       // The customer gets the edited order again (new card + answer button); they can answer it again.
-      order.status = "Pending"; order.closed = false; order._edited = true;
+      if (wasConfirmed) order.closed = true; else { order.status = "Pending"; order.closed = false; }
+      order._edited = true;
       const chat = String(order.telegramChatId || ""), errs = [];
       let ok = false, inPlace = false;
       // v329: first try to REPLACE the card in the customer's existing chat message (same message, new photo)
