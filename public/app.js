@@ -100,10 +100,14 @@
     };
     var can={sheet:false,qr:false,tg:false,del:false,ord:false},isOpen=false,bg=null,els=[];
     function nav(u){go(u.indexOf("#")>-1?u:u+location.hash);}
+    var sheetUrl="";
+    function loadSheetUrl(){fetch("/api/sheets/status?quick=1").then(function(r){return r.json();}).then(function(st){if(st&&st.url)sheetUrl=st.url;}).catch(function(){});}
+    setTimeout(loadSheetUrl,800);
     function openSheet(){
       var open=function(u){try{if(W&&W.openLink){W.openLink(u);return;}}catch(e){}window.open(u,"_blank","noopener");};
+      if(sheetUrl){open(sheetUrl);return;}
       fetch("/api/sheets/status?quick=1").then(function(r){return r.json();}).then(function(st){
-        if(st&&st.configured&&st.url&&!st.lastError)open(st.url);
+        if(st&&st.url)open(st.url);
         else if(st&&st.role==="owner")nav("/orders.html?open=sheet");
         else window.AppToast("The Google Sheet is not connected yet. Please ask the main admin.");
       }).catch(function(){window.AppToast("Could not reach the server. Try again.");});
@@ -207,11 +211,26 @@
     if(!h){h=document.createElement("div");h.id="ambSwHint";document.body.appendChild(h);}
     return h;
   }
+  // v253 — swipe between the TABS / filter chips of ANY page (All → Pending → Confirmed …, and back). At the first / last tab a main page still goes to the next page.
+  //   A group counts as tabs only when every button is a real tab (data-t / data-tab / data-ov / id="tab…") and exactly one is "on" — form choice chips are never touched.
+  function tabGroup(){
+    var gs=document.querySelectorAll(".tabs,.seg,.chips");
+    for(var i=0;i<gs.length;i++){
+      var g=gs[i];
+      if(!g.getClientRects().length||g.closest("[data-noswipe],[hidden],.ov,.sheet"))continue;
+      var all=[].filter.call(g.children,function(b){return b.tagName==="BUTTON"&&b.getClientRects().length;});
+      var bs=all.filter(function(b){return !b.disabled&&(b.hasAttribute("data-t")||b.hasAttribute("data-tab")||b.hasAttribute("data-ov")||/^tab/.test(b.id));});
+      if(bs.length<2||bs.length!==all.length)continue;
+      var cur=-1,n=0;bs.forEach(function(b,k){if(/(^|\s)on(\s|$)/.test(b.className)){cur=k;n++;}});
+      if(n===1)return{bs:bs,cur:cur};
+    }
+    return null;
+  }
+  var tabName=function(b){return (b.textContent||"").replace(/\s+/g," ").replace(/\s*[\d()]+\s*$/,"").trim().slice(0,24);};
   function swBind(){
-    if(!swOK)return;
     var st=null,lastTouch=0;
     function blocked(el,mouse){
-      if(!el||el===document.documentElement)return true;
+      if(!el||(el===document.documentElement&&mouse))return true; // v253: a finger may swipe on the empty space under a short page
       for(var n=el;n&&n.nodeType===1&&n!==document.documentElement;n=n.parentElement){
         if(n.id==="ambTabs")return true;
         if(/^(CANVAS|VIDEO|AUDIO|IFRAME)$/.test(n.tagName)||n.isContentEditable)return true;
@@ -229,32 +248,44 @@
       if(window.AppBack&&AppBack.size())return;
       if(document.body.classList.contains("amb-kb")||document.body.classList.contains("amb-dial-open"))return;
       if(blocked(tg,mouse))return;
-      st={x:x,y:y,mode:0,off:0,dx:0,v:0,px:x,pt:Date.now(),els:null};
+      var grp=tabGroup();
+      if(!grp&&!swOK)return;
+      st={x:x,y:y,mode:0,off:0,dx:0,v:0,px:x,pt:Date.now(),els:null,grp:grp};
     }
     function move(x,y,ev){
       if(!st)return;
       var dx=x-st.x,dy=y-st.y;
       if(st.mode===0){
         if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
-        if(Math.abs(dx)>Math.abs(dy)*1.4){st.mode=1;st.off=dx<0?-10:10;st.els=swMovers();swEls=st.els;swLock(true);}
+        if(Math.abs(dx)>Math.abs(dy)*1.4){st.mode=1;st.off=dx<0?-10:10;st.els=swMovers();if(st.grp)st.els=st.els.filter(function(e){return e.tagName!=="HEADER";});swEls=st.els;swLock(true);}
         else{st=null;return;} // mostly vertical = normal scrolling
       }
       if(ev&&ev.cancelable)ev.preventDefault();
-      var eff=dx-st.off,dir=eff<0?1:-1,nxt=swIdx+dir,ok=nxt>=0&&nxt<SW.length;
+      var eff=dx-st.off,dir=eff<0?1:-1,nxt=swIdx+dir,tn=st.grp&&st.grp.bs[st.grp.cur+dir],ok=!!tn||(swOK&&nxt>=0&&nxt<SW.length);
       swPlace(st.els,ok?eff:eff*0.22,0); // at the first/last page it only stretches a little, then springs back
       var n=Date.now();if(n-st.pt>=10){st.v=(x-st.px)/(n-st.pt);st.px=x;st.pt=n;}
       st.dx=eff;
       var h=swHint(),p=Math.min(1,Math.abs(eff)/(innerWidth*0.3));
-      if(ok){h.textContent=dir>0?SWN[nxt]+"  ›":"‹  "+SWN[nxt];h.className=dir>0?"r":"l";h.style.opacity=String(p);}
+      if(ok){var nm=tn?tabName(tn):SWN[nxt];h.textContent=dir>0?nm+"  ›":"‹  "+nm;h.className=dir>0?"r":"l";h.style.opacity=String(p);}
       else h.style.opacity="0";
     }
     function end(cancel){
       if(!st)return;var s=st;st=null;
       var h=document.getElementById("ambSwHint");if(h)h.style.opacity="0";
       if(s.mode!==1)return;
-      var eff=s.dx,dir=eff<0?1:-1,nxt=swIdx+dir,ok=nxt>=0&&nxt<SW.length,Wd=innerWidth;
+      var eff=s.dx,dir=eff<0?1:-1,nxt=swIdx+dir,tn=s.grp&&s.grp.bs[s.grp.cur+dir],ok=swOK&&nxt>=0&&nxt<SW.length,Wd=innerWidth;
       var fast=Math.abs(s.v)>0.5&&Math.abs(eff)>40&&(s.v<0)===(eff<0);
-      if(!cancel&&ok&&(Math.abs(eff)>Wd*0.28||fast)){
+      if(!cancel&&tn&&(Math.abs(eff)>Wd*0.2||fast)){ // next / previous TAB on this page
+        swBusy=true;tick();
+        var go2=function(){
+          swLast=0;tn.click();swLast=Date.now(); // the click must not be swallowed by the "drag is not a tap" guard
+          t(function(){tn.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});});
+          swPlace(s.els,dir>0?Wd*0.3:-Wd*0.3,0);void document.body.offsetWidth;swPlace(s.els,0,reduceMotion?0:230);
+          setTimeout(function(){swClear(s.els);swBusy=false;},reduceMotion?0:290);
+        };
+        swPlace(s.els,dir>0?-Wd*0.3:Wd*0.3,reduceMotion?0:110);
+        setTimeout(go2,reduceMotion?0:110);
+      }else if(!cancel&&ok&&(Math.abs(eff)>Wd*0.28||fast)){
         swBusy=true;swLast=Date.now();tick();
         t(function(){sessionStorage.setItem("ambSwipe",(dir>0?"R":"L")+":"+Date.now());});
         swPlace(s.els,dir>0?-Wd:Wd,reduceMotion?0:190);
