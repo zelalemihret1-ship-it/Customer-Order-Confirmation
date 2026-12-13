@@ -161,6 +161,7 @@ function register(app, ctx) {
   let ticking = false;
   async function autoTick() {
     if (ticking || !Object.values(db.auto).some(Boolean)) return;
+    retireStale();
     ticking = true;
     try {
       if (supabase) { try { await loadOrders(); } catch {} }
@@ -178,7 +179,7 @@ function register(app, ctx) {
   function start() { setTimeout(autoTick, 20000).unref?.(); setInterval(autoTick, AUTO_TICK_MS).unref?.(); }
 
   // ── PUBLIC customer page (no login: the token in the link is the key) ──────────
-  const byToken = t => { const id = Object.keys(db.links).find(k => db.links[k].token === t); return id ? { id, rec: db.links[id], order: findOrder(id) } : null; };
+  const byToken = t => { retireStale(); const id = Object.keys(db.links).find(k => db.links[k].token === t); return id ? { id, rec: db.links[id], order: findOrder(id) } : null; };
   function ratePage(order, rec) {
     const done = rec.stars ? `Thank you! You rated this order ${"★".repeat(rec.stars)}${"☆".repeat(5 - rec.stars)}.` : "";
     return `<!doctype html><html><head><meta charset="utf-8">${noZoomHead}<title>Rate your order — Ambar Furniture</title>
@@ -235,13 +236,29 @@ go.addEventListener("click",async()=>{go.disabled=true;try{const r=await fetch("
     return o.goodsDelivered ? "delivered" : "waiting";
   };
   // A rating is tied to its order. If the order record got a new internal id (restore / reset / re-import), find it again by its Order ID code.
+  // Order numbers are used again after orders are deleted or erased. A link sent BEFORE an order was
+  // created belongs to an older order: keep it as history, never show it on the new one.
+  const olderThanOrder = (r, o) => {
+    const t = String(r.sentAt || r.failedAt || r.ratedAt || "");
+    const sent = Date.parse(t.replace(" ", "T") + ":00+03:00"), made = Date.parse(o?.createdAt || "");
+    return Number.isFinite(sent) && Number.isFinite(made) && made - sent > 60 * 60 * 1000;
+  };
+  function retireStale() {
+    let n = 0; const byId = new Map(getOrders().map(o => [String(o.id), o]));
+    for (const [id, r] of Object.entries(db.links)) {
+      const o = byId.get(String(id));
+      if (o && olderThanOrder(r, o)) { db.links[`old-${id}-${r.token}`] = r; delete db.links[id]; n++; }
+    }
+    if (n) save();
+  }
   function reattach() {
+    retireStale();
     let n = 0; const orders = getOrders(), ids = new Set(orders.map(o => String(o.id)));
     for (const [id, r] of Object.entries(db.links)) {
       if (ids.has(String(id))) continue;
       const code = r.orderCode || (db.log.find(x => String(x.orderId) === String(id) && x.order) || {}).order; // old data: the send log remembers the order code
       if (!code) continue;
-      const o = orders.find(x => String(x.orderId || "") === String(code) && !db.links[x.id]);
+      const o = orders.find(x => String(x.orderId || "") === String(code) && !db.links[x.id] && !olderThanOrder(r, x));
       if (o) { db.links[o.id] = r; delete db.links[id]; n++; }
     }
     const live = new Set(Object.entries(db.links).filter(([id]) => ids.has(String(id))).map(([, r]) => r.token));
@@ -316,6 +333,7 @@ go.addEventListener("click",async()=>{go.disabled=true;try{const r=await fetch("
   router.post("/send", async (req, res) => {
     const a = req.actor, key = actorKey(a);
     if (supabase) { try { await loadOrders(); } catch {} }
+    retireStale();
     const order = findOrder(req.body?.id);
     if (!order || !mine(order, a)) return res.status(404).json({ ok: false, error: "Order not found." });
     if (!order.sent) return res.status(400).json({ ok: false, error: "This order card was never delivered to the customer, so there is nobody to send the rating link to yet." });
@@ -341,6 +359,7 @@ go.addEventListener("click",async()=>{go.disabled=true;try{const r=await fetch("
   // Main admin: re-enter a rating by hand (for example from the bot's "⭐ New rating" Telegram message) when a rating was lost.
   router.post("/manual", ownerOnlyR, async (req, res) => {
     if (supabase) { try { await loadOrders(); } catch {} }
+    retireStale();
     const order = findOrder(req.body?.id);
     if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
     const stars = Math.round(Number(req.body?.stars));
