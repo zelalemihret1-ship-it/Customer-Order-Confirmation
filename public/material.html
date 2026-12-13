@@ -108,6 +108,7 @@ body.dragging .mlist{outline:2px dashed #cdbf95;outline-offset:4px;border-radius
 
   <div class="card">
     <div class="btns" style="margin-top:0"><button class="btn" id="mCut" type="button">✂️ Cut</button><button class="btn" id="mAdd" type="button">➕ Add</button><button class="btn gold" id="newM">🆕 New material</button></div>
+    <div class="btns"><button class="btn" id="mHist" type="button">🕘 Add / Cut history</button></div>
     <label>🔎 Search material</label><input type="text" id="q" placeholder="Name or type…" autocomplete="off">
   </div>
   <div id="out"></div>
@@ -242,6 +243,16 @@ $("out").addEventListener("click",e=>{
   if(d.cut)return cutSheet(d.cut);if(d.add)return addSheet(d.add);if(d.edit)return editSheet(d.edit);
 });
 $("newM").onclick=()=>newSheet();
+$("mHist").onclick=async()=>{
+  open('<div class="hd"><b>🕘 Add / Cut history</b><button class="x" type="button">✕</button></div><div class="btns"><button class="btn" type="button" data-h="">All</button><button class="btn" type="button" data-h="add">➕ Added</button><button class="btn" type="button" data-h="cut">✂️ Cut</button></div><input id="hQ" placeholder="Search material or name" style="width:100%;box-sizing:border-box;padding:10px;margin:8px 0;border-radius:10px;border:1px solid #ddd"><div id="hList">Loading…</div>');
+  const d=await api("/api/material/history");const box=$("hList");if(!box)return;
+  if(!d||!d.ok){box.textContent=(d&&d.error)||"Could not load.";return;}
+  let type="";
+  const draw=()=>{const q=$("hQ").value.trim().toLowerCase();
+    const L=d.rows.filter(l=>(!type||l.type===type)&&(!q||(l.material+" "+l.mtype+" "+l.by).toLowerCase().includes(q)));
+    box.innerHTML=L.map(l=>'<div style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.material)+' '+esc(l.mtype)+'</b><b style="color:'+(l.type==="cut"?"#a32d2d":"#17604b")+'">'+(l.type==="cut"?"✂️ −":"➕ +")+esc(l.qty)+' '+esc(l.unit)+'</b></div><div style="color:#6b7680;font-size:12.5px">'+esc(l.d)+' '+esc(l.t)+' · '+esc(l.by)+' · left '+esc(l.balance)+(l.note?'<br>'+esc(l.note):'')+'</div></div>').join("")||"No records.";};
+  document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{type=b.dataset.h;draw();});$("hQ").oninput=draw;draw();
+};
 const canDrag=()=>!!(S&&S.can&&(S.can.edit||(S.me&&S.me.owner)));
 // ── v310: hold + drag to change the place of a material (finger or mouse); saved on the server → Google Sheet follows ──
 (function(){
@@ -417,5 +428,6 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 refresh().then(()=>{try{const a=new URLSearchParams(location.search).get("act");if(S&&a==="cut"&&S.can.cut)multiSheet("cut");else if(S&&a==="add"&&S.can.add)multiSheet("add");}catch{}});
 </script>
 <script src="/emoji.js?v=197" defer></script>
+<script src="/phone.js?v=1"></script>
 </body>
 </html>
