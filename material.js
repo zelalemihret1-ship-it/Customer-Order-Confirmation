@@ -303,6 +303,12 @@ function register(app, ctx) {
   });
   router.use(express.json({ limit: "1mb" }));
   router.get("/state", (req, res) => res.json(view(req.actor)));
+  // v349: add / cut history (the same movement log as Reports → Material), newest first
+  router.get("/history", (req, res) => {
+    const log = typeof R().wsReportData === "function" ? R().wsReportData().log : null;
+    if (!log) return res.json({ ok: false, error: "History is not ready yet." });
+    res.json({ ok: true, rows: log.filter(l => l.type === "add" || l.type === "cut").slice(0, 500) });
+  });
 
   // ✂️ CUT
   function cutCore(a, b) {
