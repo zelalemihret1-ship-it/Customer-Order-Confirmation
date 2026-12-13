@@ -40,7 +40,8 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-id]");if(!
       return `<div class="c"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t ${left<0?"late":left<2?"soon":""}">${tag}</span></div>
       <div class="m">${esc(o.customerName)} · ${esc(o.orderId)}</div><div class="m">${o.deliveryDate?"Delivery":"Completion"}: ${esc(date)}</div>
       <div class="r"><span>Balance</span><span>${o.paidFull?"Paid in full":bal.toLocaleString("en")+" Birr"}</span></div>
-      ${tel?`<a class="btn" href="tel:${tel}">📞 ${esc(o.phone)}</a><a class="btn" href="sms:${tel}">💬 Text</a>`:""}<a class="btn" href="#" data-id="${esc(o.id)}">Open order</a></div>`;}).join(""):`<div class="c">Nothing due in the next 3 days.</div>`);
+      ${tel?`<a class="btn" href="#" data-phone="${tel}">📞 ${esc(o.phone)}</a>`:""}<a class="btn" href="#" data-id="${esc(o.id)}">Open order</a></div>`;}).join(""):`<div class="c">Nothing due in the next 3 days.</div>`);
   }catch(e){out.textContent="Could not load: "+e.message;}
 })();
-</script></body></html>
+</script><script src="/phone.js?v=1"></script>
+</body></html>
