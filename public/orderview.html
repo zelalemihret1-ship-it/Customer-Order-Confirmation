@@ -84,6 +84,7 @@ async function load(){
     const names=[...new Set(ALL.map(o=>o.sales).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     $("sales").innerHTML='<option value="">All sales ('+ALL.length+')</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+' ('+ALL.filter(o=>o.sales===n).length+')</option>').join("")+(ALL.some(o=>!o.sales)?'<option value="__none">No sales name ('+ALL.filter(o=>!o.sales).length+')</option>':"");
     draw();
+    const want=new URLSearchParams(location.search).get("id");if(want&&!window.__opened){const o=ALL.find(x=>String(x.id)===want);if(o){window.__opened=1;details(o);}}
   }catch(e){$("out").innerHTML='<div class="card"><div class="empty">Could not reach the server. Try again.</div></div>';}
 }
 function gate(t){$("gate").style.display="flex";$("gateMsg").textContent=t;}
