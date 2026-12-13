@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Call or text</title>
 <style>body{font:18px system-ui;text-align:center;padding:32px 20px;background:#f2f4f8;color:#14231e}a{display:block;max-width:320px;margin:14px auto;padding:16px;border-radius:14px;background:#0f3d30;color:#fff;text-decoration:none;font-weight:700}</style></head>
 <body><h2 id="n"></h2><a id="c">📞 Call</a><a id="s">💬 Text message</a>
-<script>const n=(new URLSearchParams(location.hash.slice(1)).get("n")||"").replace(/[^\d+]/g,"");
-document.getElementById("n").textContent=n;document.getElementById("c").href="tel:"+n;document.getElementById("s").href="sms:"+n;</script></body></html>
+<script>const q=new URLSearchParams(location.hash.slice(1)),n=(q.get("n")||"").replace(/[^\d+]/g,"");
+document.getElementById("n").textContent=n;document.getElementById("c").href="tel:"+n;document.getElementById("s").href="sms:"+n;
+if(n&&q.get("m"))location.href=(q.get("m")==="sms"?"sms:":"tel:")+n; // start at once; the buttons stay as a fallback</script></body></html>
