@@ -18,8 +18,12 @@
     var n=num.replace(/[^\d+]/g,""),bg=document.createElement("div");
     bg.style.cssText="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center";
     var b="display:block;margin-top:10px;padding:15px;border-radius:14px;text-align:center;font:700 17px system-ui;text-decoration:none;";
-    bg.innerHTML='<div style="width:100%;max-width:480px;background:#fff;color:#14231e;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))"><div style="text-align:center;font:600 16px system-ui">'+n+'</div><a href="tel:'+n+'" style="'+b+'background:#0f3d30;color:#fff">📞 Call</a><a href="sms:'+n+'" style="'+b+'background:#0f3d30;color:#fff">💬 Text</a><a data-x="1" style="'+b+'background:#eef0f3;color:#14231e">Cancel</a></div>';
-    bg.addEventListener("click",function(e){e.stopPropagation();if(e.target===bg||e.target.closest("a"))setTimeout(function(){bg.remove();},300);});
+    bg.innerHTML='<div style="width:100%;max-width:480px;background:#fff;color:#14231e;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))"><div style="text-align:center;font:600 16px system-ui">'+n+'</div><a data-m="tel" href="tel:'+n+'" style="'+b+'background:#0f3d30;color:#fff">📞 Call</a><a data-m="sms" href="sms:'+n+'" style="'+b+'background:#0f3d30;color:#fff">💬 Text</a><a data-copy="1" style="'+b+'background:#eef0f3;color:#14231e">📋 Copy number</a><a data-x="1" style="'+b+'background:#eef0f3;color:#14231e">Cancel</a></div>';
+    bg.addEventListener("click",function(e){e.stopPropagation();
+      var c=e.target.closest("[data-copy]");if(c){try{navigator.clipboard.writeText(n).then(function(){c.textContent="✅ Copied";},function(){c.textContent=n;});}catch(x){c.textContent=n;}return;}
+      var a=e.target.closest("[data-m]"),W=window.Telegram&&window.Telegram.WebApp;
+      // Telegram ignores tel: / sms: inside a mini app, so the phone's browser has to start the call or text
+      if(a&&W&&W.initData){e.preventDefault();W.openLink(location.origin+"/contact.html#m="+a.getAttribute("data-m")+"&n="+encodeURIComponent(n));}if(e.target===bg||e.target.closest("a"))setTimeout(function(){bg.remove();},300);});
     document.body.appendChild(bg);
   }
   window.addEventListener("click",function(e){
