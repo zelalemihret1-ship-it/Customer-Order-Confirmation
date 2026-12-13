@@ -1064,7 +1064,7 @@ let summaryUrl = "", graphsUrl = "", cutoffMs = 0; // cutoffMs: orders created b
 const isOld = o => cutoffMs > 0 && o && o.createdAt && Date.parse(o.createdAt) < cutoffMs;
 function ready() {
   if (DIRECT) {
-    if (!readyP) readyP = callScript({ action: "setup", orderHead: ORDER_HEAD, logHead: LOG_HEAD, callerHead: CALLER_HEAD }).then(d => { if (d.url) scriptSheetUrl = d.url; if (d.summaryUrl) summaryUrl = d.summaryUrl; if (d.graphsUrl) graphsUrl = d.graphsUrl; if (d.cutoff) cutoffMs = Math.max(cutoffMs, Number(d.cutoff) || 0); lastError = ""; lastOkAt = stamp(); Promise.resolve(persistFn(connectionState())).catch(() => {}); }).catch(e => { readyP = null; lastError = e.message; throw e; });
+    if (!readyP) readyP = callScript({ action: "setup", orderHead: ORDER_HEAD, logHead: LOG_HEAD, callerHead: CALLER_HEAD }).then(d => { if (d.url && d.url !== scriptSheetUrl) { scriptSheetUrl = d.url; Promise.resolve(persistFn(connectionState())).catch(() => {}); } if (d.summaryUrl) summaryUrl = d.summaryUrl; if (d.graphsUrl) graphsUrl = d.graphsUrl; if (d.cutoff) cutoffMs = Math.max(cutoffMs, Number(d.cutoff) || 0); lastError = ""; lastOkAt = stamp(); Promise.resolve(persistFn(connectionState())).catch(() => {}); }).catch(e => { readyP = null; lastError = e.message; throw e; });
     return readyP;
   }
   if (!readyP) readyP = setup().catch(e => { readyP = null; lastError = e.message; throw e; });
@@ -3442,7 +3442,8 @@ const sheetsAccess = (req, res, next) => {
 app.use("/api/sheets", requireAccess, sheetsAccess);
 const sheetVerCache = { v: "", at: 0 };
 app.get("/api/sheets/status", async (req, res) => {
-  const st = sheets.status();
+  let st = sheets.status();
+  if (req.query.quick && st.configured && !st.url) { try { await sheets.test(); } catch {} st = sheets.status(); } // link not learned yet
   if (canAdminSettings(req.actor) && st.configured && !req.query.quick) { // asking Google which script version runs is slow: remember the answer for 5 minutes
     if (!sheetVerCache.v || Date.now() - sheetVerCache.at > 300000 || req.query.fresh) { sheetVerCache.v = (await sheets.scriptVersionNow()) || "not reachable"; sheetVerCache.at = Date.now(); }
     st.scriptVersion = sheetVerCache.v; st.scriptWanted = sheets.expectedScriptVersion().short;
