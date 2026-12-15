@@ -1722,7 +1722,7 @@ function permNeeded(url) {
   const p = String(url || "").split("?")[0];
   if (p.startsWith("/api/notify-groups")) return null; // v195: open to every admin (each one has own groups)
   if (p.startsWith("/api/reports")) return ["reports"];
-  if (p === "/api/stock") return ["stockview", "reports", "workshop"]; // v184 Stock view
+  if (p === "/api/stock" || p.startsWith("/api/stock/")) return ["stockview", "reports", "workshop"]; // v184 Stock view (v351: + customers / share)
   if (p.startsWith("/api/products")) return ["products"]; // v191: the Products page is its own switch (Move / Sold / Restock are per-admin rights)
   if (p.startsWith("/api/driver")) return ["driver"]; // v194: Home → Driver section
   if (p.startsWith("/api/workshop")) return ["workshop"];
@@ -4023,7 +4023,7 @@ async function assignProductToCustomer(p, cust, d, by) {
   try { await linkOrderToCustomer(o); } catch (e) { console.warn("QR assign: customer order list not updated:", e.message); }
   return o;
 }
-const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, resolveUser: resolveUserEntity, onProductEdited: id => driverModule.refreshPost(id), admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
 const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, assignProduct: assignProductToCustomer, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
