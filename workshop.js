@@ -1059,6 +1059,7 @@ function register(app, ctx) {
     // v332: the Workshop / Finishing posts that hold this product follow the edit (photo + details), like Workshop → ✏️ Edit
     let sync = { n: 0, warn: "" };
     if (r.ok) { try { sync = await syncPostsFromProduct(String(b.id || ""), b, req.actor); } catch (e) { sync.warn = clip(e?.message || e, 160); } }
+    if (r.ok && typeof ctx.onProductEdited === "function") { try { const d = await ctx.onProductEdited(String(b.id || "")); if (d?.n) sync.n += d.n; if (d?.warn && !sync.warn) sync.warn = d.warn; } catch {} } // v352: the driver post follows too
     res.json({ ...productsView(), ok: !!r.ok, error: r.error || "", warning: sync.warn || "", message: r.ok ? `✅ ${r.code} saved` + (sync.n ? ` · ${sync.n} post${sync.n === 1 ? "" : "s"} updated in the Workshop / Finishing group${sync.n === 1 ? "" : "s"}` : "") + "." : undefined });
   });
   // v189: 🗑 delete products from the Products page (main admin only)
@@ -1090,6 +1091,97 @@ function register(app, ctx) {
   app.get("/api/stock", requireAccess, (req, res) => {
     const items = stockList().filter(p => p.status === "stock");
     res.json({ ok: true, now: nowEth(), total: items.length, items });
+  });
+
+  // v351: Stock view → 📤 Share. The selected in-stock products go to the chosen customers FROM THE ADMIN'S OWN TELEGRAM ACCOUNT (never the bot):
+  // every product is its OWN message — one photo + its details (Product ID, model, type, measurement, handle, color, material, shoe capacity …). Never an album.
+  const shareJobs = new Map();
+  const shareBusy = () => [...shareJobs.values()].some(j => !j.finished);
+  const shareView = j => ({ id: j.id, total: j.total, done: j.done, finished: j.finished, sentMsgs: j.sentMsgs, results: j.results });
+  const shareErr = e => {
+    const m = String(e?.errorMessage || e?.message || e || "");
+    if (/FLOOD_WAIT|PEER_FLOOD|SLOWMODE/i.test(m)) return "Telegram asked to slow down (too many messages). Wait a while and send to fewer customers at a time.";
+    if (/USER_PRIVACY|PRIVACY/i.test(m)) return "This customer's privacy settings do not allow messages from you.";
+    if (/not on Telegram|USERNAME_NOT_OCCUPIED|No user has|Cannot find any entity|Could not find the input entity/i.test(m)) return "Customer not found on Telegram. Check the @username or phone number in Customer ID.";
+    if (/AUTH_KEY|SESSION_REVOKED|USER_DEACTIVATED/i.test(m)) return "Your Telegram login expired. Connect your Telegram account again.";
+    return m.slice(0, 220) || "Could not send.";
+  };
+  const shareText = p => {
+    const row = (l, v) => (clip(v, 200) ? `▪ ${l} — <b>${esc(clip(v, 200))}</b>` : "");
+    const rows = [row("Product ID", p.code), row("Type", p.ptype), row("Measurement", fmtSize(p.desc)), row("Handle", p.handle), row("Color", p.color), row("Material", p.material), row("Shoe capacity", p.capacity), row("Note", p.note)].filter(Boolean);
+    const title = clip(p.model || p.ptype || p.code, 80);
+    return ["<b>AMBAR FURNITURE</b>", `<b>${esc(title)}</b>`, rows.join("\n")].filter(Boolean).join("\n\n");
+  };
+  async function shareOne(account, entity, p) {
+    const { CustomFile } = require("telegram/client/uploads");
+    let buf = null;
+    try { if (p.photo && typeof R().wsPhotoBuf === "function") buf = await R().wsPhotoBuf(p.photo); } catch {}
+    const text = shareText(p), vis = text.replace(/<[^>]+>/g, "").replace(/&amp;|&lt;|&gt;/g, "x");
+    if (!buf) { await account.client.sendMessage(entity, { message: text.slice(0, 4000), parseMode: "html" }); return; }
+    const file = new CustomFile(`${clip(p.code, 20) || "product"}.jpg`, buf.length, "", buf);
+    if (vis.length <= 1000) { await account.client.sendFile(entity, { file, caption: text, parseMode: "html", forceDocument: false }); return; }
+    await account.client.sendFile(entity, { file, caption: `<b>${esc(clip(p.model || p.ptype || p.code, 80))}</b>`, parseMode: "html", forceDocument: false });
+    await wait(700); await account.client.sendMessage(entity, { message: text.slice(0, 4000), parseMode: "html" });
+  }
+  async function shareRun(job, account, items, custs, note) {
+    try {
+      for (const c of custs) {
+        const r = { name: c.name, ok: false, sent: 0, error: "" };
+        try {
+          let entity, last;
+          for (const rec of [{ telegramUsername: c.username, phone: c.phone, customerName: c.name }, c.additionalPhone ? { telegramUsername: "", phone: c.additionalPhone, customerName: c.name } : null]) {
+            if (!rec) continue; try { entity = await ctx.resolveUser(account.client, rec); break; } catch (e) { last = e; }
+          }
+          if (!entity) throw last || new Error("Customer not found on Telegram.");
+          if (note) { await account.client.sendMessage(entity, { message: esc(note), parseMode: "html" }); await wait(900); } // your message goes ONCE, before the products
+          for (const p of items) { await shareOne(account, entity, p); r.sent++; job.sentMsgs++; await wait(1300 + Math.random() * 700); } // each product = its own message
+          r.ok = true;
+        } catch (e) {
+          r.error = shareErr(e);
+          if (/slow down|login expired/i.test(r.error)) { job.results.push(r); job.done++; for (const rest of custs.slice(job.done)) { job.results.push({ name: rest.name, ok: false, sent: 0, error: "Not sent — " + r.error }); job.done++; } break; }
+        }
+        job.results.push(r); job.done++;
+        if (job.done < custs.length) await wait(2500 + Math.random() * 1500);
+      }
+    } catch (e) { console.warn("Stock share crashed:", e.message); }
+    job.finished = true;
+    setTimeout(() => shareJobs.delete(job.id), 60 * 60 * 1000).unref?.();
+  }
+  // the customers a product can be shared with (they need a @username or a phone number so the admin's own account can find them on Telegram)
+  app.get("/api/stock/customers", requireAccess, (req, res) => {
+    const q = clip(req.query.q, 60).toLowerCase();
+    const list = customers().filter(c => !q || [c.id, c.name, c.phone, c.username].join(" ").toLowerCase().includes(q)).slice().sort((a, b) => Number(b.seq || 0) - Number(a.seq || 0)).slice(0, 60)
+      .map(c => ({ id: clip(c.id, 20), name: clip(c.name, 60) || "Customer", phone: clip(c.phone, 30), username: clip(c.username, 40), reach: !!(clip(c.username, 40) || String(c.phone || "").replace(/\D/g, "").length >= 8) }));
+    const acc = typeof ctx.accountFor === "function" ? ctx.accountFor(req.actor) : null;
+    res.json({ ok: true, customers: list, account: { connected: !!acc?.ready } });
+  });
+  app.post("/api/stock/share", requireAccess, express.json({ limit: "100kb" }), async (req, res) => {
+    try {
+      if (shareBusy()) return res.json({ ok: false, error: "A send is still running. Wait until it finishes." });
+      const b = req.body || {};
+      const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String))], cids = [...new Set((Array.isArray(b.customerIds) ? b.customerIds : []).map(String))];
+      if (!ids.length) return res.json({ ok: false, error: "Select at least one product." });
+      if (ids.length > 20) return res.json({ ok: false, error: "Select at most 20 products for one send." });
+      const acc = typeof ctx.accountFor === "function" ? ctx.accountFor(req.actor) : null;
+      if (!acc?.ready) return res.json({ ok: false, error: "Your own Telegram account is not connected. Connect it first (Quick → Connect Telegram). Products are never sent by the bot." });
+      const stock = new Map(stockList().filter(p => p.status === "stock").map(p => [String(p.id), p]));
+      const items = ids.map(id => stock.get(id)).filter(Boolean);
+      if (!items.length) return res.json({ ok: false, error: "The selected products are no longer in stock." });
+      const all = new Map(customers().map(c => [String(c.id), c]));
+      const custs = cids.map(id => all.get(id)).filter(Boolean).map(c => ({ name: clip(c.name, 80) || "Customer", username: clip(c.username, 40), phone: clip(c.phone, 30), additionalPhone: clip(c.additionalPhone, 30) }));
+      const have = new Set(custs.map(c => c.username.replace(/^@/, "").toLowerCase()).filter(Boolean));
+      for (const u of [...new Set((Array.isArray(b.usernames) ? b.usernames : []).map(x => String(x || "").trim().replace(/^@/, "").replace(/^https?:\/\/t\.me\//i, "")))]) if (/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(u) && !have.has(u.toLowerCase())) custs.push({ name: "@" + u, username: "@" + u, phone: "", additionalPhone: "" });
+      if (!custs.length) return res.json({ ok: false, error: "Select at least one customer or type a @username." });
+      if (custs.length > 10) return res.json({ ok: false, error: "Select at most 10 customers for one send." });
+      const job = { id: uid(), total: custs.length, done: 0, sentMsgs: 0, results: [], finished: false };
+      shareJobs.set(job.id, job);
+      shareRun(job, acc, items, custs, clip(b.note, 400)); // background; the page polls GET /api/stock/share/:id
+      res.json({ ok: true, job: shareView(job), products: items.length });
+    } catch (e) { res.json({ ok: false, error: e.message || "Could not start the send." }); }
+  });
+  app.get("/api/stock/share/:id", requireAccess, (req, res) => {
+    const j = shareJobs.get(String(req.params.id || ""));
+    res.json(j ? { ok: true, job: shareView(j) } : { ok: false, error: "This send is no longer listed." });
   });
 
   app.use("/api/workshop", router);
