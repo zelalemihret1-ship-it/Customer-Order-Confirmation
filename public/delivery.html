@@ -83,7 +83,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .pc .m{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45;word-break:break-word}.pc .m b{color:var(--ink)}
 .bd{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;background:#eef0f3;color:#56606a;white-space:nowrap}
 .bd.ex{background:#fff0d6;color:#9a5a00}.bd.ec{background:#dff3ea;color:#116b4a}.bd.ow{background:#e4ebff;color:#2c3f8f}
-.bd.mk{background:var(--warnbg);color:var(--warn)}.bd.rd{background:var(--okbg);color:var(--ok)}.bd.sn{background:#e0f0fb;color:#145d8a}
+.bd.sd{background:#fde8e6;color:#b3261e}.bd.mk{background:var(--warnbg);color:var(--warn)}.bd.rd{background:var(--okbg);color:var(--ok)}.bd.sn{background:#e0f0fb;color:#145d8a}
 .acts{display:flex;gap:8px;margin-top:11px;padding-top:11px;border-top:1px dashed var(--line)}.acts .btn{flex:1;padding:10px 8px;font-size:13px;border-radius:13px}
 .empty .big{font-size:40px;margin-bottom:6px}
 .dph{width:100%;max-height:230px;object-fit:cover;border-radius:16px;margin:4px 0 8px}.dsec{font-size:11px;font-weight:800;letter-spacing:.8px;color:var(--brand2);margin:14px 0 2px}
@@ -134,6 +134,7 @@ const thumb=p=>p.photo?'<img class="th" loading="lazy" src="/api/reports-photo/'
 const lbl=p=>(p.code||"—")+(p.model?"-"+p.model:"");
 const money=n=>n>0?esc(n)+" Birr":"";
 const typeBd=g=>'<span class="bd '+G[g].cls+'">'+G[g].ico+' '+G[g].short+'</span>';
+const soldBd=p=>p.soldOut?'<span class="bd sd">🛋 Sold out</span>'+(p.noType?'<span class="bd mk">⚠️ Delivery not chosen</span>':''):'';
 const stageBd=p=>p.stage==="making"?'<span class="bd mk">🛠 In workshop</span>':p.stage==="sent"?'<span class="bd sn">🚚 On the way</span>':p.stage==="delivered"?'<span class="bd rd">✅ Delivered</span>':'<span class="bd rd">📦 Ready</span>';
 const match=p=>{if(!Q)return true;const c=p.customer||{};return [p.code,p.model,p.ptype,p.desc,p.orderId,c.name,c.phone,c.id].join(" ").toLowerCase().includes(Q);};
 const find=id=>(S.items.find(x=>x.id===id))||(S.delivered.find(x=>x.id===id));
@@ -147,25 +148,25 @@ function card(p){
   else if(p.stage==="making"){if(CAN.change!==false)a='<button class="btn sm sec" data-ty="'+esc(p.id)+'" type="button">⇄ Change delivery type</button>';}
   else if(own){a=(CAN.change!==false?'<button class="btn sm" data-ty="'+esc(p.id)+'" type="button">⇄ Change type</button>':'')+(CAN.send!==false?'<button class="btn sm gold" data-own="'+esc(p.id)+'" type="button">✅ Delivered</button>':'');}
   else{a=(CAN.send!==false?'<button class="btn sm" data-send="'+esc(p.id)+'" type="button">🚚 Send to delivery</button>':'')+(CAN.change!==false?'<button class="btn sm sec" data-ty="'+esc(p.id)+'" type="button">⇄ Type</button>':'');}
-  return '<div class="pc" data-id="'+esc(p.id)+'"><div class="top">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' '+typeBd(p.group)+'</div><div class="m">'+(m?esc(m)+'<br>':'')+'🧾 <b>'+esc(p.orderId||"—")+'</b>'+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+'</div><div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap">'+stageBd(p)+(p.stage==="delivered"?'<span class="bd">'+esc(p.deliveredAt||"")+(p.deliveredBy?' · '+esc(p.deliveredBy):'')+'</span>':'')+(p.whenDate&&p.stage!=="delivered"?'<span class="bd">📅 '+esc(ethTxt(p.whenDate))+(p.whenTime?' · '+esc(fmt12(p.whenTime))+(p.whenArrive?' → '+esc(fmt12(p.whenArrive)):''):'')+'</span>':'')+'</div></div></div>'+(a?'<div class="acts">'+a+'</div>':'')+'</div>';
+  return '<div class="pc" data-id="'+esc(p.id)+'"><div class="top">'+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+' '+typeBd(p.group)+soldBd(p)+'</div><div class="m">'+(m?esc(m)+'<br>':'')+(p.soldOut?'📦 <b>Sold out product</b>':'🧾 <b>'+esc(p.orderId||"—")+'</b>')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+'</div><div style="margin-top:6px;display:flex;gap:5px;flex-wrap:wrap">'+stageBd(p)+(p.stage==="delivered"?'<span class="bd">'+esc(p.deliveredAt||"")+(p.deliveredBy?' · '+esc(p.deliveredBy):'')+'</span>':'')+(p.whenDate&&p.stage!=="delivered"?'<span class="bd">📅 '+esc(ethTxt(p.whenDate))+(p.whenTime?' · '+esc(fmt12(p.whenTime))+(p.whenArrive?' → '+esc(fmt12(p.whenArrive)):''):'')+'</span>':'')+'</div></div></div>'+(a?'<div class="acts">'+a+'</div>':'')+'</div>';
 }
 function render(){
   if(!S)return;
   const c=S.counts||{};let h='';
   h+='<div class="hero">'+[["express","ex"],["economy","ec"],["own","ow"]].map(([g,k])=>'<button type="button" class="st '+k+(TAB===g?' on':'')+'" data-tab="'+g+'"><div class="ic">'+G[g].ico+'</div><div class="n">'+(c[g]||0)+'</div><div class="l">'+esc(G[g].name)+'</div></button>').join("")+'</div>';
   const total=(c.express||0)+(c.economy||0)+(c.own||0);
-  h+='<div class="chips">'+[["all","All",total],["express","⚡ Express",c.express||0],["economy","🚚 Economy",c.economy||0],["own","🏠 Own delivery",c.own||0],["done","✅ Delivered",c.delivered||0]].map(t=>'<button type="button" class="chip'+(TAB===t[0]?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+' <b>'+t[2]+'</b></button>').join("")+'</div>';
+  h+='<div class="chips">'+[["all","All",total],["express","⚡ Express",c.express||0],["economy","🚚 Economy",c.economy||0],["own","🏠 Own delivery",c.own||0],["sold","🛋 Sold out",c.soldOut||0],["done","✅ Delivered",c.delivered||0]].map(t=>'<button type="button" class="chip'+(TAB===t[0]?' on':'')+'" data-tab="'+t[0]+'">'+t[1]+' <b>'+t[2]+'</b></button>').join("")+'</div>';
   h+='<div class="srch"><i class="si">🔍</i><input type="text" id="q" placeholder="Search product, order, customer…" autocomplete="off" value="'+esc(Q)+'"></div>';
   if(TAB==="done"){
     const L=S.delivered.filter(match);
     h+=L.length?'<div class="gh"><div class="dot ec">✅</div>Delivered<span class="cnt">'+L.length+'</span></div>'+L.map(card).join(""):'<div class="card"><div class="empty"><div class="big">📭</div><b>'+(Q?"Nothing found.":"No delivered product yet.")+'</b><br>Products marked ✅ Delivered appear here.</div></div>';
   }else{
     let shown=0;
-    (TAB==="all"?ORDER:[TAB]).forEach(g=>{
-      const L=S.items.filter(x=>x.group===g&&match(x));if(!L.length)return;shown+=L.length;
+    (TAB==="all"||TAB==="sold"?ORDER:[TAB]).forEach(g=>{
+      const L=S.items.filter(x=>x.group===g&&match(x)&&(TAB!=="sold"||x.soldOut));if(!L.length)return;shown+=L.length;
       h+='<div class="gh"><div class="dot '+G[g].cls+'">'+G[g].ico+'</div>'+esc(G[g].name)+'<span class="cnt">'+L.length+'</span></div>'+L.map(card).join("");
     });
-    if(!shown)h+='<div class="card"><div class="empty"><div class="big">📦</div><b>'+(Q?"Nothing found.":"No order product here.")+'</b><br>Customer order products appear here by their delivery type.</div></div>';
+    if(!shown)h+='<div class="card"><div class="empty"><div class="big">📦</div><b>'+(Q?"Nothing found.":TAB==="sold"?"No sold out product to deliver.":"No order product here.")+'</b><br>'+(TAB==="sold"?"Readymade products sold from the stock appear here by their delivery type.":"Customer order products and sold out readymade products appear here by their delivery type.")+'</div></div>';
   }
   const keep=document.activeElement&&document.activeElement.id==="q",pos=keep?document.activeElement.selectionStart:0,sy=scrollY;
   $("out").innerHTML=h;
@@ -228,9 +229,9 @@ function detailSheet(p){
   else if(p.stage==="ready"&&CAN.send!==false)a=own?'<button class="btn gold" id="dtOwn" type="button">✅ Delivered</button>':'<button class="btn" id="dtSend" type="button">🚚 Send to delivery</button>';
   if((p.stage==="ready"||p.stage==="making")&&CAN.change!==false)a+='<button class="btn sec" id="dtTy" type="button">⇄ Change delivery type</button>';
   open('<div class="hd"><b>'+esc(lbl(p))+'</b><button class="x" type="button">✕</button></div>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">'+typeBd(p.group)+stageBd(p)+'</div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">'+typeBd(p.group)+soldBd(p)+stageBd(p)+'</div>'+
     (p.photo?'<img class="dph" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'')+
-    '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Order ID",esc(p.orderId))+r("Note",esc(p.note))+
+    '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Order ID",esc(p.orderId))+r("Product kind",p.soldOut?"🛋 Readymade · Sold out":"")+r("Sold on",esc(p.soldAt))+r("Note",esc(p.note))+
     '<div class="dsec">CUSTOMER</div>'+r("Name",esc(cu.name))+r("Customer ID",esc(cu.id))+r("Phone",esc(cu.phone))+r("Location",loc)+
     '<div class="dsec">PAYMENT</div>'+r("Product price",money(p.total))+r("Advance paid",money(p.advance))+r("Remaining balance",p.balance>0?money(p.balance):(p.paid?"✅ Paid in full":""))+(own?'':r("Delivery fee",money(p.fee)))+(own||!(p.balance>0||p.fee>0)?'':r("Total to collect",'<span style="color:var(--brand2)">'+money((p.balance>0?p.balance:0)+(p.fee>0?p.fee:0))+'</span>'))+
     '<div class="dsec">DELIVERY</div>'+r("Delivery type",esc(G[p.group].ico+" "+G[p.group].name))+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Departure time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Arrival time (ETA)",p.whenArrive?esc(fmt12(p.whenArrive)):"")+r("Pickup point",esc(p.whenFrom))+r("Drop-off destination",esc(p.whenTo))+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+
