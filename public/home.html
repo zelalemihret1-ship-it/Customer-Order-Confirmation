@@ -158,6 +158,24 @@ body.hasq #ambToast{bottom:calc(var(--q-h,70px) + 80px)}
 .stbar .badge{background:#e1f0ea;color:var(--brand);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700}
 .stbody{flex:1;overflow:auto;padding:14px 14px 40px;-webkit-overflow-scrolling:touch}
 .stov{z-index:95!important}
+/* v351 Stock view: ☑ Select → 📤 Share (one photo + details per product) */
+.sc{position:relative}
+.sc .stck{display:none;position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.94);border:2px solid #cfd6dd;color:transparent;font-weight:900;font-size:16px;align-items:center;justify-content:center;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.stfull.selmode .sc .stck{display:flex}
+.sc.sel{outline:3px solid var(--brand2);outline-offset:-3px}.sc.sel .stck{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.stshbar{display:none;align-items:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(16,24,40,.1)}.stshbar.on{display:flex}
+.stshbar b{flex:1;font-size:14px}.stshbar button{border:0;border-radius:12px;padding:11px 14px;font-weight:800;font-size:13.5px;cursor:pointer;font-family:inherit;background:#eef1f5;color:var(--ink)}.stshbar button.go{background:var(--brand);color:#fff}.stshbar button:disabled{opacity:.45}
+.shw{padding:18px 18px 0}.shw h3{margin:0 0 4px;font-size:19px}.shw .sub{font-size:12.5px;color:var(--muted);line-height:1.5}
+.shw .pth{display:flex;gap:6px;overflow-x:auto;margin:10px 0 2px}.shw .pth img,.shw .pth div{width:54px;height:54px;border-radius:12px;object-fit:cover;background:#eef1f5;flex:none;display:flex;align-items:center;justify-content:center}
+.shw input[type=text],.shw textarea{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14.5px;font-family:inherit;margin-top:8px;outline:none}
+.shw textarea{min-height:64px;resize:vertical}
+.shw .cl{max-height:32vh;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px}
+.shw .cr{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}.shw .cr:last-child{border-bottom:0}.shw .cr small{display:block;color:var(--muted);font-size:12px;font-weight:500}.shw .cr b{font-weight:700}
+.shw .cr.off{opacity:.45;cursor:default}.shw .cr input{width:20px;height:20px;accent-color:var(--brand2);flex:none}
+.shw .go{width:100%;border:0;border-radius:14px;padding:14px;margin-top:12px;background:var(--brand);color:#fff;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}.shw .go:disabled{opacity:.5}
+.shw .warn{background:#fff1d4;color:#8a5a00;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px;line-height:1.5}
+.shw .res{font-size:13.5px;line-height:1.7;margin-top:10px}.shw .res .bad{color:var(--bad)}
+.stsh .shbtn{display:block;width:calc(100% - 36px);margin:14px 18px 0;border:0;border-radius:14px;padding:13px;background:var(--brand);color:#fff;font-weight:800;font-size:14.5px;cursor:pointer;font-family:inherit}
 
 /* v196 home arrangement + animated 3D symbols */
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
@@ -272,7 +290,7 @@ button.tile{appearance:none}
 <g class="fly"><polygon points="14,31 50,15 41,48 31,39" fill="#fff"/><polygon points="50,15 41,48 31,39" fill="#cfe6f7"/><polygon points="31,39 33,50 38,43" fill="#9cc6e6"/></g>
 <ellipse cx="25" cy="14" rx="13" ry="4" fill="#fff" opacity=".35" transform="rotate(-20 25 14)"/></symbol>
 <symbol id="d-qr" viewBox="0 0 64 64"><rect x="9" y="12" width="46" height="46" rx="9" fill="url(#gry-s)" transform="translate(0 3)"/><rect x="9" y="10" width="46" height="46" rx="9" fill="url(#wh-f)"/><g fill="#14231e"><rect x="16" y="17" width="12" height="12" rx="2"/><rect x="36" y="17" width="12" height="12" rx="2"/><rect x="16" y="37" width="12" height="12" rx="2"/><rect x="36" y="37" width="5" height="5"/><rect x="43" y="44" width="5" height="5"/><rect x="43" y="37" width="5" height="5"/></g><g fill="#fff"><rect x="19" y="20" width="6" height="6" rx="1"/><rect x="39" y="20" width="6" height="6" rx="1"/><rect x="19" y="40" width="6" height="6" rx="1"/></g><ellipse cx="30" cy="12" rx="16" ry="2.5" fill="url(#gloss)" opacity=".6"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
-<div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="srow"><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div></div></div></div></div>
+<div class="stfull" id="stFull"><div class="stbar"><button type="button" id="stBack">← Back</button><b>Stock view</b><button type="button" id="stSel">☑ Select</button><span class="badge" id="stCount">…</span></div><div class="stbody"><input class="stq" id="stQ" type="text" placeholder="🔎 Search stock — code, model, type…" autocomplete="off"><div class="sgrid" id="stGrid"><div class="srow"><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div><div class="sc"><div class="skel" style="aspect-ratio:4/3;border-radius:0"></div><div class="bd"><span class="skel" style="width:70%;height:14px"></span><span class="skel" style="width:50%;height:11px;margin-top:8px"></span></div></div></div></div></div><div class="stshbar" id="stShBar"><b id="stShTxt">0 selected</b><button type="button" id="stShAll">Select all</button><button type="button" class="go" id="stShGo" disabled>📤 Share (0)</button></div></div>
 <div class="stov" id="stOv"><div class="stsh" id="stSh" style="position:relative"></div></div>
 <div id="lgOv"><div id="lgSh"><b>Top logo photo</b><button id="lgPick" type="button">📷 Choose a photo</button><button id="lgDel" type="button" class="r">🗑 Use the letter A</button><button id="lgX" type="button" class="g">Cancel</button></div></div>
 <div id="gate"><div class="panel"><h2>AMBAR Furniture</h2><p id="gateMsg">Checking your administrator access…</p></div></div>
@@ -422,14 +440,15 @@ $("btnSh").addEventListener("click",async()=>{
   b.disabled=false;lab.textContent=old;
 });
 // v176 Stock view: every in-stock product with its photo and all its info
-let STOCK=[];
+let STOCK=[],STL=[];
 const eh=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const stPh=p=>p.photo?'/api/reports-photo/'+eh(p.photo)+'.jpg':"";
 const isOrd=p=>/CUS|ORD/i.test(p.orderType||"");
 function drawStock(){
   const q=($("stQ").value||"").toLowerCase().trim(),L=STOCK.filter(p=>!q||[p.code,p.model,p.ptype,p.desc,p.handle,p.color,p.category,p.location,p.note,p.salesName,p.custom?"custom":""].join(" ").toLowerCase().includes(q));
-  $("stCount").textContent=STOCK.length+" in stock";$("stSub").textContent=STOCK.length+" in stock · tap to see photos and info";
-  const card=p=>'<div class="sc" data-id="'+eh(p.id)+'"><div class="ph">'+(p.photo?'<img loading="lazy" src="'+stPh(p)+'" alt="" onerror="this.parentNode.textContent=\'🛋\'">':'🛋')+'</div><div class="bd"><div class="nm">'+eh(p.code+(p.model?"-"+p.model:""))+'</div><div class="mt">'+eh([p.ptype,p.desc].filter(Boolean).join(" · ")||"—")+'</div><div class="tg">'+(p.handle?'<span class="tgp">🔧 '+eh(p.handle)+'</span>':'')+(isOrd(p)?'<span class="tgp o">ORDER</span>':p.custom?'<span class="tgp o">🎨 CUSTOM</span>':'<span class="tgp">STANDARD</span>')+(p.priority==="HIGH"?'<span class="tgp h">HIGH</span>':'')+'</div></div></div>';
+  stSelUi();$("stCount").textContent=STOCK.length+" in stock";$("stSub").textContent=STOCK.length+" in stock · tap to see photos and info";
+  STL=L;for(const id of [...SELS])if(!STOCK.some(x=>x.id===id))SELS.delete(id);
+  const card=p=>'<div class="sc'+(SELS.has(p.id)?' sel':'')+'" data-id="'+eh(p.id)+'"><span class="stck">✓</span><div class="ph">'+(p.photo?'<img loading="lazy" src="'+stPh(p)+'" alt="" onerror="this.parentNode.textContent=\'🛋\'">':'🛋')+'</div><div class="bd"><div class="nm">'+eh(p.code+(p.model?"-"+p.model:""))+'</div><div class="mt">'+eh([p.ptype,p.desc].filter(Boolean).join(" · ")||"—")+'</div><div class="tg">'+(p.handle?'<span class="tgp">🔧 '+eh(p.handle)+'</span>':'')+(isOrd(p)?'<span class="tgp o">ORDER</span>':p.custom?'<span class="tgp o">🎨 CUSTOM</span>':'<span class="tgp">STANDARD</span>')+(p.priority==="HIGH"?'<span class="tgp h">HIGH</span>':'')+'</div></div></div>';
   const typeOf=p=>String(p.ptype||"").trim().replace(/\s+/g," ")||"Others",byT=new Map();
   for(const p of L){const k=typeOf(p).toLowerCase();if(!byT.has(k))byT.set(k,{name:typeOf(p),items:[]});byT.get(k).items.push(p);}
   const groups=[...byT.values()].sort((x,y)=>(x.name.toLowerCase()==="others")-(y.name.toLowerCase()==="others")||x.name.localeCompare(y.name)); // every type has its own section: Shoe Shelf, TV Stand … ; "Others" last
@@ -440,12 +459,53 @@ function openStock(id){
   const p=STOCK.find(x=>x.id===id);if(!p)return;
   const r=(l,v)=>v?'<div><span>'+l+'</span><b>'+eh(v)+'</b></div>':"";
   $("stSh").innerHTML=(p.photo?'<img class="big" src="'+stPh(p)+'" alt="">':'<div class="noimg">🛋</div>')+'<button class="x" type="button" aria-label="Close">✕</button><div class="in"><h3>'+eh(p.code+(p.model?"-"+p.model:""))+'</h3><div class="dl">'+
-   r("Product ID",p.code)+r("Model",p.model)+r("Type",p.ptype)+r("Measurement",p.desc)+r("🔧 Handle",p.handle)+r("Category",p.category)+r("Capacity",p.capacity)+r("📍 Location",p.location)+r("Kind",isOrd(p)?"ORDER product":p.custom?"READYMADE · CUSTOM product":"READYMADE · STANDARD product")+r("🎨 Color",p.color)+r("Order",p.orderRef)+r("Priority",p.priority)+r("👤 Sales",p.salesName)+r("Delivery date",p.deliveryDate)+r("Started",p.added)+r("Finished",p.finished)+r("📝 Note",p.note)+'</div></div>';
+   r("Product ID",p.code)+r("Model",p.model)+r("Type",p.ptype)+r("Measurement",p.desc)+r("🔧 Handle",p.handle)+r("Category",p.category)+r("Capacity",p.capacity)+r("📍 Location",p.location)+r("Kind",isOrd(p)?"ORDER product":p.custom?"READYMADE · CUSTOM product":"READYMADE · STANDARD product")+r("🎨 Color",p.color)+r("Order",p.orderRef)+r("Priority",p.priority)+r("👤 Sales",p.salesName)+r("Delivery date",p.deliveryDate)+r("Started",p.added)+r("Finished",p.finished)+r("📝 Note",p.note)+'</div></div>'+(p.status==="stock"?'<button class="shbtn" type="button" id="stOne">📤 Share this product</button>':"");
+  if($("stOne"))$("stOne").onclick=()=>openShare([p.id]);
   $("stOv").classList.add("on");
 }
-$("stGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c)openStock(c.dataset.id);});
+$("stGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(!c)return;if(SELMODE){const id=c.dataset.id;SELS.has(id)?SELS.delete(id):SELS.add(id);c.classList.toggle("sel",SELS.has(id));stSelUi();return;}openStock(c.dataset.id);});
 $("stOv").addEventListener("click",e=>{if(e.target===$("stOv")||e.target.closest(".x"))$("stOv").classList.remove("on");});
 $("stQ").addEventListener("input",drawStock);
+// v351: Stock view → ☑ Select → 📤 Share. Each selected product is sent as its OWN photo with its measurement and details, from your own Telegram account.
+let SELMODE=false;const SELS=new Set();
+function stSelUi(){const n=SELS.size;$("stFull").classList.toggle("selmode",SELMODE);$("stSel").textContent=SELMODE?"✕ Cancel":"☑ Select";$("stShBar").classList.toggle("on",SELMODE);$("stShTxt").textContent=n+" selected";$("stShGo").disabled=!n;$("stShGo").textContent="📤 Share ("+n+")";const all=STL.length&&STL.every(p=>SELS.has(p.id));$("stShAll").textContent=all?"Clear all":"Select all";}
+$("stSel").addEventListener("click",()=>{SELMODE=!SELMODE;if(!SELMODE)SELS.clear();stSelUi();drawStock();});
+$("stShAll").addEventListener("click",()=>{const all=STL.length&&STL.every(p=>SELS.has(p.id));STL.forEach(p=>all?SELS.delete(p.id):SELS.add(p.id));drawStock();});
+$("stShGo").addEventListener("click",()=>openShare([...SELS]));
+let SHPICK=new Set(),SHT=null,SHQT=null;
+async function openShare(ids){
+  const items=ids.map(id=>STOCK.find(x=>x.id===id)).filter(Boolean);if(!items.length)return;
+  SHPICK=new Set();SHT=null;
+  $("stSh").innerHTML='<button class="x" type="button" aria-label="Close" style="position:absolute;right:12px;top:12px">✕</button><div class="shw"><h3>📤 Share to customers</h3><div class="sub">'+items.length+' product'+(items.length===1?"":"s")+' selected. Every product is sent as <b>its own message</b>: the photo with its measurement and details — from your own Telegram account.</div>'+
+    '<div class="pth">'+items.slice(0,12).map(p=>p.photo?'<img src="'+stPh(p)+'" alt="">':'<div>🛋</div>').join("")+(items.length>12?'<div>+'+(items.length-12)+'</div>':"")+'</div>'+
+    '<div id="shWarn"></div><input type="text" id="shQ" placeholder="🔎 Customer name, ID or phone…" autocomplete="off"><div class="cl" id="shList"><div class="stempty" style="border:0">Loading…</div></div>'+
+    '<input type="text" id="shU" placeholder="…or type @username (several: separate with a comma)" autocomplete="off"><textarea id="shN" maxlength="400" placeholder="Message above the products (optional)"></textarea>'+
+    '<button class="go" type="button" id="shGo" disabled>Choose a customer</button><div class="res" id="shRes"></div></div>';
+  $("stOv").classList.add("on");
+  const upd=()=>{const n=SHPICK.size+$("shU").value.split(/[\s,;]+/).filter(x=>/^@?[A-Za-z][A-Za-z0-9_]{4,31}$/.test(x)).length;$("shGo").disabled=!n||!!SHT;$("shGo").textContent=n?"📤 Send "+items.length+" product"+(items.length===1?"":"s")+" to "+n+" customer"+(n===1?"":"s"):"Choose a customer";};
+  const load=async()=>{
+    let d;try{d=await (await fetch("/api/stock/customers?q="+encodeURIComponent($("shQ").value.trim()))).json();}catch{d=null;}
+    const box=$("shList");if(!box)return;
+    if(!d||!d.ok){box.innerHTML='<div class="stempty" style="border:0">'+eh((d&&d.error)||"Could not load the customers.")+'</div>';return;}
+    $("shWarn").innerHTML=d.account&&!d.account.connected?'<div class="warn">⚠️ Your own Telegram account is not connected. Connect it first (Quick → Connect Telegram) — products are never sent by the bot.</div>':"";
+    box.innerHTML=d.customers.length?d.customers.map(c=>'<label class="cr'+(c.reach?"":" off")+'"><input type="checkbox" data-c="'+eh(c.id)+'" '+(SHPICK.has(c.id)?"checked":"")+(c.reach?"":" disabled")+'><div><b>'+eh(c.name)+'</b> <small style="display:inline">ID '+eh(c.id)+'</small><small>'+eh([c.phone,c.username&&("@"+String(c.username).replace(/^@/,""))].filter(Boolean).join(" · ")||"No @username or phone — cannot be found on Telegram")+'</small></div></label>').join(""):'<div class="stempty" style="border:0">No customer found.</div>';
+    box.querySelectorAll("[data-c]").forEach(el=>el.onchange=()=>{el.checked?SHPICK.add(el.dataset.c):SHPICK.delete(el.dataset.c);upd();});
+  };
+  $("shQ").oninput=()=>{clearTimeout(SHQT);SHQT=setTimeout(load,250);};$("shU").oninput=upd;
+  $("shGo").onclick=async()=>{
+    $("shGo").disabled=true;$("shGo").textContent="Starting…";
+    let d;try{d=await (await fetch("/api/stock/share",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:items.map(p=>p.id),customerIds:[...SHPICK],usernames:$("shU").value.split(/[\s,;]+/).filter(Boolean),note:$("shN").value.trim()})})).json();}catch{d={ok:false,error:"Could not reach the server. Try again."};}
+    if(!d||!d.ok){$("shRes").innerHTML='<span class="bad">'+eh((d&&d.error)||"Could not send.")+'</span>';upd();return;}
+    SHT=d.job.id;const poll=async()=>{
+      let j;try{j=(await (await fetch("/api/stock/share/"+SHT)).json());}catch{j=null;}
+      const out=$("shRes");if(!out)return;
+      if(!j||!j.ok){out.innerHTML='<span class="bad">'+eh((j&&j.error)||"Lost the connection to the send.")+'</span>';SHT=null;upd();return;}
+      const jb=j.job;out.innerHTML=(jb.finished?"<b>Finished.</b> ":"⏳ Sending… ")+jb.done+"/"+jb.total+" customers · "+jb.sentMsgs+" message"+(jb.sentMsgs===1?"":"s")+"<br>"+jb.results.map(r=>(r.ok?"✅ ":"❌ ")+eh(r.name)+(r.ok?" — "+r.sent+" sent":'<span class="bad"> — '+eh(r.error)+"</span>")).join("<br>");
+      if(jb.finished){SHT=null;$("shGo").textContent="Done";$("shGo").disabled=true;if(jb.results.every(r=>r.ok)&&SELMODE){SELS.clear();drawStock();}return;}
+      setTimeout(poll,2000);};
+    poll();};
+  load();upd();
+}
 async function pullStock(){
   if(document.visibilityState==="hidden")return;
   try{const d=await (await fetch("/api/stock")).json();if(d&&d.ok){STOCK=d.items||[];drawStock();}else if(!STOCK.length){$("stCount").textContent="—";$("stGrid").innerHTML='<div class="stempty">'+eh((d&&d.error)||"Stock is not available.")+'</div>';}}
