@@ -244,13 +244,19 @@ $("out").addEventListener("click",e=>{
 });
 $("newM").onclick=()=>newSheet();
 $("mHist").onclick=async()=>{
-  open('<div class="hd"><b>🕘 Add / Cut history</b><button class="x" type="button">✕</button></div><div class="btns"><button class="btn" type="button" data-h="">All</button><button class="btn" type="button" data-h="add">➕ Added</button><button class="btn" type="button" data-h="cut">✂️ Cut</button></div><input id="hQ" placeholder="Search material or name" style="width:100%;box-sizing:border-box;padding:10px;margin:8px 0;border-radius:10px;border:1px solid #ddd"><div id="hList">Loading…</div>');
+  open('<div class="hd"><b>🕘 Add / Cut history</b><button class="x" type="button">✕</button></div><div class="btns"><button class="btn" type="button" data-h="">All</button><button class="btn" type="button" data-h="add">➕ Added</button><button class="btn" type="button" data-h="cut">✂️ Cut</button><button class="btn red" type="button" data-h="rejected">❌ Rejected</button></div><input id="hQ" placeholder="Search material or name" style="width:100%;box-sizing:border-box;padding:10px;margin:8px 0;border-radius:10px;border:1px solid #ddd"><div id="hList">Loading…</div>');
   const d=await api("/api/material/history");const box=$("hList");if(!box)return;
   if(!d||!d.ok){box.textContent=(d&&d.error)||"Could not load.";return;}
   let type="";
+  // v351: rejected requests (cut · add · edit) are part of the history: red cards, who asked, who rejected, when, and the reason
+  const rejRow=r=>({k:String(r.decidedAt||r.created||""),html:'<div style="padding:10px 10px;margin:6px 0;border:1px solid #f1c6c2;background:#fff5f4;border-radius:12px;font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+reqTitle(r)+'</b><span class="pill bad">❌ Rejected</span></div>'+(reqDiff(r)?'<div style="font-size:12.5px;margin-top:3px">'+reqDiff(r)+'</div>':'')+'<div style="color:#6b7680;font-size:12.5px;margin-top:3px">👤 asked by '+esc(r.by)+(r.created?' · '+esc(r.created):'')+'<br>❌ rejected'+(r.decidedBy?' by '+esc(r.decidedBy):'')+(r.decidedAt?' · '+esc(r.decidedAt):'')+(r.note?'<br>📝 '+esc(r.note):'')+(r.decisionNote?'<br>💬 '+esc(r.decisionNote):'')+'</div></div>'});
+  const logRow=l=>({k:String(l.d||"")+" "+String(l.t||""),html:'<div style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.material)+' '+esc(l.mtype)+'</b><b style="color:'+(l.type==="cut"?"#a32d2d":"#17604b")+'">'+(l.type==="cut"?"✂️ −":"➕ +")+esc(l.qty)+' '+esc(l.unit)+'</b></div><div style="color:#6b7680;font-size:12.5px">'+esc(l.d)+' '+esc(l.t)+' · '+esc(l.by)+' · left '+esc(l.balance)+(l.note?'<br>'+esc(l.note):'')+'</div></div>'});
   const draw=()=>{const q=$("hQ").value.trim().toLowerCase();
-    const L=d.rows.filter(l=>(!type||l.type===type)&&(!q||(l.material+" "+l.mtype+" "+l.by).toLowerCase().includes(q)));
-    box.innerHTML=L.map(l=>'<div style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.material)+' '+esc(l.mtype)+'</b><b style="color:'+(l.type==="cut"?"#a32d2d":"#17604b")+'">'+(l.type==="cut"?"✂️ −":"➕ +")+esc(l.qty)+' '+esc(l.unit)+'</b></div><div style="color:#6b7680;font-size:12.5px">'+esc(l.d)+' '+esc(l.t)+' · '+esc(l.by)+' · left '+esc(l.balance)+(l.note?'<br>'+esc(l.note):'')+'</div></div>').join("")||"No records.";};
+    const okQ=x=>!q||((x.material||"")+" "+(x.mtype||"")+" "+(x.by||"")+" "+(x.decidedBy||"")).toLowerCase().includes(q);
+    const logs=type==="rejected"?[]:d.rows.filter(l=>(!type||l.type===type)&&okQ(l)).map(logRow);
+    const rej=(!type||type==="rejected"?(d.rejected||[]):[]).filter(okQ).map(rejRow); // All + ❌ Rejected show them; ➕ Added / ✂️ Cut stay the approved movements
+    const L=logs.concat(rej).sort((a,b)=>b.k.localeCompare(a.k));
+    box.innerHTML=L.map(x=>x.html).join("")||(type==="rejected"?"No rejected request.":"No records.");};
   document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{type=b.dataset.h;draw();});$("hQ").oninput=draw;draw();
 };
 const canDrag=()=>!!(S&&S.can&&(S.can.edit||(S.me&&S.me.owner)));
