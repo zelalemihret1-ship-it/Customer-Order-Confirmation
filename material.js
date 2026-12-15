@@ -53,7 +53,8 @@ function register(app, ctx) {
   const findMat = id => reports().materials.find(m => m.id === String(id || ""));
 
   // ── the three kinds of waiting request, in one common shape for the page ───────────────────
-  const shape = (kind, r) => ({ kind, id: r.id, materialId: r.materialId || "", material: r.material, mtype: r.mtype || "", unit: r.unit || "", qty: r.qty, before: r.before, after: r.after, note: r.note || "", by: r.by || "", telegramId: r.telegramId || "", created: r.created || "", status: r.status, decidedBy: r.decidedBy || "", decidedAt: r.decidedAt || "", decisionNote: r.decisionNote || "", addKind: r.kind || "", changes: r.changes || null });
+  const st = v => (v && typeof v === "object" ? [v.d, v.t].filter(Boolean).join(" ") : String(v || "")); // v351: Reports stores request times as {d,t} — shown and sorted as "date time"
+  const shape = (kind, r) => ({ kind, id: r.id, materialId: r.materialId || "", material: r.material, mtype: r.mtype || "", unit: r.unit || "", qty: r.qty, before: r.before, after: r.after, note: r.note || "", by: r.by || "", telegramId: r.telegramId || "", created: st(r.created), status: r.status, decidedBy: r.decidedBy || "", decidedAt: st(r.decidedAt), decisionNote: r.decisionNote || "", addKind: r.kind || "", changes: r.changes || null });
   function allRequests(actor) {
     const out = [];
     for (const r of (typeof R().wsCutRequests === "function" ? R().wsCutRequests() : [])) out.push(shape("cut", r));
@@ -62,11 +63,11 @@ function register(app, ctx) {
     const pending = out.filter(r => mine(actor, r)).sort((a, b) => String(b.created).localeCompare(String(a.created)));
     const hist = [];
     for (const r of (typeof R().wsAddHistory === "function" ? R().wsAddHistory(isOwnerA(actor) ? "" : tid(actor), 15) : [])) hist.push(shape("add", r));
+    for (const r of (typeof R().wsCutHistory === "function" ? R().wsCutHistory(isOwnerA(actor) ? "" : tid(actor), 15) : [])) hist.push(shape("cut", r)); // v351: decided cuts (approved / rejected) are listed too
     for (const r of db.editRequests) if (r.status !== "pending" && mine(actor, r)) hist.push(shape("edit", r));
     hist.sort((a, b) => String(b.decidedAt).localeCompare(String(a.decidedAt)));
     return { pending, history: hist.slice(0, 15) };
   }
-  // Reports keeps no history list of decided CUT requests, so the page shows decided adds and edits; cuts leave a trace in the movement log.
 
   function view(actor) {
     const r = reports(), q = allRequests(actor), owner = isOwnerA(actor);
@@ -307,7 +308,13 @@ function register(app, ctx) {
   router.get("/history", (req, res) => {
     const log = typeof R().wsReportData === "function" ? R().wsReportData().log : null;
     if (!log) return res.json({ ok: false, error: "History is not ready yet." });
-    res.json({ ok: true, rows: log.filter(l => l.type === "add" || l.type === "cut").slice(0, 500) });
+    // v351: REJECTED requests (cut · add · edit) too. The main admin sees all of them, every other admin only their own.
+    const a = req.actor, who = isOwnerA(a) ? "" : tid(a), rej = [];
+    for (const r of (typeof R().wsCutHistory === "function" ? R().wsCutHistory(who, 500) : [])) if (r.status === "rejected") rej.push(shape("cut", r));
+    for (const r of (typeof R().wsAddHistory === "function" ? R().wsAddHistory(who, 500) : [])) if (r.status === "rejected") rej.push(shape("add", r));
+    for (const r of db.editRequests) if (r.status === "rejected" && mine(a, r)) rej.push(shape("edit", r));
+    rej.sort((x, y) => String(y.decidedAt).localeCompare(String(x.decidedAt)));
+    res.json({ ok: true, rows: log.filter(l => l.type === "add" || l.type === "cut").slice(0, 500), rejected: rej.slice(0, 500) });
   });
 
   // ✂️ CUT
