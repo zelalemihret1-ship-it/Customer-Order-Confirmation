@@ -1269,7 +1269,7 @@ function register(app, ctx) {
   const monthPreview = () => ({ sent: db.sent.length, models: db.catalog.length });
   async function monthWipe() { const n = { sent: db.sent.length }; db.sent = []; await persist(); return n; }
   // v193l: the Standard products (model name, type, photo) — the order form lets the admin pick the Product model from them
-  const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "" })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
+  const standardModels = () => db.catalog.filter(c => c.kind !== "custom").map(c => ({ id: c.id, model: clip(c.model, 40), ptype: clip(c.ptype, 40), photo: c.photo || (Array.isArray(c.photos) && c.photos[0]) || "", photos: Array.isArray(c.photos) && c.photos.length ? c.photos : (c.photo ? [c.photo] : []) })).filter(m => m.model).sort((a, b) => String(a.ptype).localeCompare(String(b.ptype)) || String(a.model).localeCompare(String(b.model)));
   return { load, handleCallback, handleStartLink, handleGroupReply, sendReminder, standardModels, zeroSnapshot, zeroWipe, zeroRestore, monthPreview, monthWipe };
 }
 module.exports = { register };
