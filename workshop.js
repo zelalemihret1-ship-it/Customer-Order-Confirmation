@@ -704,12 +704,13 @@ function register(app, ctx) {
   // (photo and details), exactly like Workshop → ✏️ Edit. Only posts where the product is still waiting (not finished) are touched.
   // A post is shared by every piece of its batch, so the other pieces of that batch get the same details. A Telegram problem never
   // undoes the product edit — it is only reported as a warning.
-  async function syncPostsFromProduct(id, form, actor) {
+  async function syncPostsFromProduct(id, form, actor, soloOnly) {
     const p = allProducts().find(q => q.id === id); if (!p) return { n: 0, warn: "" };
     const list = Object.values(db.batches).filter(b => b && b.mid && b.chat && Array.isArray(b.pieces) && b.pieces.some(x => x.id === id && !x.gone && !x.done));
     let n = 0; const warn = [];
     for (const b of list) {
       if (editing.has(b.id)) { warn.push("a post is being edited right now"); continue; }
+      if (soloOnly && b.pieces.filter(x => !x.gone).length > 1) { warn.push("the Telegram post it is in is shared with other pieces, so the post was left as it was"); continue; } // v353: linking one piece must never change its siblings
       editing.add(b.id);
       try {
         const i = b.info || (b.info = {}); if (p.model) i.model = p.model;
@@ -976,6 +977,79 @@ function register(app, ctx) {
     if (!isOwnerA(req.actor)) return res.json({ ...view(req.actor), ok: false, error: "Only the main admin can delete a product." });
     const r = await R().wsOp("/product/delete", { id: String(req.body?.id || "") }, req.actor);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? "🗑 Product deleted." : undefined });
+  });
+  // v353: ORDER → PRODUCT LINK. After the customer CONFIRMS an order, the admin links it to a product that is in Stock, Finishing or Workshop.
+  // The product becomes that order's product and takes the order's info (measurement, material, color, handle, note) — the admin ticks what changes.
+  const norm = v => String(v == null ? "" : v).toLowerCase().replace(/\s+/g, " ").trim();
+  const orderNote = o => [o.style && "Style: " + clip(o.style, 40), o.design && "Design: " + clip(o.design, 40), o.door && "Door: " + clip(o.door, 40), o.partition && "Partition: " + clip(o.partition, 40), o.drawer && "Drawer: " + clip(o.drawer, 40), o.additionalFeatures && "Extra: " + clip(o.additionalFeatures, 80)].filter(Boolean).join(" · ");
+  const orderWants = o => ({ desc: fmtSize(sizeOfOrder(o)), material: clip(o.material, 60), color: clip(o.color, 40), handle: clip(o.handle, 60), note: clip(orderNote(o), 300) });
+  const LINK_LABELS = { desc: "📐 Measurement", material: "🧱 Material", color: "🎨 Color", handle: "🔧 Handle", note: "📝 Note" };
+  const orderRefOf = o => clip(o.orderId || o.id, 60);
+  const stageOfProduct = p => p.status === "stock" ? "stock" : p.stage === "finishing" ? "finishing" : "workshop";
+  function linkScore(o, p) {
+    let s = 0;
+    if (norm(o.product) && norm(o.product) === norm(p.ptype)) s += 4;
+    if (norm(o.productModel || o.modelCode) && norm(o.productModel || o.modelCode) === norm(p.model)) s += 3;
+    const w = orderWants(o); if (w.desc && fmtSize(p.desc) === w.desc) s += 3;
+    if (w.color && norm(w.color) === norm(p.color)) s++; if (w.material && norm(w.material) === norm(p.material)) s++; if (w.handle && norm(w.handle) === norm(p.handle)) s++;
+    return s;
+  }
+  const linkedOf = o => allProducts().filter(p => (Array.isArray(o.productIds) ? o.productIds : []).includes(p.id) || (p.orderRef && p.orderRef === orderRefOf(o) && /CUS|ORD/i.test(String(p.orderType || "")))).map(p => ({ ...compactProduct(p), stageName: stageOfProduct(p), unlinkable: (o.linkedProductIds || []).includes(p.id) && p.status !== "sold" }));
+  app.get("/api/workshop/order-link/:id", requireAccess, (req, res) => {
+    if (!hasPerm(req.actor, "workshop")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section." });
+    const o = findOrder(req.params.id); if (!o) return res.json({ ok: false, error: "Order not found." });
+    const ref = orderRefOf(o), wants = orderWants(o);
+    const cand = allProducts().filter(p => (p.status === "stock" || p.status === "workflow") && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef))
+      .map(p => ({ ...compactProduct(p), stageName: stageOfProduct(p), score: linkScore(o, p) })).sort((a, b) => b.score - a.score || (a.stageName === "stock" ? -1 : 1)).slice(0, 200)
+      .map(p => ({ ...p, changes: Object.keys(LINK_LABELS).map(k => ({ k, label: LINK_LABELS[k], from: clip(p[k], 160), to: wants[k] })).filter(c => c.to && (k => k === "desc" ? fmtSize(c.from) !== c.to : c.to !== c.from)(c.k)) }));
+    res.json({ ok: true, order: { id: o.id, orderId: ref, status: clip(o.status, 20), confirmed: o.status === "Confirmed", product: clip(o.product, 80), customerName: clip(customerOfOrder(o)?.name || o.customerName, 60), wants }, labels: LINK_LABELS, linked: linkedOf(o), candidates: cand,
+      can: { link: canDo(req.actor, "workshop", "order") && !req.actor?.viewer } });
+  });
+  app.post("/api/workshop/order-link", requireAccess, express.json({ limit: "100kb" }), async (req, res) => {
+    if (!hasPerm(req.actor, "workshop")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section." });
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, code: "VIEW_ONLY", error: "👁 You are a view-only admin." });
+    if (!canDo(req.actor, "workshop", "order")) return res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT });
+    const o = findOrder(req.body?.orderId), pid = String(req.body?.productId || ""), by = clip(req.actor?.name || "Admin", 60);
+    if (!o) return res.json({ ok: false, error: "Order not found." });
+    if (o.status === "Rejected") return res.json({ ok: false, error: "The customer REJECTED this order, so it cannot be linked to a product." }); // v356: Pending / Follow-up orders can be linked too
+    const p = allProducts().find(x => x.id === pid); if (!p) return res.json({ ok: false, error: "Product not found." });
+    const want = orderWants(o), ticked = new Set((Array.isArray(req.body?.fields) ? req.body.fields : []).map(String)), patch = {};
+    for (const k of Object.keys(LINK_LABELS)) if (ticked.has(k) && want[k]) patch[k] = want[k];
+    const cust = customerOfOrder(o), who = clip(cust?.name || o.customerName, 60) + (cust?.id ? " (ID " + clip(cust.id, 20) + ")" : "");
+    const r = R().wsLinkOrder(pid, orderRefOf(o), patch, by, who); if (!r.ok) return res.json({ ok: false, error: r.error });
+    // the order now knows its product
+    o.productIds = [...new Set([...(o.productIds || []), pid])]; o.linkedProductIds = [...new Set([...(o.linkedProductIds || []), pid])];
+    o.productCodes = [...new Set([...(o.productCodes || []), p.code])]; o.productId = o.productId || p.code; o.modelCode = o.modelCode || p.model || "";
+    o.workshopSent = o.workshopSent || { at: stamp(), ts: Date.now(), by, count: 1, codes: [p.code], assigned: true };
+    o.productLinks = [...(o.productLinks || []).filter(x => x.id !== pid), { id: pid, code: p.code, from: stageOfProduct(p), at: stamp(), by, changed: r.changed }].slice(-20);
+    try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order link not saved:", e.message); }
+    // the Workshop / Finishing posts and the driver post follow the new info
+    let sync = { n: 0, warn: "" };
+    if (r.changed.length) {
+      try { sync = await syncPostsFromProduct(pid, {}, req.actor, true); } catch (e) { sync.warn = clip(e?.message || e, 160); }
+      if (typeof ctx.onProductEdited === "function") { try { const d = await ctx.onProductEdited(pid); if (d?.n) sync.n += d.n; if (d?.warn && !sync.warn) sync.warn = d.warn; } catch {} }
+    }
+    log(req.actor, "link", p.model || p.ptype || "Product", p.code, who, true, "→ order " + orderRefOf(o));
+    const where = { stock: "Stock", finishing: "Finishing", workshop: "Workshop" }[stageOfProduct(p)];
+    res.json({ ok: true, code: p.code, stage: where, changed: r.changed, warning: sync.warn || "", message: `✅ Order ${orderRefOf(o)} linked to ${p.code}${p.model ? "-" + p.model : ""} (${where}).` + (r.changed.length ? ` ${r.changed.length} detail${r.changed.length === 1 ? "" : "s"} of the product changed` + (sync.n ? ` · ${sync.n} Telegram post${sync.n === 1 ? "" : "s"} updated` : "") + "." : " The product already matched the order.") });
+  });
+  app.post("/api/workshop/order-unlink", requireAccess, express.json({ limit: "100kb" }), async (req, res) => {
+    if (!hasPerm(req.actor, "workshop")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section." });
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, code: "VIEW_ONLY", error: "👁 You are a view-only admin." });
+    if (!canDo(req.actor, "workshop", "order")) return res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT });
+    const o = findOrder(req.body?.orderId), pid = String(req.body?.productId || ""), by = clip(req.actor?.name || "Admin", 60);
+    if (!o) return res.json({ ok: false, error: "Order not found." });
+    if (!(o.linkedProductIds || []).includes(pid)) return res.json({ ok: false, error: "This product was not linked from the order screen, so it cannot be unlinked here." });
+    const r = R().wsUnlinkOrder(pid, orderRefOf(o), by); if (!r.ok) return res.json({ ok: false, error: r.error });
+    o.linkedProductIds = (o.linkedProductIds || []).filter(x => x !== pid); o.productIds = (o.productIds || []).filter(x => x !== pid);
+    o.productCodes = (o.productCodes || []).filter(c => c !== r.code); if (o.productId === r.code) o.productId = o.productCodes[0] || ""; o.productLinks = (o.productLinks || []).filter(x => x.id !== pid);
+    if (o.workshopSent && o.workshopSent.assigned && !o.productIds.length) delete o.workshopSent;
+    try { if (typeof ctx.saveOrder === "function") await ctx.saveOrder(o); } catch (e) { console.warn("Workshop: order unlink not saved:", e.message); }
+    let sync = { n: 0, warn: "" };
+    try { sync = await syncPostsFromProduct(pid, {}, req.actor, true); } catch (e) { sync.warn = clip(e?.message || e, 160); }
+    if (typeof ctx.onProductEdited === "function") { try { await ctx.onProductEdited(pid); } catch {} }
+    log(req.actor, "link", "Unlinked", r.code, "", true, "✕ order " + orderRefOf(o));
+    res.json({ ok: true, warning: sync.warn || "", message: `↩ ${r.code} unlinked from order ${orderRefOf(o)}` + (r.restored ? " — its old info was put back." : ".") });
   });
   app.get("/api/workshop-version", (req, res) => res.json({ ok: true, workshop: "v327" }));
 
