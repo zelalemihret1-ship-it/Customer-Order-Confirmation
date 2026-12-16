@@ -3314,7 +3314,7 @@ app.get("/api/orders/view", async (req, res) => {
     const list = orders.map(o => {
       const c = custs.get(String(o.customerId || ""));
       const pieces = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)
-        .map(p => ({ code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
+        .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
       const out = Object.fromEntries([...EDITABLE_FIELDS, "id", "photo", "cardImage", "status", "createdAt", "createdByName"].map(k => [k, o[k] ?? ""]));
       return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces };
     });
@@ -4029,7 +4029,15 @@ const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders:
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
 // ── Photo Collections v256: Home → 🖼 Photo Collections (main admin only): photos grouped by product type → select many → send to Telegram customers FROM THE ADMIN'S OWN ACCOUNT (module + page: /collections.html) ──
 const collectionsModule = require("./collections").register(app, { requireAccess, accountFor, resolveUser: resolveUserEntity, getCallers: () => callersDb, supabase, baseDir: BUSINESS_STORE_DIR });
-const driverModule = require("./driver").register(app, { ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: o => saveOrderRecord(o), log: (a, d, by) => sheets.log(a, d, by) });
+// v354: delivered + linked to a confirmed order (🔗 Orders → link) → the product becomes SOLD OUT to that order's customer
+async function soldOutAfterDelivery(productId, who) {
+  const o = orders.find(x => Array.isArray(x.linkedProductIds) && x.linkedProductIds.includes(productId)); if (!o) return;
+  const p = ((reportsModule.wsProductsAll && reportsModule.wsProductsAll()) || []).find(x => x.id === productId); if (!p || p.status !== "stock") return; // only a finished product in Stock can be sold out
+  const c = callersDb.list.find(x => String(x.id) === String(o.customerId || "")), name = (c?.name || o.customerName || "").slice(0, 60);
+  const r = reportsModule.wsSoldOut(productId, String(who || "Delivery"), name ? name + (c?.id ? " (ID " + c.id + ")" : "") + " · order " + (o.orderId || o.id) : "order " + (o.orderId || o.id));
+  if (r.ok && !r.already) { sheets.log("Order product delivered → Sold Out", `${p.code} · order ${o.orderId || o.id}`, String(who || "")); if (c) { try { await customerBoughtFromStock(c.id, `${p.code}${p.model ? "-" + p.model : ""} (order ${o.orderId || o.id}, delivered)`, who); } catch {} } }
+}
+const driverModule = require("./driver").register(app, { onDelivered: soldOutAfterDelivery, ownerIds: OWNER_IDS, requireAccess, hasPerm, canDo, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, admins, uploadDir, reports: reportsModule, tgApi, saveOrder: o => saveOrderRecord(o), log: (a, d, by) => sheets.log(a, d, by) });
 // ── Material v178: alert + Telegram Approve/Reject buttons to the main admin; cut · add · edit materials with main-admin confirmation (module + page: /material.html) ──
 const materialModule = require("./material").register(app, { requireAccess, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, publicBaseUrl: PUBLIC_BASE_URL, getAppAdmins: () => appAdmins });
 // ── v191 START FROM ZERO + BACKUP ───────────────────────────────────────────────────────────────────────────────
@@ -4153,18 +4161,32 @@ app.post("/api/start-new", requireAccess, primaryOnly, async (req, res) => {
 // Monthly use only: backup first, then the finished month's records are cleared and the balances move to the new month.
 // KEPT: Standard / Workflow / In-stock products, every material with its quantity (shown as the first "Opening balance" movement), saved Workshop models, jobs, groups.
 // CLEARED: Sold products, the material movement log, decided cut / add / edit requests, the Workshop Sent log. NEVER touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.
-async function monthRun(by) {
+// v355: the Month end PDF (sold models % per product type + material use %) is made from the month's data BEFORE it is cleared, kept on the server and sent to the admin's Telegram chat
+const MONTH_PDF_DIR = require("path").join(BUSINESS_STORE_DIR, "month-reports");
+async function makeMonthPdf(by, chatId) {
+  const data = reportsModule.wsReportData(), now = (sheets.helpers.ethNow ? sheets.helpers.ethNow() : null) || (() => { const g = new Date().toLocaleString("sv-SE", { timeZone: sheets.helpers.TZ || "Africa/Addis_Ababa" }); return { d: sheets.helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; })();
+  const buf = await require("./monthreport").buildMonthReport({ products: reportsModule.wsProductsAll(), materials: data.materials, log: data.log, now, by });
+  const name = `AMBAR-Month-End-${String(now.d).replace(/\//g, "-")}-${String(now.t).replace(":", "")}.pdf`;
+  require("fs").mkdirSync(MONTH_PDF_DIR, { recursive: true }); require("fs").writeFileSync(require("path").join(MONTH_PDF_DIR, name), buf);
+  let sent = false;
+  if (chatId) { try { await tgApi.sendForm("sendDocument", () => { const f = new FormData(); f.append("chat_id", String(chatId)); f.append("caption", "📄 Month end report — sold models % and material use %"); f.append("document", new Blob([buf], { type: "application/pdf" }), name); return f; }); sent = true; } catch (e) { console.warn("Month PDF not sent to Telegram:", e.message); } }
+  return { name, sent };
+}
+app.get("/api/month/reports", requireAccess, ownerOnly, (req, res) => { try { res.json({ ok: true, files: require("fs").readdirSync(MONTH_PDF_DIR).filter(f => /\.pdf$/i.test(f)).sort().reverse() }); } catch { res.json({ ok: true, files: [] }); } });
+app.get("/api/month/report/:name", requireAccess, ownerOnly, (req, res) => { const n = require("path").basename(String(req.params.name || "")); if (!/^AMBAR-Month-End-[\w-]+\.pdf$/.test(n)) return res.status(404).end(); res.download(require("path").join(MONTH_PDF_DIR, n), n, e => { if (e && !res.headersSent) res.status(404).end(); }); });
+async function monthRun(by, chatId) {
   const b = await zeroMakeBackup(by, "before MONTH END Start from ZERO");   // 1) backup — stops everything if it fails
   let sheetNote = "";
   try { const a = await reportsModule.wsArchiveSheet(); sheetNote = a.connected ? ` The Google Sheet kept ${a.archived} month tab(s) as "Archive …" tabs.` : ""; }   // 2) sheet archive — stops everything if the sheet is connected but fails
   catch (e) { throw new Error("The Google Sheet backup failed: " + e.message); }
-  const r = await reportsModule.monthClose(by), w = await workshopModule.monthWipe(), m = await materialModule.monthWipe();   // 3) clear only the finished month
+  let pdf; try { pdf = await makeMonthPdf(by, chatId); } catch (e) { throw new Error("The month end PDF could not be made: " + e.message); }   // 3) the PDF of the finishing month — stops everything if it fails
+  const r = await reportsModule.monthClose(by), w = await workshopModule.monthWipe(), m = await materialModule.monthWipe();   // 4) clear only the finished month
   try { sheets.log("MONTH END · START FROM ZERO", `backup ${b.id}; ${r.sold} sold, ${r.log} movement(s), ${w.sent} sent line(s) cleared`, by); } catch {}
-  return { ok: true, backupId: b.id, message: `✅ New month started. A backup was saved first (${b.id}).${sheetNote}\nCarried to the new month: ${r.carried.stock} in-stock product(s), ${r.carried.workflow} in-progress product(s), ${r.carried.materials} material balance(s) (first movement = "Opening balance").\nCleared: ${r.sold} sold product(s), ${r.log} material movement(s), ${r.cuts} cut request(s), ${w.sent} Workshop sent line(s), ${m.editRequests} decided material edit request(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
+  return { ok: true, backupId: b.id, pdf: pdf.name, message: `✅ New month started. 📄 Month report ${pdf.name} ${pdf.sent ? "was sent to your Telegram chat with the bot" : "is saved (Telegram send failed: open the AMBAR bot chat and press Start)"}. A backup was saved first (${b.id}).${sheetNote}\nCarried to the new month: ${r.carried.stock} in-stock product(s), ${r.carried.workflow} in-progress product(s), ${r.carried.materials} material balance(s) (first movement = "Opening balance").\nCleared: ${r.sold} sold product(s), ${r.log} material movement(s), ${r.cuts} cut request(s), ${w.sent} Workshop sent line(s), ${m.editRequests} decided material edit request(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
 }
 app.get("/api/month/preview", requireAccess, ownerOnly, (req, res) => res.json({ ok: true, ...reportsModule.monthPreview(), sent: workshopModule.monthPreview().sent }));
 app.post("/api/month/close", requireAccess, ownerOnly, async (req, res) => {
-  try { if (req.body?.confirm !== "MONTH") return res.json({ ok: false, error: "Not confirmed." }); res.json(await monthRun(req.actor?.name || "Owner")); }
+  try { if (req.body?.confirm !== "MONTH") return res.json({ ok: false, error: "Not confirmed." }); res.json(await monthRun(req.actor?.name || "Owner", req.actor?.telegramId)); }
   catch (e) { res.json({ ok: false, error: e.message + " — nothing was cleared." }); }
 });
 app.use("/api/zero", requireAccess, primaryOnly); // v192: admin settings
