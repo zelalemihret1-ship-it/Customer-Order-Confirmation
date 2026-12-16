@@ -584,14 +584,14 @@ refresh();
     var sh=document.getElementById("sheet"),ov=document.getElementById("ov");
     sh.innerHTML='<div class="hd"><b>⚙️ Settings</b><button class="x" type="button">✕</button></div>'+
      '<div style="border:1.5px solid #e6c9c6;border-radius:16px;padding:14px 15px;background:#fffafa;margin-top:6px">'+
-     '<div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Start from ZERO</div>'+
-     '<div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). Only the finished month is cleared: sold products, material movements, decided requests and the Workshop sent list. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>'+
-     '<button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Start new month from ZERO</button></div>';
+     '<div style="font-weight:900;font-size:15px;color:#7a1410">🗓 Month end · Balance and start a new month</div>'+
+     '<div style="font-size:13px;line-height:1.55;color:#444;margin:6px 0 10px">Use it <b>once a month</b>, after the month is balanced. A backup is saved first. The stock, the products in progress and every material quantity <b>move to the new month</b> (each material starts with an “Opening balance” line). The <b>sold products are NOT removed</b>: they stay in Sold under a button with the old month’s name. Only the material movements, decided requests and the Workshop sent list of the finished month are cleared. Customer Order Confirmation, Customer ID, First Greeting, Customer Rating and Weekly Story are never touched.</div>'+
+     '<button id="mEndBtn" type="button" style="width:100%;border:0;border-radius:12px;padding:13px;background:#7a1410;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🗓 Balance & start new month</button></div>';
     ov.classList.add("on");
     var btn=document.getElementById("mEndBtn");
     btn.addEventListener("click",async function(){
       var pv=await j("/api/month/preview");if(!pv.ok){say(pv.error||"Could not read the month.");return;}
-      ask("MONTH END · START FROM ZERO?\n\nA backup is saved first.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s).\nCLEARED: "+pv.sold+" sold product(s), "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
+      ask("MONTH END · BALANCE AND START A NEW MONTH?\n\nA backup is saved first and the Month report PDF is made.\n\nMOVES to the new month: "+pv.stock+" in-stock product(s), "+pv.workflow+" in progress, "+pv.materials+" material balance(s) (each starts with an Opening balance).\nKEPT: "+pv.sold+" sold product(s) — they stay in Sold under a button with the old month's name.\nCLEARED: "+pv.movements+" material movement(s), "+pv.sent+" Workshop sent line(s), decided requests.\n\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.",function(){
         ask("Are you really sure? Do this only after the month is balanced.",async function(){
           btn.disabled=true;btn.textContent="Working…";
           var d=await j("/api/month/close",{confirm:"MONTH"});
