@@ -135,7 +135,7 @@ const lbl=p=>(p.code||"—")+(p.model?"-"+p.model:"");
 const money=n=>n>0?esc(n)+" Birr":"";
 const typeBd=g=>'<span class="bd '+G[g].cls+'">'+G[g].ico+' '+G[g].short+'</span>';
 const soldBd=p=>p.soldOut?'<span class="bd sd">🛋 Sold out</span>'+(p.noType?'<span class="bd mk">⚠️ Delivery not chosen</span>':''):'';
-const stageBd=p=>p.stage==="making"?'<span class="bd mk">🛠 In workshop</span>':p.stage==="sent"?'<span class="bd sn">🚚 On the way</span>':p.stage==="delivered"?'<span class="bd rd">✅ Delivered</span>':'<span class="bd rd">📦 Ready</span>';
+const stageBd=p=>p.stage==="making"?'<span class="bd mk">🛠 In workshop</span>':p.stage==="sent"?(p.startedAt?'<span class="bd sn">🚚 Started '+esc(String(p.startedAt).slice(11))+'</span>':'<span class="bd sn">🚚 On the way</span>'):p.stage==="delivered"?'<span class="bd rd">✅ Delivered</span>':'<span class="bd rd">📦 Ready</span>';
 const match=p=>{if(!Q)return true;const c=p.customer||{};return [p.code,p.model,p.ptype,p.desc,p.orderId,c.name,c.phone,c.id].join(" ").toLowerCase().includes(Q);};
 const find=id=>(S.items.find(x=>x.id===id))||(S.delivered.find(x=>x.id===id));
 
@@ -144,7 +144,7 @@ function card(p){
   const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
   let a="";
   if(p.stage==="delivered"){a="";}
-  else if(p.stage==="sent"){if(CAN.send!==false)a='<button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button><button class="btn sm sec" data-send="'+esc(p.id)+'" type="button">↻ Send again</button>';}
+  else if(p.stage==="sent"){if(CAN.send!==false)a=(p.startedAt?'':'<button class="btn sm" data-st="'+esc(p.id)+'" type="button">▶️ Start</button>')+'<button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button><button class="btn sm sec" data-send="'+esc(p.id)+'" type="button">↻ Send again</button>';}
   else if(p.stage==="making"){if(CAN.change!==false)a='<button class="btn sm sec" data-ty="'+esc(p.id)+'" type="button">⇄ Change delivery type</button>';}
   else if(own){a=(CAN.change!==false?'<button class="btn sm" data-ty="'+esc(p.id)+'" type="button">⇄ Change type</button>':'')+(CAN.send!==false?'<button class="btn sm gold" data-own="'+esc(p.id)+'" type="button">✅ Delivered</button>':'');}
   else{a=(CAN.send!==false?'<button class="btn sm" data-send="'+esc(p.id)+'" type="button">🚚 Send to delivery</button>':'')+(CAN.change!==false?'<button class="btn sm sec" data-ty="'+esc(p.id)+'" type="button">⇄ Type</button>':'');}
@@ -225,7 +225,7 @@ function detailSheet(p){
   const cu=p.customer||{},r=(k,v)=>v?'<div class="dr"><span>'+k+'</span><b>'+v+'</b></div>':'';
   const loc=cu.location?esc(cu.location)+' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(cu.location)+'" target="_blank" rel="noopener">🗺 Map</a>':'';
   const CAN=S.can||{},own=p.group==="own";let a="";
-  if(p.stage==="sent"&&CAN.send!==false)a='<button class="btn gold" id="dtDn" type="button">✅ Delivered</button>';
+  if(p.stage==="sent"&&CAN.send!==false)a=(p.startedAt?'':'<button class="btn" id="dtSt" type="button">▶️ Start</button>')+'<button class="btn gold" id="dtDn" type="button">✅ Delivered</button>';
   else if(p.stage==="ready"&&CAN.send!==false)a=own?'<button class="btn gold" id="dtOwn" type="button">✅ Delivered</button>':'<button class="btn" id="dtSend" type="button">🚚 Send to delivery</button>';
   if((p.stage==="ready"||p.stage==="making")&&CAN.change!==false)a+='<button class="btn sec" id="dtTy" type="button">⇄ Change delivery type</button>';
   open('<div class="hd"><b>'+esc(lbl(p))+'</b><button class="x" type="button">✕</button></div>'+
@@ -237,6 +237,7 @@ function detailSheet(p){
     '<div class="dsec">DELIVERY</div>'+r("Delivery type",esc(G[p.group].ico+" "+G[p.group].name))+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Departure time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Arrival time (ETA)",p.whenArrive?esc(fmt12(p.whenArrive)):"")+r("Pickup point",esc(p.whenFrom))+r("Drop-off destination",esc(p.whenTo))+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+
     (a?'<div class="btns" style="flex-direction:column">'+a+'</div>':''));
   if($("dtSend"))$("dtSend").onclick=()=>sendSheet(p);
+  if($("dtSt"))$("dtSt").onclick=async()=>{if(BUSY)return;BUSY=true;$("dtSt").disabled=true;const d=await api("/api/driver/start",{id:p.id});BUSY=false;close();await after(d);};
   if($("dtDn"))$("dtDn").onclick=()=>confirmDone(p,false);
   if($("dtOwn"))$("dtOwn").onclick=()=>confirmDone(p,true);
   if($("dtTy"))$("dtTy").onclick=()=>typeSheet(p);
@@ -281,9 +282,10 @@ function sendSheet(p){
    '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="drTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
    '<button type="button" class="opt" id="drArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="drArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="drArr" value="'+esc(p.whenArrive||"")+'">'+
    '<label>📍 Pickup point (origin)</label><input type="text" id="drFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(p.whenFrom||"AMBAR Furniture")+'">'+
-   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+GEO.html("drG",p.whenLat!=null?{lat:p.whenLat,lng:p.whenLng}:p.geoGuess,p.whenTo||cu.location||"")+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" style="flex:1" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button" style="flex:1">💾 Save date &amp; time only</button></div>');
+  const geo=GEO.wire("drG",p.whenLat!=null?{lat:p.whenLat,lng:p.whenLng}:p.geoGuess);
   let dd=dDef(p);
   const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
   $("drDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});$("drHead").onclick=()=>$("drDateBtn").click();
@@ -296,7 +298,8 @@ function sendSheet(p){
     if(!dd)return{err:"Choose the delivery date first."};if(!tt)return{err:"Choose the departure time."};if(!ar)return{err:"Choose the arrival time (ETA)."};
     if(ar<=tt)return{err:"The arrival time must be later than the departure time."};
     if(!fr)return{err:"Write the pickup point (origin)."};if(!to)return{err:"Write the drop-off destination."};
-    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to};};
+    const g=geo.get();if(g.err)return{err:g.err};
+    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to,lat:g.lat!=null?g.lat:null,lng:g.lng!=null?g.lng:null};};
   $("drSave").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,...w});BUSY=false;close();after(d);};
   $("drGo").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";
     const d=await api("/api/driver/send",{id:p.id,note:$("drNote").value.trim(),...w});BUSY=false;close();after(d);};
@@ -316,7 +319,8 @@ document.addEventListener("click",e=>{
   const tb=e.target.closest("[data-tab]");if(tb){TAB=tb.dataset.tab;render();return;}
   const b=e.target.closest("button");
   if(b){
-    const id=b.dataset.send||b.dataset.ty||b.dataset.dn||b.dataset.own;if(!id)return;const p=find(id);if(!p)return;
+    const id=b.dataset.send||b.dataset.ty||b.dataset.dn||b.dataset.own||b.dataset.st;if(!id)return;const p=find(id);if(!p)return;
+    if(b.dataset.st){if(BUSY)return;BUSY=true;b.disabled=true;api("/api/driver/start",{id:p.id}).then(async d=>{BUSY=false;await after(d);});return;}
     if(b.dataset.send)sendSheet(p);else if(b.dataset.ty)typeSheet(p);else if(b.dataset.dn)confirmDone(p,false);else confirmDone(p,true);return;}
   const c=e.target.closest(".pc[data-id]");if(c){const p=find(c.dataset.id);if(p)detailSheet(p);}
 });
@@ -327,5 +331,6 @@ refresh();
 <script src="/app.js?v=255"></script>
 <script src="/emoji.js?v=197" defer></script>
 <script src="/phone.js?v=2"></script>
+<script src="/geo.js?v=365"></script>
 </body>
 </html>
