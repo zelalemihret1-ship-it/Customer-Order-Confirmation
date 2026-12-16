@@ -1110,7 +1110,7 @@ $("pdfTg").onclick=async()=>{
         btn.disabled=true;
         var d=await j("/api/month/close",{confirm:"MONTH"});
         btn.disabled=false;
-        say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+        say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},4000);
       });
     });
   });
