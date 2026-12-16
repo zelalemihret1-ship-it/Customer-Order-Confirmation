@@ -1,6 +1,7 @@
 // v355 — MONTH END PDF: sold-out models by % (a section for every product type, e.g. Shoe Shelf) and material use by % (every material in its own block).
 // Built from the month's data JUST BEFORE Month end clears it. Pure function: buildMonthReport(data) → Promise<Buffer>. Uses pdfkit (built-in Helvetica).
 const PDFDocument = require("pdfkit");
+const DA = require("./deliveryanalysis");
 
 const INK = "#14231e", MUTED = "#6b7680", BRAND = "#0f3d30", BRAND2 = "#17604b", LINE = "#e0e5ea", GOLD = "#e0b22e", TRACK = "#eef0f3";
 // Helvetica only knows Latin letters: anything else (e.g. Amharic) is shown as "?" instead of garbage
@@ -103,6 +104,20 @@ function buildMonthReport(data) {
         doc.moveDown(0.4);
       }
     }
+
+    // ── v366: delivery analysis (deliveries of the month: by type, by driver, time on the road) ──
+    { const now0 = now.d || "", monthStart = now0 ? now0.slice(0, 7) + "/01" : "", from0 = A.from && monthStart && A.from < monthStart ? A.from : (monthStart || A.from), D = DA.analyseDelivery(DA.inRange(data.deliveries || [], from0 || "9999", now0 || A.to || "0000"));
+      doc.addPage(); h1("Delivery analysis", "Deliveries marked delivered from " + (from0 || "-") + " to " + (now0 || "-") + " (Ethiopian dates)");
+      const ky = doc.y, kw = (W - 24) / 4 + 8; kpi(L, ky, "Delivered", D.total); kpi(L + kw, ky, "By Ambar delivery", D.ambar); kpi(L + 2 * kw, ky, "Own / pick up", D.own); kpi(L + 3 * kw, ky, "With a Start time", D.started); doc.y = ky + 70;
+      if (!D.total) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No product was delivered in this month.", L, doc.y);
+      else {
+        h2("Delivered by delivery type"); D.byType.forEach(x => row(x.name, x.n + " pcs", x.pct, { bold: true }));
+        doc.moveDown(0.6); h2("Delivered by driver"); if (!D.byDriver.length) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No driver deliveries.", L, doc.y); D.byDriver.forEach(x => row(x.name, x.n + " pcs", x.pct, { color: GOLD }));
+        doc.moveDown(0.8); h2("Time (Start to Delivered)");
+        if (!D.started) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No delivery has a Start time yet - the driver presses Start when he leaves.", L, doc.y);
+        else { doc.fillColor(INK).font("Helvetica").fontSize(10.5).text("Average time on the road: " + DA.fmtMin(D.avgRoad) + "   -   fastest " + DA.fmtMin(D.fastest) + "   -   slowest " + DA.fmtMin(D.slowest), L, doc.y, { width: W }); doc.moveDown(0.3);
+          doc.text("Average wait before the driver left (sent to Start): " + DA.fmtMin(D.avgWait) + "   -   sent to delivered: " + DA.fmtMin(D.avgTotal), L, doc.y, { width: W }); }
+      } }
 
     // footer on every page
     const range = doc.bufferedPageRange();
