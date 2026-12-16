@@ -596,7 +596,7 @@ refresh();
           btn.disabled=true;btn.textContent="Working…";
           var d=await j("/api/month/close",{confirm:"MONTH"});
           btn.disabled=false;btn.textContent="🗓 Start new month from ZERO";
-          say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},600);
+          say(d.message||d.error||"Done");if(d.ok)setTimeout(function(){location.reload();},4000);
         });
       });
     });
