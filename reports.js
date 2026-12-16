@@ -520,7 +520,7 @@ function register(app, ctx) {
   }
   // ---ASYNC (photos)---
   // v363: every model shows its STANDARD photo(s) (from the Standard products list) first, then any DIFFERENT photo of the sold pieces (the same picture is shown once).
-  let catalogSource = null; const hashOf = new Map();
+  let catalogSource = null, deliverySource = null; const hashOf = new Map();
   const photoHash = async id => { if (hashOf.has(id)) return hashOf.get(id); let h = ""; try { const b = await photoBuf(id); if (b && b.length) h = require("crypto").createHash("md5").update(b).digest("hex"); } catch {} hashOf.set(id, h); return h; };
   async function weeklyFull(startArg, modeArg) {
     const A = weeklyAnalysis(startArg, modeArg);
@@ -534,6 +534,7 @@ function register(app, ctx) {
       }
       m.photos = out.slice(0, 6); m.morePhotos = Math.max(0, out.length - 6); m.photo = (m.photos[0] || {}).id || ""; delete m.pieceIds;
     }
+    try { const DA = require("./deliveryanalysis"); A.delivery = DA.analyseDelivery(DA.inRange(deliverySource ? deliverySource() || [] : [], A.week.start, A.week.end)); } catch { A.delivery = null; } // v366
     return A;
   }
   // the same analysis as a PDF with the model photos (made on the server with pdfkit); ?mode=month for a month
@@ -599,7 +600,7 @@ function register(app, ctx) {
     const st = stamp(req);
     if (b.d) { if (!dateOk(b.d)) return fail(res, "The sold date must look like 2019/03/25 (year/month/day, Ethiopian)."); st.d = b.d; }
     if (b.t) { if (!timeOk(b.t)) return fail(res, "The sold time must look like 14:30 (24-hour Addis Ababa clock)."); st.t = hhmm(b.t); }
-    p.status = "sold"; p.sold = { ...st, salesName: seller, salesInfo: seller, note: clip(b.note, 300) };
+    delete p.monthClosed; p.status = "sold"; p.sold = { ...st, salesName: seller, salesInfo: seller, note: clip(b.note, 300) };
     const sty = soldTypeIn(b.soldType); if (sty) p.sold.type = sty; // empty = automatic (S.TODAY on the sale day, SOLD afterwards)
     hist(p, "Sold", req, sty ? { soldType: sty } : {});
     audit("Report: product sold", `${p.code} ${p.sold.d} ${p.sold.t}`, req.actor);
@@ -850,7 +851,7 @@ function register(app, ctx) {
   // The Reports record is the source of truth; the Workshop job only adds the active production stage.
   const inProgress = () => db.products
     .filter(p => p.status === "workflow")
-    .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", priority: p.priority || "LOW", orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", workshopStage: p.workshopStage || "", jobId: p.jobId || "", started: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", photo: p.photo || "" }))
+    .map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", priority: p.priority || "LOW", orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", workshopStage: p.workshopStage || "", jobId: p.jobId || "", started: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", photo: p.photo || "" }))
     .sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.priority] ?? 2) - ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[b.priority] ?? 2));
   function wsSetStage(id, stage, byName, jobId) {
     const p = findP(id); if (!p || p.status !== "workflow") return false;
@@ -924,7 +925,7 @@ function register(app, ctx) {
     if (p.status === "sold") return { ok: true, already: true, code: p.code };
     if (p.status !== "stock") return { ok: false, error: "Only an IN STOCK product can be marked Sold Out." };
     const req = wsReq(byName), n = nowEth(), seller = clip(byName, 80) || "Workshop";
-    p.status = "sold"; p.sold = { d: n.d, t: n.t, salesName: seller, salesInfo: customer ? clip(customer, 120) : seller, note: customer ? "Sold to " + clip(customer, 120) + " (sent from Customer ID → Send to workshop)" : "Marked Sold Out from the Telegram stock group" };
+    delete p.monthClosed; p.status = "sold"; p.sold = { d: n.d, t: n.t, salesName: seller, salesInfo: customer ? clip(customer, 120) : seller, note: customer ? "Sold to " + clip(customer, 120) + " (sent from Customer ID → Send to workshop)" : "Marked Sold Out from the Telegram stock group" };
     hist(p, customer ? "Sold Out → " + clip(customer, 120) : "Sold Out (Telegram stock button)", req); persist(); scheduleBackup();
     audit("Report: product sold", `${p.code} ${p.sold.d} ${p.sold.t}`, req.actor);
     return { ok: true, code: p.code };
@@ -1001,7 +1002,7 @@ function register(app, ctx) {
   // v187: one product list for the Products page and the Workshop page — Workshop (workflow) · Stock · Sold, each with ALL its info
   const wsProductsAll = () => db.products
     .filter(p => p.status === "workflow" || p.status === "stock" || p.status === "sold")
-    .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", category: p.category || "", capacity: p.capacity || "", material: p.material || "", location: p.location || "", note: p.note || "", priority: p.priority || "", custom: !!p.custom, color: p.color || "", wsSaved: !!p.wsSaved || !!p.custom || JSON.stringify(p.history || []).includes("sent to the workshop"), orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", salesName: p.salesName || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", status: p.status, stage: p.workshopStage || "", added: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", finished: p.finished ? [p.finished.d, p.finished.t].filter(Boolean).join(" ") : "", sold: p.sold ? { at: [p.sold.d, p.sold.t].filter(Boolean).join(" "), by: p.sold.salesName || "", info: p.sold.salesInfo || "" } : null }))
+    .map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", category: p.category || "", capacity: p.capacity || "", material: p.material || "", location: p.location || "", note: p.note || "", priority: p.priority || "", custom: !!p.custom, color: p.color || "", wsSaved: !!p.wsSaved || !!p.custom || JSON.stringify(p.history || []).includes("sent to the workshop"), orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", salesName: p.salesName || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", status: p.status, stage: p.workshopStage || "", added: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", finished: p.finished ? [p.finished.d, p.finished.t].filter(Boolean).join(" ") : "", sold: p.sold ? { at: [p.sold.d, p.sold.t].filter(Boolean).join(" "), by: p.sold.salesName || "", info: p.sold.salesInfo || "" } : null }))
     .slice(0, 1500);
   // v187: advance a product one step: Workshop → Stock → Sold Out → (♻️ restock) Stock
   function wsAdvance(id, byName, customer) {
@@ -1158,13 +1159,13 @@ function register(app, ctx) {
   // v171: readymade products a customer can buy (In Stock, or already marked Sold Out) — used by Driver dispatch
   const wsStockProducts = () => db.products
     .filter(p => (p.status === "stock" || p.status === "sold") && !/CUS|ORD/i.test(String(p.orderType || "")))
-    .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", photo: p.photo || "", status: p.status }))
+    .map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", photo: p.photo || "", status: p.status }))
     .sort((a, b) => (a.status === b.status ? 0 : a.status === "stock" ? -1 : 1))
     .slice(0, 400);
   // v176: every readymade / order product that is In Stock (or Sold Out) with ALL its info — used by Home → Stock view and the Workshop page
   const wsStockView = () => db.products
     .filter(p => p.status === "stock" || p.status === "sold")
-    .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", category: p.category || "", capacity: p.capacity || "", material: p.material || "", location: p.location || "", note: p.note || "", priority: p.priority || "", custom: !!p.custom, color: p.color || "", wsSaved: !!p.wsSaved || !!p.custom || JSON.stringify(p.history || []).includes("sent to the workshop"), orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", salesName: p.salesName || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", status: p.status, added: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", finished: p.finished ? [p.finished.d, p.finished.t].filter(Boolean).join(" ") : "" }))
+    .map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", category: p.category || "", capacity: p.capacity || "", material: p.material || "", location: p.location || "", note: p.note || "", priority: p.priority || "", custom: !!p.custom, color: p.color || "", wsSaved: !!p.wsSaved || !!p.custom || JSON.stringify(p.history || []).includes("sent to the workshop"), orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", salesName: p.salesName || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", status: p.status, added: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "", finished: p.finished ? [p.finished.d, p.finished.t].filter(Boolean).join(" ") : "" }))
     .sort((a, b) => ((/shoe\s*shelf/i.test(a.ptype) || a.category === "SHOE SHELF") ? 0 : 1) - ((/shoe\s*shelf/i.test(b.ptype) || b.category === "SHOE SHELF") ? 0 : 1))
     .slice(0, 1000);
   const wsMaterials = () => ({ materials: orderedMaterials().map(m => ({ id: m.id, name: m.name, type: m.type || "", unit: m.unit || "", group: m.group || "MATERIAL", qty: m.qty, min: m.min || 0 })), groups: groupsOrdered() });
@@ -1175,28 +1176,30 @@ function register(app, ctx) {
     return { ok: !!out.ok, error: out.error || "", message: out.message || "" };
   }
   // v174: every Reports product, read-only, for the Workshop "Records" tab (where products are edited / deleted)
-  const wsRecords = () => db.products.slice(0, 800).map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", priority: p.priority || "LOW", orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", status: p.status, salesName: p.salesName || "", note: p.note || "", sno: p.sno || "", category: p.category || "", capacity: p.capacity || "", location: p.location || "", deliveryDate: p.deliveryDate || "", changes: p.changes || "", photo: p.photo || "", stage: p.workshopStage || "", jobId: p.jobId || "", started: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "" }));
+  const wsRecords = () => db.products.slice(0, 800).map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", priority: p.priority || "LOW", orderType: p.orderType || "READYMADE", orderRef: p.orderRef || "", status: p.status, salesName: p.salesName || "", note: p.note || "", sno: p.sno || "", category: p.category || "", capacity: p.capacity || "", location: p.location || "", deliveryDate: p.deliveryDate || "", changes: p.changes || "", photo: p.photo || "", stage: p.workshopStage || "", jobId: p.jobId || "", started: p.added ? [p.added.d, p.added.t].filter(Boolean).join(" ") : "" }));
   const wsStatus = id => { const p = findP(id); return p ? { code: p.code, status: p.status } : null; };
   // v173: data for the monthly PDF report (read only). The Workshop module filters it by month.
   const wsReportData = () => ({
-    products: db.products.map(p => ({ id: p.id, code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", orderType: p.orderType || "", orderRef: p.orderRef || "", priority: p.priority || "", status: p.status, workshopStage: p.workshopStage || "", salesName: p.salesName || "", location: p.location || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", added: p.added || null, finished: p.finished || null, sold: p.sold || null })),
+    products: db.products.map(p => ({ id: p.id, monthClosed: p.monthClosed || "", code: p.code || "", model: p.model || "", desc: p.desc || "", ptype: p.ptype || "", handle: p.handle || "", orderType: p.orderType || "", orderRef: p.orderRef || "", priority: p.priority || "", status: p.status, workshopStage: p.workshopStage || "", salesName: p.salesName || "", location: p.location || "", deliveryDate: p.deliveryDate || "", photo: p.photo || "", added: p.added || null, finished: p.finished || null, sold: p.sold || null })),
     materials: orderedMaterials().map(m => ({ id: m.id, name: m.name, type: m.type || "", unit: m.unit || "", group: m.group || "MATERIAL", qty: m.qty, min: m.min || 0 })),
     log: db.log.map(l => ({ d: l.d || "", t: l.t || "", material: l.material || "", mtype: l.mtype || "", unit: l.unit || "", type: l.type || "", qty: l.qty, balance: l.balance, note: l.note || "", by: l.by || "" }))
   });
   // v173 START FROM 0 (Workshop settings): keeps standard products (workshop), Workflow products, In-stock products and ALL materials with their stock.
   // Removes only the finished movements: Sold products, the material movement log and decided cut requests. Never throws; returns what was removed.
-  async function wsResetKeep(byName, upto) { // upto = Ethiopian month "2019/03": only movements up to that month are removed (used after the automatic monthly report)
+  async function wsResetKeep(byName, upto, opts) { // upto = Ethiopian month "2019/03": only movements up to that month are removed (used after the automatic monthly report)
     const old = d => !upto || String(d || "").slice(0, 7) <= upto;
     const sold = db.products.filter(p => p.status === "sold" && old(p.sold && p.sold.d)), logOld = db.log.filter(l => old(l.d)), cutOld = db.materialCutRequests.filter(x => x.status !== "pending" && old((x.decidedAt && x.decidedAt.d) || (x.created && x.created.d) || ""));
     const soldSet = new Set(sold), logSet = new Set(logOld), cutSet = new Set(cutOld);
-    db.products = db.products.filter(p => !soldSet.has(p)); db.wfLedger = null; // v322: new month → the Workflow ledger starts again
+    const keepSold = !!(opts && opts.keepSold), fresh = sold.filter(p => !p.monthClosed); // v366: Month end KEEPS the sold products (they stay under their month button); they are only marked as reported
+    if (keepSold) { const mk = String(nowEth().d || "").slice(0, 7); fresh.forEach(p => { p.monthClosed = mk; }); } else db.products = db.products.filter(p => !soldSet.has(p));
+    db.wfLedger = null; // v322: new month → the Workflow ledger starts again
     db.log = db.log.filter(l => !logSet.has(l));
     db.materialCutRequests = db.materialCutRequests.filter(x => !cutSet.has(x));
     db.materialAddRequests = db.materialAddRequests.filter(x => x.status === "pending" || !old((x.decidedAt && x.decidedAt.d) || (x.created && x.created.d) || ""));
     persist(); scheduleBackup(1500);
-    sold.forEach(p => dropPhoto(p.photo).catch(() => {}));
-    audit("Report: START FROM 0 (workshop settings)", `${sold.length} sold, ${logOld.length} material movement(s), ${cutOld.length} cut request(s) cleared`, { name: clip(byName, 60) || "Main admin" });
-    return { sold: sold.length, log: logOld.length, cuts: cutOld.length };
+    if (!keepSold) sold.forEach(p => dropPhoto(p.photo).catch(() => {}));
+    audit("Report: START FROM 0 (workshop settings)", `${keepSold ? fresh.length + " sold kept (marked as reported)" : sold.length + " sold cleared"}, ${logOld.length} material movement(s), ${cutOld.length} cut request(s) cleared`, { name: clip(byName, 60) || "Main admin" });
+    return { sold: keepSold ? fresh.length : sold.length, kept: keepSold, log: logOld.length, cuts: cutOld.length };
   }
   // The same Google-Sheet safety step as the Reports "Start from ZERO": save, then keep the old month tabs as "Archive …" tabs. Throws if the sheet is connected but fails.
   async function wsArchiveSheet() {
@@ -1210,12 +1213,12 @@ function register(app, ctx) {
   // v192 MONTH END · START FROM ZERO (monthly): the balances move to the next month, only the finished month's records are cleared.
   // KEPT: Standard products, Workflow products, In-stock products, ALL materials with their quantity, Product-ID counters.
   // CLEARED: Sold products, the material movement log, decided cut / add requests. Every material then gets an \"Opening balance\" line (its quantity) as the first movement of the new month.
-  const monthPreview = () => ({ workflow: db.products.filter(p => p.status === "workflow").length, stock: db.products.filter(p => p.status === "stock").length, sold: db.products.filter(p => p.status === "sold").length, materials: db.materials.length, movements: db.log.length });
+  const monthPreview = () => ({ workflow: db.products.filter(p => p.status === "workflow").length, stock: db.products.filter(p => p.status === "stock").length, sold: db.products.filter(p => p.status === "sold" && !p.monthClosed).length, materials: db.materials.length, movements: db.log.length });
   async function monthClose(byName) {
-    const by = clip(byName, 60) || "Main admin", before = monthPreview(), r = await wsResetKeep(by);
+    const by = clip(byName, 60) || "Main admin", before = monthPreview(), r = await wsResetKeep(by, undefined, { keepSold: true });
     for (const m of db.materials) addLog({ actor: { name: by } }, m, "new", m.qty, m.qty, "Opening balance — carried over from the previous month");
     await persist(); try { scheduleBackup(1500); } catch {}
-    audit("Reports: MONTH END · START FROM ZERO", `${r.sold} sold product(s), ${r.log} movement(s), ${r.cuts} cut request(s) cleared; ${before.stock} in stock, ${before.workflow} in progress and ${before.materials} material balance(s) carried to the new month`, { name: by });
+    audit("Reports: MONTH END · START FROM ZERO", `${r.sold} sold product(s) KEPT under their month button, ${r.log} movement(s), ${r.cuts} cut request(s) cleared; ${before.stock} in stock, ${before.workflow} in progress and ${before.materials} material balance(s) carried to the new month`, { name: by });
     return { ...r, carried: { stock: before.stock, workflow: before.workflow, materials: before.materials } };
   }
   // v191 START FROM ZERO / backup (Reports data): products (workshop · stock · sold), materials, movement log, cut/add requests and the Product-ID counters.
@@ -1235,6 +1238,6 @@ function register(app, ctx) {
     await persist(); try { scheduleBackup(1500); } catch {}
     return true;
   }
-  return { setCatalogSource(fn) { catalogSource = typeof fn === "function" ? fn : null; }, prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsCutHistory, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsAssignOrder, wsLinkOrder, wsUnlinkOrder, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
+  return { setCatalogSource(fn) { catalogSource = typeof fn === "function" ? fn : null; }, setDeliverySource(fn) { deliverySource = typeof fn === "function" ? fn : null; }, prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsCutHistory, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsAssignOrder, wsLinkOrder, wsUnlinkOrder, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
 }
 module.exports = { register };
