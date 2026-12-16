@@ -1,3 +1,42 @@
+## v362 — 📄 Weekly analysis as a PDF (with the model photos)
+- **Reports → 📈 Weekly → 📄 PDF** (or the Make PDF menu on that tab) builds the week's analysis as an A4 PDF on the server: page 1 = totals, sold-by-day strip and sold-out share by product type; **a page for every product type** with each **model's photo, name, Product IDs, pieces and %**, and the material of the sold pieces by %; last page = **material cut by %** per group and unit. Then Download / Open / send to your Telegram chat with the bot (same window as the other PDFs).
+- Uses `pdfkit` (already installed for the Month end PDF). Letters that are not Latin (e.g. Amharic) show as "?" in the PDF.
+- Files: `weeklyreport.js` (new), `reports.js` (`GET /api/reports/weekly.pdf?start=`), `public/reports.html`.
+
+## v361 — 📈 Weekly analysis (sold models + material cut %) · Sold lists sit by product type
+- **Reports → 📈 Weekly** (new tab): pick a week (Monday → Sunday, Ethiopian dates; ◀ ▶ or the list; the list shows how many were sold in each week).
+  - **Sold out by product type**: every type (Shoe Shelf, Console Table …) has its own block — pieces and **% of the week**, change against the week before, then every **model with its photo, Product IDs, pieces and % of that type**, and the **material of the sold pieces by %**.
+  - A small day strip shows how many were sold on each day of the week.
+  - **Material cut by %**: every group and unit in its own block (units are never added together) — each material's share of the week's cuts, quantity cut, number of cuts and the balance now. Reverted cuts are not counted.
+  - The PDF button on this tab exports the same numbers as two tables (photos are only in the app).
+- **Sold lists by type**: Reports → Stock → 💰 Sold (was grouped by category) and Products → 🔴 Sold (was one flat list) now sit under their own product type, biggest type first, with the count beside each type. The other tabs are unchanged.
+- Month end still clears the earlier months, so a week that began last month shows only this month's part.
+- Files: `reports.js` (`GET /api/reports/weekly?start=YYYY/MM/DD`), `public/reports.html`, `public/products.html`.
+
+## v360 — 💳 Payments: type the money received → the remaining balance is set for you
+- Instead of typing the remaining balance, type the **money received** and press **➕ Add payment**: it is taken off the remaining balance and the new remaining is saved. The last payments are listed on the card.
+- More than the remaining is refused. When nothing is left the app asks if you want to record **Paid in full**.
+- Readymade products with no balance yet ask for the **total price** once; after that only the money received.
+- Files: `server.js`, `public/payments.html`.
+
+## v359 — 💳 Payments also covers readymade products
+- Readymade products that are **Sold out and Delivered** (and not part of an order) now appear in 💳 Payments under "🛋 Readymade products", with the customer it was sold to and the delivery date.
+- Same two actions as orders: **✍ type the remaining balance** (saved per product, in `data/ready-payments.json`) or **💰 Paid in full** (posts the same notice to the Paid in full topic and leaves the list).
+- Readymade products have no price in the app, so the balance shows "—" until you type it.
+- Files: `server.js`, `driver.js`, `public/payments.html`.
+
+## v358 — 💳 Payments section: delivered orders not paid in full
+- New icon 💳 (Home and Orders, beside ⏰) → `/payments.html`: every **delivered** order that is **not paid in full**, with total, advance and remaining.
+- **💰 Paid in full** records the order as paid in full (same notice to the Paid in full topic as the bot button; nothing is sent to the customer or workshop).
+- **✍ Remaining balance**: type the balance left to follow up; it is saved on the order and also shown on Due soon.
+- Files: `server.js`, `public/payments.html` (new), `public/home.html`, `public/orderview.html`, `public/due.html`.
+
+## v357 — Edit keeps the decision · no link for closed / sold / workshop orders · Delivered → Paid in full
+- **Edit order card**: an edit never changes the customer's decision any more (Confirmed / Rejected stay as they are; Pending / Follow-up stay too). The customer is not asked to "answer again" when the order is already decided.
+- **🔗 Link to product** is not offered (and the server refuses) for orders that are **deal closed (paid in full)**, **sold out / delivered**, or **already sent to a workshop product**. Orders linked by this feature can still be unlinked.
+- **Due soon**: delivered orders are listed under "🚚 Delivered" with one 💰 symbol beside the date. Tapping it posts the order to the **Paid in full** group topic (from the admin's own Telegram account); if it is not paid in full the post also shows total, advance and **remaining**. It does not mark the order paid in full.
+- Files: `server.js`, `workshop.js`, `public/orderview.html`, `public/due.html`.
+
 ## v356 — Link an order to a product even when it is not confirmed
 - 🔗 Link now also works for **Pending** and **Follow-up** orders (the button and the list badge show for every order except Rejected). A **Rejected** order still cannot be linked.
 - A linked product is reserved for the order; it becomes Sold Out when delivered, as before.
