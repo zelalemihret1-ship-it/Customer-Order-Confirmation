@@ -2071,7 +2071,25 @@ async function notifyTopic(order, kind, text) {
 }
 const orderBrief = o => `<b>Order:</b> ${esc(o.orderId)}${o.product ? "\n<b>Product:</b> " + esc(o.product) : ""}\n<b>Customer:</b> ${esc(o.customerName || "customer")}`;
 const decisionTopicText = (o, lead, comment) => `${lead}\n${orderBrief(o)}${comment ? "\n<b>Comment:</b> " + esc(String(comment).slice(0, 800)) : ""}`;
-const paidTopicText = (o, by) => `💰 <b>PAID IN FULL</b>\n${orderBrief(o)}${by ? "\n<b>Recorded by:</b> " + esc(by) : ""}\n<b>Time:</b> ${esc(new Date(o.paidFullAt || Date.now()).toISOString().replace("T", " ").slice(0, 16))} UTC`;
+// v365: the 💰 Paid-in-full section uses the price info of the REAL product — an order: payment · advance · delivery fee · its real products; a sold-out product: the price typed in its delivery
+const moneyNum = v => { const n = parseFloat(String(v ?? "").replace(/,/g, "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
+const birrTxt = n => (n === null || n === undefined ? "—" : Number(n).toLocaleString("en") + " Birr");
+function priceInfoText({ total, advance, fee, remaining, paidFull }) {
+  const t = moneyNum(total), a = moneyNum(advance), f = moneyNum(fee);
+  const rem = remaining !== undefined && remaining !== null ? Number(remaining) : (t !== null && t > 0 ? Math.max(0, t - (a || 0)) : null), L = [];
+  if (t !== null && t > 0) L.push("🏷 <b>Total price:</b> " + birrTxt(t));
+  if (a !== null && a > 0) L.push("💵 <b>Advance:</b> " + birrTxt(a));
+  if (!paidFull && rem !== null) L.push("💰 <b>Remaining:</b> " + birrTxt(rem));
+  if (f !== null && f > 0) L.push("🚚 <b>Delivery fee:</b> " + birrTxt(f));
+  if (paidFull && t !== null && t > 0) L.push("✅ <b>Paid in full</b> — price " + birrTxt(t) + (f > 0 ? " + delivery fee " + birrTxt(f) : ""));
+  return L.length ? "\n" + L.join("\n") : "";
+}
+const realProductsText = o => {
+  const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p]));
+  const L = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean).slice(0, 6).map(p => "• " + esc(p.code || "") + (p.model ? "-" + esc(p.model) : "") + (p.ptype ? " · " + esc(p.ptype) : "") + (p.color ? " · " + esc(p.color) : ""));
+  return L.length ? "\n<b>Real product" + (L.length > 1 ? "s" : "") + ":</b>\n" + L.join("\n") : "";
+};
+const paidTopicText = (o, by) => `💰 <b>PAID IN FULL</b>\n${orderBrief(o)}${realProductsText(o)}${priceInfoText({ total: o.payment, advance: o.advance, fee: o.deliveryFee, paidFull: true })}${by ? "\n<b>Recorded by:</b> " + esc(by) : ""}\n<b>Time:</b> ${esc(new Date(o.paidFullAt || Date.now()).toISOString().replace("T", " ").slice(0, 16))} UTC`;
 function notifyRatingText(order, text) { // customer ratings → the assigned RATING group
   const g = groupFor(order, "rate");
   if (g) return safely("Rating group notification (own account)", async () => { // v255: from the admin's OWN Telegram account (user session), never by the bot
@@ -3324,7 +3342,7 @@ app.post("/api/orders/:id/delivered-notice", async (req, res) => { // v357: deli
     const ids = Array.isArray(o.productIds) ? o.productIds : [];
     if (!ids.length || !ids.every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold")) return res.json({ ok: false, error: "This order's product is not delivered yet." });
     const rem = orderRemaining(o), by = req.actor?.name || "Admin";
-    const text = `🚚 <b>DELIVERED</b>\n${orderBrief(o)}\n${o.paidFull ? "<b>Payment:</b> 💰 PAID IN FULL" : `<b>Payment:</b> ⏳ NOT paid in full\n<b>Total:</b> ${esc(o.payment || "—")}\n<b>Advance:</b> ${esc(o.advance || "—")}\n<b>Remaining:</b> ${rem.toLocaleString("en")} Birr`}\n<b>Sent by:</b> ${esc(by)}`;
+    const text = `🚚 <b>DELIVERED</b>\n${orderBrief(o)}${realProductsText(o)}\n${o.paidFull ? "<b>Payment:</b> 💰 PAID IN FULL" : "<b>Payment:</b> ⏳ NOT paid in full"}${priceInfoText({ total: o.payment, advance: o.advance, fee: o.deliveryFee, remaining: o.paidFull ? undefined : rem, paidFull: !!o.paidFull })}\n<b>Sent by:</b> ${esc(by)}`;
     await notifyTopic(o, "paid", text);
     if (o.paidPostError) return res.json({ ok: false, error: "Not posted: " + o.paidPostError });
     o.paidNoticeAt = new Date().toISOString(); await saveOrderRecord(o);
@@ -3385,10 +3403,13 @@ const readySoldOut = () => { // v364: a sold-out readymade product stays in 💳
   const inOrder = new Set(orders.flatMap(o => Array.isArray(o.productIds) ? o.productIds : []));
   return all.filter(p => p.status === "sold" && !inOrder.has(p.id) && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef));
 };
+const dvPay = p => { try { const x = driverModule.payOf(p); return x && (x.total > 0 || x.balance > 0 || x.advance > 0 || x.fee > 0) ? x : null; } catch { return null; } };
+const dvBalance = x => (x.balance > 0 ? x.balance : Math.max(0, (x.total || 0) - (x.advance || 0)));
 app.get("/api/ready/payments", (req, res) => {
   try {
     const list = readySoldOut().filter(p => !(readyPay[p.id] || {}).paidFull).map(p => { const r = readyPay[p.id] || {}, typed = r.remaining !== undefined && r.remaining !== null && r.remaining !== "";
-      return { id: p.id, code: p.code, model: p.model, ptype: p.ptype, color: p.color, photo: p.photo, customer: p.sold?.info || "", soldAt: p.sold?.at || "", delivered: driverModule.isDelivered(p.id), deliveredAt: driverModule.deliveredAt(p.id) || "", remaining: typed ? Number(r.remaining) || 0 : null, typed, log: (r.log || []).slice(-5) }; });
+      const pay = dvPay(p), fromDelivery = !typed && !!pay && pay.total > 0; // v365: the price typed in the product's delivery fills the balance
+      return { id: p.id, code: p.code, model: p.model, ptype: p.ptype, color: p.color, photo: p.photo, customer: p.sold?.info || "", soldAt: p.sold?.at || "", delivered: driverModule.isDelivered(p.id), deliveredAt: driverModule.deliveredAt(p.id) || "", remaining: typed ? Number(r.remaining) || 0 : fromDelivery ? dvBalance(pay) : null, typed, fromDelivery, price: pay ? { total: pay.total, advance: pay.advance, fee: pay.fee } : null, log: (r.log || []).slice(-5) }; });
     res.json({ ok: true, products: list });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
@@ -3407,6 +3428,7 @@ app.post("/api/ready/:id/payment", express.json({ limit: "20kb" }), (req, res) =
   const r = readyPay[p.id] || {}; if (r.paidFull) return res.json({ ok: false, error: "Already paid in full." });
   const got = money(req.body?.received); if (got === null) return res.json({ ok: false, error: "Type the money received as a number bigger than 0." });
   let before = r.remaining !== undefined && r.remaining !== null && r.remaining !== "" ? Number(r.remaining) || 0 : null;
+  if (before === null) { const dp = dvPay(p); if (dp && dp.total > 0) { before = dvBalance(dp); r.total = dp.total; } } // v365: the price typed in the delivery
   if (before === null) { const total = money(req.body?.total); if (total === null) return res.json({ ok: false, error: "This product has no balance yet — type its total price first." }); before = total; r.total = total; }
   if (got > before) return res.json({ ok: false, error: `That is more than the remaining balance (${before.toLocaleString("en")} Birr).` });
   const after = before - got, by = req.actor?.name || "Admin", at = new Date().toISOString();
@@ -3420,7 +3442,8 @@ app.post("/api/ready/:id/mark-paid", async (req, res) => {
     if ((readyPay[p.id] || {}).paidFull) return res.json({ ok: true, message: "Already recorded as paid in full." });
     const by = req.actor?.name || "Admin", tmp = {};
     readyPay[p.id] = { ...(readyPay[p.id] || {}), remaining: 0, paidFull: true, paidFullAt: new Date().toISOString(), by }; saveReadyPay();
-    await notifyTopic(tmp, "paid", `💰 <b>PAID IN FULL</b>\n<b>Readymade product:</b> ${esc(p.code)}${p.model ? "-" + esc(p.model) : ""}${p.ptype ? " · " + esc(p.ptype) : ""}\n<b>Customer:</b> ${esc(p.sold?.info || "—")}\n<b>Recorded by:</b> ${esc(by)}`);
+    const dp = dvPay(p) || {}, pr = readyPay[p.id] || {};
+    await notifyTopic(tmp, "paid", `💰 <b>PAID IN FULL</b>\n<b>Readymade product:</b> ${esc(p.code)}${p.model ? "-" + esc(p.model) : ""}${p.ptype ? " · " + esc(p.ptype) : ""}${p.color ? " · " + esc(p.color) : ""}\n<b>Customer:</b> ${esc(p.sold?.info || "—")}${priceInfoText({ total: dp.total || pr.total, advance: dp.advance, fee: dp.fee, paidFull: true })}\n<b>Recorded by:</b> ${esc(by)}`);
     sheets.log("Readymade product paid in full", `${p.code} · ${p.sold?.info || ""}`, by);
     res.json({ ok: true, message: "💰 Recorded as paid in full." + (tmp.paidPostError ? " ⚠ Group notice not posted: " + tmp.paidPostError : "") });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
@@ -4146,7 +4169,8 @@ async function assignProductToCustomer(p, cust, d, by) {
   return o;
 }
 const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, resolveUser: resolveUserEntity, onProductEdited: id => driverModule.refreshPost(id), admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, orderLinkBlock: o => { const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p])); return orderLinkBlock(o, (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)); }, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
-try { reportsModule.setCatalogSource(() => workshopModule.standardModels()); } catch {} // v363: the analysis shows each model's Standard photo(s)
+try { reportsModule.setCatalogSource(() => workshopModule.standardModels()); } catch {}
+try { reportsModule.setDeliverySource(() => driverModule.deliveryRecords()); } catch {} // v366: delivery analysis in the weekly / monthly PDF // v363: the analysis shows each model's Standard photo(s)
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
 const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, assignProduct: assignProductToCustomer, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
@@ -4288,7 +4312,7 @@ app.post("/api/start-new", requireAccess, primaryOnly, async (req, res) => {
 const MONTH_PDF_DIR = require("path").join(BUSINESS_STORE_DIR, "month-reports");
 async function makeMonthPdf(by, chatId) {
   const data = reportsModule.wsReportData(), now = (sheets.helpers.ethNow ? sheets.helpers.ethNow() : null) || (() => { const g = new Date().toLocaleString("sv-SE", { timeZone: sheets.helpers.TZ || "Africa/Addis_Ababa" }); return { d: sheets.helpers.ethDate(g.slice(0, 10)), t: g.slice(11, 16) }; })();
-  const buf = await require("./monthreport").buildMonthReport({ products: reportsModule.wsProductsAll(), materials: data.materials, log: data.log, now, by });
+  const buf = await require("./monthreport").buildMonthReport({ products: reportsModule.wsProductsAll().filter(p => !p.monthClosed), materials: data.materials, log: data.log, deliveries: driverModule.deliveryRecords(), now, by });
   const name = `AMBAR-Month-End-${String(now.d).replace(/\//g, "-")}-${String(now.t).replace(":", "")}.pdf`;
   require("fs").mkdirSync(MONTH_PDF_DIR, { recursive: true }); require("fs").writeFileSync(require("path").join(MONTH_PDF_DIR, name), buf);
   let sent = false;
@@ -4304,8 +4328,8 @@ async function monthRun(by, chatId) {
   catch (e) { throw new Error("The Google Sheet backup failed: " + e.message); }
   let pdf; try { pdf = await makeMonthPdf(by, chatId); } catch (e) { throw new Error("The month end PDF could not be made: " + e.message); }   // 3) the PDF of the finishing month — stops everything if it fails
   const r = await reportsModule.monthClose(by), w = await workshopModule.monthWipe(), m = await materialModule.monthWipe();   // 4) clear only the finished month
-  try { sheets.log("MONTH END · START FROM ZERO", `backup ${b.id}; ${r.sold} sold, ${r.log} movement(s), ${w.sent} sent line(s) cleared`, by); } catch {}
-  return { ok: true, backupId: b.id, pdf: pdf.name, message: `✅ New month started. 📄 Month report ${pdf.name} ${pdf.sent ? "was sent to your Telegram chat with the bot" : "is saved (Telegram send failed: open the AMBAR bot chat and press Start)"}. A backup was saved first (${b.id}).${sheetNote}\nCarried to the new month: ${r.carried.stock} in-stock product(s), ${r.carried.workflow} in-progress product(s), ${r.carried.materials} material balance(s) (first movement = "Opening balance").\nCleared: ${r.sold} sold product(s), ${r.log} material movement(s), ${r.cuts} cut request(s), ${w.sent} Workshop sent line(s), ${m.editRequests} decided material edit request(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
+  try { sheets.log("MONTH END · START FROM ZERO", `backup ${b.id}; ${r.sold} sold kept, ${r.log} movement(s), ${w.sent} sent line(s) cleared`, by); } catch {}
+  return { ok: true, backupId: b.id, pdf: pdf.name, message: `✅ New month started. 📄 Month report ${pdf.name} ${pdf.sent ? "was sent to your Telegram chat with the bot" : "is saved (Telegram send failed: open the AMBAR bot chat and press Start)"}. A backup was saved first (${b.id}).${sheetNote}\nCarried to the new month: ${r.carried.stock} in-stock product(s), ${r.carried.workflow} in-progress product(s), ${r.carried.materials} material balance(s) (first movement = "Opening balance").\nKept: ${r.sold} sold product(s) of the finished month — they stay in Sold under the old month's button.\nCleared: ${r.log} material movement(s), ${r.cuts} cut request(s), ${w.sent} Workshop sent line(s), ${m.editRequests} decided material edit request(s).\nNOT touched: Customer Order Confirmation, Customer ID, First Greeting, Customer Rating, Weekly Story.` };
 }
 app.get("/api/month/preview", requireAccess, ownerOnly, (req, res) => res.json({ ok: true, ...reportsModule.monthPreview(), sent: workshopModule.monthPreview().sent }));
 app.post("/api/month/close", requireAccess, ownerOnly, async (req, res) => {
