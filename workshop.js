@@ -998,6 +998,7 @@ function register(app, ctx) {
   app.get("/api/workshop/order-link/:id", requireAccess, (req, res) => {
     if (!hasPerm(req.actor, "workshop")) return res.status(403).json({ ok: false, error: "The main admin has not given you the Workshop section." });
     const o = findOrder(req.params.id); if (!o) return res.json({ ok: false, error: "Order not found." });
+    { const blk = typeof ctx.orderLinkBlock === "function" ? ctx.orderLinkBlock(o) : ""; if (blk) return res.json({ ok: false, blocked: blk, error: "🔒 " + blk + " — this order cannot be linked to a product." }); } // v357
     const ref = orderRefOf(o), wants = orderWants(o);
     const cand = allProducts().filter(p => (p.status === "stock" || p.status === "workflow") && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef))
       .map(p => ({ ...compactProduct(p), stageName: stageOfProduct(p), score: linkScore(o, p) })).sort((a, b) => b.score - a.score || (a.stageName === "stock" ? -1 : 1)).slice(0, 200)
@@ -1011,7 +1012,8 @@ function register(app, ctx) {
     if (!canDo(req.actor, "workshop", "order")) return res.status(403).json({ ok: false, code: "NO_RIGHT", error: NO_RIGHT });
     const o = findOrder(req.body?.orderId), pid = String(req.body?.productId || ""), by = clip(req.actor?.name || "Admin", 60);
     if (!o) return res.json({ ok: false, error: "Order not found." });
-    if (o.status === "Rejected") return res.json({ ok: false, error: "The customer REJECTED this order, so it cannot be linked to a product." }); // v356: Pending / Follow-up orders can be linked too
+    if (o.status === "Rejected") return res.json({ ok: false, error: "The customer REJECTED this order, so it cannot be linked to a product." });
+    { const blk = typeof ctx.orderLinkBlock === "function" ? ctx.orderLinkBlock(o) : ""; if (blk) return res.json({ ok: false, error: "🔒 " + blk + " — this order cannot be linked to a product." }); } // v357 // v356: Pending / Follow-up orders can be linked too
     const p = allProducts().find(x => x.id === pid); if (!p) return res.json({ ok: false, error: "Product not found." });
     const want = orderWants(o), ticked = new Set((Array.isArray(req.body?.fields) ? req.body.fields : []).map(String)), patch = {};
     for (const k of Object.keys(LINK_LABELS)) if (ticked.has(k) && want[k]) patch[k] = want[k];
