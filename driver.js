@@ -166,9 +166,10 @@ function register(app, ctx) {
     const dv = dvOf(p);
     const type = o ? o.deliveryType : (dv?.type || ""), service = clip(o ? o.deliveryService : dv?.service, 30) || "Economy";
     const pay = o && !o.paidFull ? Math.max(0, num(o.payment) - num(o.advance)) : 0;
+    const prefillGeo = parseGeo(clip(c?.location || o?.location, 300)); // v365: a customer location that already holds coordinates / a map link pre-fills the exact location
     return {
       id: p.id, kind: o ? "order" : "sold", code: p.code, model: p.model, ptype: p.ptype, desc: fmtSize(p.desc), photo: p.photo || "", status: p.status, color: p.color || "", material: p.material || "", handle: p.handle || "", note: clip(p.note, 300), note: clip(p.note, 300),
-      orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
+      geoGuess: prefillGeo, orderId: o ? clip(o.orderId || o.id, 40) : "", type, category: service,
       customer: { id: clip(c?.id || o?.customerId, 20), name: clip(c?.name || o?.customerName || sc?.name, 80), phone: [c?.phone, c?.additionalPhone].map(x => clip(x, 30)).filter(Boolean).join(" / ") || clip(o?.phone || o?.telegramPhone, 40), location: clip(c?.location || o?.location, 200) },
       total: o ? num(o.payment) : num(dv?.pay?.total), advance: o ? num(o.advance) : num(dv?.pay?.advance), paid: o ? !!o.paidFull || (num(o.payment) > 0 && pay === 0) : !!dv?.pay && num(dv.pay.total) > 0 && num(dv.pay.balance) === 0,
       balance: o ? pay : num(dv?.pay?.balance), fee: o ? num(o.deliveryFee) : num(dv?.pay?.fee), deliveryDate: o ? clip(o.deliveryDate, 12) : "", orderTime: o && /^\d{2}:\d{2}$/.test(String(o.deliveryTime || "")) ? o.deliveryTime : "", soldAt: p.sold?.at || "", finished: p.finished || "", rejected: !!o && o.status === "Rejected"
@@ -181,8 +182,8 @@ function register(app, ctx) {
       const b = build(p), it = itemOf(p);
       if (b.kind === "order") { if (b.type !== AMBAR || b.rejected || p.status === "workflow") continue; }
       else { if (p.status !== "sold" || /CUS/i.test(String(p.orderType || ""))) continue; if (!dvOf(p)) { if (!it || it.state !== "delivered") chooser.push(b); continue; } if (b.type !== AMBAR) continue; }
-      if (it?.state === "delivered") { delivered.push({ ...b, state: "done", deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "", sentAt: it.sentAt || "", whenDate: it.whenDate || "", whenTime: it.whenTime || "", whenArrive: it.whenArrive || "", whenFrom: it.whenFrom || "", whenTo: it.whenTo || "" }); continue; }
-      ready.push({ ...b, bundle: it?.bundle || "", state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "" });
+      if (it?.state === "delivered") { delivered.push({ ...b, state: "done", deliveredAt: it.deliveredAt || "", deliveredBy: it.deliveredBy || "", sentBy: it.sentBy || "", sentAt: it.sentAt || "", startedAt: it.startedAt || "", startedBy: it.startedBy || "", roadMin: it.startedTs && it.deliveredTs ? Math.max(0, Math.round((it.deliveredTs - it.startedTs) / 60000)) : null, whenDate: it.whenDate || "", whenTime: it.whenTime || "", whenArrive: it.whenArrive || "", whenFrom: it.whenFrom || "", whenTo: it.whenTo || "" }); continue; }
+      ready.push({ ...b, bundle: it?.bundle || "", state: it?.state === "sent" ? "sent" : "ready", sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", startedAt: it?.startedAt || "", startedBy: it?.startedBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "", whenLat: it?.whenLat ?? null, whenLng: it?.whenLng ?? null });
     }
     return { ready, chooser, delivered };
   }
@@ -213,7 +214,7 @@ function register(app, ctx) {
       const b = build(p); if (b.rejected) continue;
       const it = itemOf(p), group = groupOfType(b);
       const stage = it?.state === "delivered" ? "delivered" : it?.state === "sent" ? "sent" : p.status === "workflow" ? "making" : "ready";
-      out.push({ ...b, group, stage, making: p.status === "workflow", soldOut: !isOrder, noType: !isOrder && !dvOf(p), sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "", deliveredAt: it?.deliveredAt || "", deliveredBy: it?.deliveredBy || "", ownHand: !!it?.own, ts: it?.deliveredTs || 0 });
+      out.push({ ...b, group, stage, making: p.status === "workflow", soldOut: !isOrder, noType: !isOrder && !dvOf(p), sentAt: it?.sentAt || "", sentBy: it?.sentBy || "", startedAt: it?.startedAt || "", startedBy: it?.startedBy || "", whenDate: it?.whenDate || "", whenTime: it?.whenTime || "", whenArrive: it?.whenArrive || "", whenFrom: it?.whenFrom || "", whenTo: it?.whenTo || "", whenLat: it?.whenLat ?? null, whenLng: it?.whenLng ?? null, deliveredAt: it?.deliveredAt || "", deliveredBy: it?.deliveredBy || "", ownHand: !!it?.own, ts: it?.deliveredTs || 0 });
     }
     return out;
   }
@@ -267,6 +268,41 @@ function register(app, ctx) {
   }
 
   // ── captions ────────────────────────────────────────────────────────────────────────────────
+  // ── v365: a REAL exact location (latitude, longitude) that goes to the driver with the product ──
+  const geoOk = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
+  const r6 = n => Math.round(n * 1e6) / 1e6;
+  function parseGeo(text) { // "9.0192, 38.7525" · a Google Maps link (@lat,lng · !3d!4d · q= · ll= · destination=) · geo:lat,lng → { lat, lng } | null
+    let t = String(text ?? "").trim(); if (!t) return null;
+    try { t = decodeURIComponent(t); } catch {}
+    const n = "(-?\\d{1,3}(?:\\.\\d+)?)", sep = "\\s*[,;\\s]\\s*";
+    const pats = [new RegExp("^" + n + sep + n + "$"), new RegExp("[?&/](?:q|query|ll|center|destination|daddr|saddr)=\\+?" + n + "\\s*[, ]\\s*" + n), new RegExp("!3d" + n + "!4d" + n), new RegExp("@" + n + "," + n), new RegExp("^geo:" + n + "," + n, "i")];
+    for (const re of pats) { const m = t.match(re); if (m) { const la = parseFloat(m[1]), lo = parseFloat(m[2]); if (geoOk(la, lo)) return { lat: r6(la), lng: r6(lo) }; } }
+    return null;
+  }
+  async function resolveGeo(text) { // also follows a short link (maps.app.goo.gl / goo.gl/maps) to its coordinates
+    let g = parseGeo(text); if (g) return g;
+    const t = String(text ?? "").trim(); if (!/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|www\.google\.[a-z.]+|google\.[a-z.]+|maps\.google\.[a-z.]+)\//i.test(t)) return null;
+    let url = t;
+    for (let i = 0; i < 5 && url; i++) {
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 6000);
+      try {
+        const r = await fetch(url, { redirect: "manual", signal: ac.signal, headers: { "user-agent": "Mozilla/5.0" } });
+        const loc = r.headers.get("location");
+        if (loc) { url = new URL(loc, url).toString(); g = parseGeo(url); if (g) return g; if (!/^https:\/\/([a-z0-9.-]+\.)?(google\.[a-z.]+|goo\.gl)\//i.test(url)) return null; continue; }
+        const body = (await r.text()).slice(0, 200000); const m = body.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || body.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || body.match(/center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/);
+        if (m && geoOk(+m[1], +m[2])) return { lat: r6(+m[1]), lng: r6(+m[2]) };
+        return null;
+      } catch { return null; } finally { clearTimeout(to); }
+    }
+    return null;
+  }
+  const geoUrl = g => "https://www.google.com/maps?q=" + g.lat + "," + g.lng;
+  const geoLine = g => g ? '📍 <b>Exact location:</b> <a href="' + geoUrl(g) + '">' + g.lat + ", " + g.lng + "</a>" : false;
+  async function sendGeoPin(acc, g, geo, replyId) { // a real Telegram location pin — from the admin's OWN account only (never the bot)
+    const { Api } = require("telegram"), { generateRandomBigInt } = require("telegram/Helpers");
+    const entity = await resolveTarget(acc, g), peer = await acc.client.getInputEntity(entity), rid = Number(replyId || (g.topic > 1 ? g.topic : 0)) || 0;
+    await acc.client.invoke(new Api.messages.SendMedia({ peer, media: new Api.InputMediaGeoPoint({ geoPoint: new Api.InputGeoPoint({ lat: geo.lat, long: geo.lng }) }), message: "", randomId: generateRandomBigInt(), ...(rid ? { replyTo: new Api.InputReplyToMessage({ replyToMsgId: rid }) } : {}) }));
+  }
   const mapLink = loc => /^https?:\/\//i.test(loc) ? loc : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(loc);
   function driverCaption(b, note, by, max) {
     const c = b.customer, line = (icon, label, v) => { v = clip(v, 120); return v ? `${icon} ${label}: ${esc(v)}` : ""; };
@@ -277,7 +313,7 @@ function register(app, ctx) {
     return capLines([
       "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(b.category), "",
       "<b>" + esc(labelOf(b)) + "</b>", b.orderId ? "🧾 Order ID: " + esc(b.orderId) : "📦 Sold out product", b.ptype ? "Type: " + esc(clip(b.ptype, 40)) : false,
-      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
+      "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false, geoLine(b.geo),
       hasPay ? "" : false, hasPay ? "<b>PAYMENT</b>" : false,
       due > 0 ? "💵 <b>Payment: " + esc(String(due)) + " Birr</b>" + (b.fee > 0 ? (b.balance > 0 ? "\n(remaining " + esc(String(b.balance)) + " + delivery fee " + esc(String(b.fee)) + ")" : "\n(delivery fee)") : "\n(remaining)") : (hasPay ? "✅ Paid in full — nothing to collect" : false),
       hasWhen ? "" : false, hasWhen ? "<b>DELIVERY SCHEDULE</b>" : false,
@@ -293,7 +329,8 @@ function register(app, ctx) {
       "", "<b>CUSTOMER</b>", c.name ? "👤 " + esc(c.name) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(c.phone) : false, c.location ? "📍 " + esc(c.location) : false,
       "", "🚚 Delivered by " + esc(clip(who, 60)) + " · " + esc(at), sentBy ? "Sent to the driver by " + esc(clip(sentBy, 60)) : false], max || 1000);
   }
-  const deliveredButton = id => ({ inline_keyboard: [[{ text: "✅ Delivered", callback_data: "dr:d:" + id }]] });
+  const deliveredButton = (id, started) => ({ inline_keyboard: [started ? [{ text: "✅ Delivered", callback_data: "dr:d:" + id }] : [{ text: "▶️ Start", callback_data: "dr:s:" + id }, { text: "✅ Delivered", callback_data: "dr:d:" + id }]] }); // v366: ▶️ Start when the driver leaves, ✅ Delivered when he arrives
+  const bundleButton = (bid, n, started) => ({ inline_keyboard: [started ? [{ text: "✅ Delivered (all " + n + ")", callback_data: "dr:b:" + bid }] : [{ text: "▶️ Start", callback_data: "dr:sb:" + bid }, { text: "✅ Delivered (all " + n + ")", callback_data: "dr:b:" + bid }]] });
 
   // ── sending to the driver ───────────────────────────────────────────────────────────────────
   // v197: the admin FILLS the delivery date + time when pressing "Send to driver"; both go into the driver-group post.
@@ -303,34 +340,39 @@ function register(app, ctx) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return null;
     let eth = ""; try { eth = helpers.ethDate(d) || ""; } catch {}
     const ar = String(w?.arrive || "").trim(); if (ar && !/^([01]\d|2[0-3]):[0-5]\d$/.test(ar)) return null; // v263: arrival time (ETA) is optional for the server
-    return { date: d, time: t, arrive: ar, from: clip(w?.from, 120), to: clip(w?.to, 120), shown: d + (eth ? " (Ethiopian " + eth + ")" : "") };
+    const hasLa = w?.lat !== undefined && w?.lat !== null && String(w.lat).trim() !== "", hasLo = w?.lng !== undefined && w?.lng !== null && String(w.lng).trim() !== "";
+    let geo = null, geoBad = false; if (hasLa || hasLo) { const la = parseFloat(w.lat), lo = parseFloat(w.lng); if (geoOk(la, lo)) geo = { lat: r6(la), lng: r6(lo) }; else geoBad = true; }
+    return { date: d, time: t, arrive: ar, from: clip(w?.from, 120), to: clip(w?.to, 120), geo, geoBad, shown: d + (eth ? " (Ethiopian " + eth + ")" : "") };
   };
   async function sendToDriver(p, actor, note, when) {
     const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
     const w = cleanWhen(when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
+    if (w.geoBad) return { ok: false, error: 'The exact location is not valid. Paste a Google Maps link or "latitude, longitude", or press Clear.' };
     const b = build(p); if (b.type !== AMBAR) return { ok: false, error: "This product is not set to By Ambar Delivery." };
     b.deliveryDate = w.shown; b.deliveryTime = w.time; b.dayName = dayAm(w.date);
-    b.departTime = w.time; b.arriveTime = w.arrive; b.fromPlace = w.from; b.toPlace = w.to;
+    b.departTime = w.time; b.arriveTime = w.arrive; b.fromPlace = w.from; b.toPlace = w.to; b.geo = w.geo;
     const by = clip(actor?.name || "Admin", 60), buf = await photoBuf(p, orderOfProduct(p)), acc = accountOf(actor);
-    let via = "", btnMsg = null, capHtml = "", err = "";
+    let via = "", btnMsg = null, capHtml = "", err = "", pinned = false, pinErr = "";
     if (acc?.ready) { // the product from the admin's own account, the ✅ Delivered button right under it from the bot
       try {
         const sent = await userPost(acc, g, buf, driverCaption(b, note, by, 1000));
         via = "your Telegram account";
+        if (w.geo) { try { await sendGeoPin(acc, g, w.geo, sent?.id); pinned = true; } catch (e) { pinErr = "The product was posted, but the map pin could not be sent: " + tgFriendly(e) + " (the exact-location link is in the post)."; } }
         try {
-          const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(sent?.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+          const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(sent?.id ? { reply_to_message_id: sent.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id, !!(db.items[p.id] && db.items[p.id].startedAt)) });
           btnMsg = r?.message_id || null;
         } catch (e) { err = "The product was posted, but the ✅ Delivered button could not be added: " + botFriendly(e); }
       } catch (e) { err = tgFriendly(e); }
     }
     if (!via) { // fallback: the bot posts the card with the button on it
       capHtml = driverCaption(b, note, by, 900);
-      try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id)); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
+      try { const r = await botPost(g, buf, capHtml, deliveredButton(p.id, !!(db.items[p.id] && db.items[p.id].startedAt))); via = "the AMBAR bot"; btnMsg = r?.message_id || null; err = ""; }
       catch (e) { return { ok: false, error: (err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.")) }; }
     }
-    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to, count: ((itemOf(p) || {}).count || 0) + 1 };
+    db.items[p.id] = { sig: sigOf(p), state: "sent", sentAt: stamp(), sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, btnMsg, btnChat: chatKey(g), btnPhoto: via === "the AMBAR bot" && !!buf, capHtml, note: clip(note, 300), whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to, whenLat: w.geo ? w.geo.lat : null, whenLng: w.geo ? w.geo.lng : null, count: ((itemOf(p) || {}).count || 0) + 1 };
     persist();
-    return { ok: true, via, warning: err };
+    if (w.geo && !pinned && !pinErr) pinErr = "The exact-location link is in the post, but the real map pin is sent only from your own Telegram account (connect it to send the pin too).";
+    return { ok: true, via, pinned, warning: [err, pinErr].filter(Boolean).join(" ") };
   }
 
 
@@ -354,7 +396,7 @@ function register(app, ctx) {
     return capLines([
       "<b>AMBAR FURNITURE</b>", "🚚 <b>DELIVERY</b> · " + esc(items[0].category) + " · <b>" + items.length + " products</b>", "",
       "<b>PRODUCT IDs</b>", ...prods, "",
-      "<b>CUSTOMER</b>", c.name ? "👤 " + esc(clip(c.name, 80)) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(clip(c.phone, 60)) : false, c.location ? "📍 " + esc(clip(c.location, 120)) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false,
+      "<b>CUSTOMER</b>", c.name ? "👤 " + esc(clip(c.name, 80)) + (c.id ? " (ID " + esc(c.id) + ")" : "") : false, c.phone ? "📞 " + esc(clip(c.phone, 60)) : false, c.location ? "📍 " + esc(clip(c.location, 120)) + ' · <a href="' + esc(mapLink(c.location)) + '">🗺 Map</a>' : false, geoLine(w.geo),
       hasPay ? "" : false, hasPay ? "<b>PAYMENT</b>" : false,
       ln(S.total, "🏷 Total payment: <b>" + esc(String(S.total)) + " Birr</b>"), ln(S.advance, "💵 Advance: " + esc(String(S.advance)) + " Birr"), hasPay ? (S.balance > 0 ? "💰 Remaining: <b>" + esc(String(S.balance)) + " Birr</b>" : "✅ Paid in full") : false, ln(S.fee, "🚚 Delivery fee: " + esc(String(S.fee)) + " Birr"),
       S.due > 0 ? "💳 <b>To collect: " + esc(String(S.due)) + " Birr</b>" + (S.fee > 0 && S.balance > 0 ? " (remaining + delivery fee)" : S.fee > 0 ? " (delivery fee)" : " (remaining)") : (hasPay ? "✅ Nothing to collect" : false),
@@ -384,6 +426,7 @@ function register(app, ctx) {
   async function sendBundle(ids, actor, o) {
     const g = groupOf(actor, "group"); if (!g) return { ok: false, error: "First choose the driver group (Driver page → Telegram groups → Driver group)." };
     const w = cleanWhen(o?.when); if (!w) return { ok: false, error: "Fill the delivery date and the delivery time first." };
+    if (w.geoBad) return { ok: false, error: 'The exact location is not valid. Paste a Google Maps link or "latitude, longitude", or press Clear.' };
     ids = [...new Set((ids || []).map(x => String(x || "")).filter(Boolean))];
     if (ids.length < 2) return { ok: false, error: "Tick at least 2 products of the same customer." };
     if (ids.length > 10) return { ok: false, error: "A message can hold up to 10 photos. Send the products in groups of 10 or fewer." };
@@ -397,8 +440,9 @@ function register(app, ctx) {
     if (new Set(items.map(custKeyOf)).size > 1) return { ok: false, error: "These products belong to different customers. Tick only the products of ONE customer." };
     const S = bundleSums(items, o), by = clip(actor?.name || "Admin", 60), note = clip(o?.note, 300), acc = accountOf(actor), caption = bundleCaption(items, S, w, note, by, 1024);
     const bufs = []; for (const p of prods) { const b = await photoBuf(p, orderOfProduct(p)); if (b) bufs.push(b); }
-    const bid = uid(); let via = "", first = null, err = "";
-    if (acc?.ready) { try { first = bufs.length > 1 ? await userAlbum(acc, g, bufs, caption) : await userPost(acc, g, bufs[0] || null, caption); via = "your Telegram account"; } catch (e) { err = tgFriendly(e); } }
+    const bid = uid(); let via = "", first = null, err = "", pinErr = "";
+    if (acc?.ready) { try { first = bufs.length > 1 ? await userAlbum(acc, g, bufs, caption) : await userPost(acc, g, bufs[0] || null, caption); via = "your Telegram account"; } catch (e) { err = tgFriendly(e); }
+      if (via && w.geo) { try { await sendGeoPin(acc, g, w.geo, first?.id); } catch (e) { pinErr = "The products were posted, but the map pin could not be sent: " + tgFriendly(e) + " (the exact-location link is in the post)."; } } }
     if (!via) {
       try { first = bufs.length > 1 ? await botAlbum(g, bufs, caption) : (await botPost(g, bufs[0] || null, caption), null); via = "the AMBAR bot"; err = ""; }
       catch (e) { return { ok: false, error: err ? err + " (bot: " + botFriendly(e) + ")" : botFriendly(e) + (acc?.ready ? "" : " — or connect your own Telegram account.") }; }
@@ -406,14 +450,15 @@ function register(app, ctx) {
     let btnMsg = null, warn = "";
     try {
       const names = items.map(b => b.code || "").filter(Boolean).join(", ");
-      const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(first?.id ? { reply_to_message_id: first.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + items.length + " products</b> · " + esc(items[0].category) + " · 👤 " + esc(clip(items[0].customer?.name, 60)) + "\n" + esc(clip(names, 300)) + "\nPress when ALL the products are delivered 👇", parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✅ Delivered (all " + items.length + ")", callback_data: "dr:b:" + bid }]] } });
+      const r = await tg("sendMessage", { chat_id: chatKey(g), ...(g.topic > 1 ? { message_thread_id: g.topic } : {}), ...(first?.id ? { reply_to_message_id: first.id, allow_sending_without_reply: true } : {}), text: "🚚 <b>" + items.length + " products</b> · " + esc(items[0].category) + " · 👤 " + esc(clip(items[0].customer?.name, 60)) + "\n" + esc(clip(names, 300)) + "\nPress when ALL the products are delivered 👇", parse_mode: "HTML", reply_markup: bundleButton(bid, items.length, false) });
       btnMsg = r?.message_id || null;
     } catch (e) { warn = "The products were posted, but the ✅ Delivered button could not be added: " + botFriendly(e); }
-    const at = stamp(), common = { state: "sent", sentAt: at, sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, bundle: bid, note, whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to };
+    const at = stamp(), common = { state: "sent", sentAt: at, sentTs: Date.now(), sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), via, bundle: bid, note, whenDate: w.date, whenTime: w.time, whenArrive: w.arrive, whenFrom: w.from, whenTo: w.to, whenLat: w.geo ? w.geo.lat : null, whenLng: w.geo ? w.geo.lng : null };
     prods.forEach(p => { db.items[p.id] = { sig: sigOf(p), ...common }; });
     db.bundles[bid] = { id: bid, ids, state: "sent", sentAt: at, sentBy: by, key: keyOf(actor), dest: groupOf(actor, "delivered"), btnMsg, btnChat: chatKey(g), via, sums: S, customer: items[0].customer, category: items[0].category, labels: items.map(b => (b.code || "") + (b.model ? "-" + b.model : "")) };
     persist();
-    return { ok: true, via, warning: err ? "" : warn, count: items.length, sums: S };
+    if (w.geo && via !== "your Telegram account" && !pinErr) pinErr = "The exact-location link is in the post, but the real map pin is sent only from your own Telegram account.";
+    return { ok: true, via, warning: [err ? "" : warn, pinErr].filter(Boolean).join(" "), count: items.length, sums: S };
   }
   function bundleDeliveredCaption(bd, who, at, max) {
     const c = bd.customer || {}, S = bd.sums || {};
@@ -438,13 +483,40 @@ function register(app, ctx) {
 
   // ── the ✅ Delivered button in the driver group ─────────────────────────────────────────────
   let cbChain = Promise.resolve(); // one press at a time (two people can press the same post)
+  // v366: ▶️ START — saved with the time; the time on the road (Start → Delivered) goes into the delivery analysis
+  async function startItem(p, who, at, edit = true) {
+    const it = db.items[p.id];
+    if (!it || it.state === "delivered") return { ok: false, error: it ? "This product was already delivered." : "Send it to the driver first." };
+    if (it.state !== "sent") return { ok: false, error: "Send it to the driver first." };
+    if (it.startedAt) return { ok: true, already: true };
+    it.startedAt = at; it.startedTs = Date.now(); it.startedBy = who; persist();
+    if (edit && it.btnMsg && it.btnChat && !it.bundle) { try { await tg("editMessageReplyMarkup", { chat_id: it.btnChat, message_id: it.btnMsg, reply_markup: deliveredButton(p.id, true) }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not update the buttons:", e?.message || e); } }
+    return { ok: true };
+  }
+  async function startBundle(bd, who, at, edit = true) {
+    if (bd.state === "delivered") return { ok: false, error: "Already marked as delivered." };
+    if (bd.startedAt) return { ok: true, already: true };
+    bd.startedAt = at; bd.startedBy = who;
+    for (const id of bd.ids || []) { const rec = db.items[id]; if (rec && rec.state === "sent" && !rec.startedAt) { rec.startedAt = at; rec.startedTs = Date.now(); rec.startedBy = who; } }
+    persist();
+    if (edit && bd.btnMsg && bd.btnChat) { try { await tg("editMessageReplyMarkup", { chat_id: bd.btnChat, message_id: bd.btnMsg, reply_markup: bundleButton(bd.id, (bd.ids || []).length, true) }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not update the buttons:", e?.message || e); } }
+    return { ok: true };
+  }
   function handleCallback(cb) { const run = cbChain.then(() => handleCallbackNow(cb)); cbChain = run.catch(() => {}); return run; }
   async function handleCallbackNow(cb) {
     const mt = /^dr:t:([0-9a-f]{6,32})$/.exec(String(cb?.data || "")); if (mt) return await handleTaskCallback(cb, mt[1]); // v267: ✅ Done on an extra schedule
-    const m = /^dr:(d|n|b):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
+    const m = /^dr:(d|n|b|s|sb):([0-9a-f]{6,32})?$/.exec(String(cb?.data || "")); if (!m) return false;
     const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: cb.id, text: String(text || "").slice(0, 190), ...(alert ? { show_alert: true } : {}) }).catch(() => {});
     if (m[1] === "n") { await answer(""); return true; }
     const who = clip([cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(" ") || cb.from?.username || "Driver", 60);
+    if (m[1] === "s" || m[1] === "sb") { // v366: ▶️ Start — the driver is leaving (the keyboard then only keeps ✅ Delivered)
+      const at = stamp(); let r;
+      if (m[1] === "sb") { const bd = db.bundles[m[2]]; if (!bd) { await answer("These products were not found any more.", true); return true; } r = await startBundle(bd, who, at, false); }
+      else { const p0 = allProducts().find(x => x.id === m[2]); if (!p0) { await answer("This product was not found any more.", true); return true; } r = await startItem(p0, who, at, false); }
+      if (r.ok && cb.message?.chat?.id && cb.message?.message_id) { try { await tg("editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: m[1] === "sb" ? bundleButton(m[2], (db.bundles[m[2]]?.ids || []).length, true) : deliveredButton(m[2], true) }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not update the buttons:", e?.message || e); } }
+      await answer(r.ok ? (r.already ? "Already started." : "🚚 Started — drive safe! Press ✅ Delivered when you arrive.") : (r.error || "Could not start."), !r.ok);
+      return true;
+    }
     if (m[1] === "b") { // v330: ✅ Delivered (all) on a message with several products
       const bd = db.bundles[m[2]], chat0 = cb.message?.chat?.id, mid0 = cb.message?.message_id;
       const mark0 = async (text, html) => { if (!chat0 || !mid0) return; try { await tg("editMessageText", { chat_id: chat0, message_id: mid0, text: String(html || text).slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text, callback_data: "dr:n:" }]] } }); } catch (e) { if (!/not modified/i.test(String(e?.message || e))) console.warn("Driver: could not edit the bundle post:", e?.message || e); } };
@@ -512,7 +584,7 @@ function register(app, ctx) {
     bd.state = "sent"; delete bd.deliveredAt; delete bd.deliveredBy; persist();
     if (bd.btnMsg && bd.btnChat) {
       const n = (bd.ids || []).length;
-      try { await tg("editMessageText", { chat_id: bd.btnChat, message_id: bd.btnMsg, text: ("🚚 <b>" + n + " products</b> · " + esc(bd.category || "") + " · 👤 " + esc(clip(bd.customer?.name, 60)) + "\n" + esc(clip((bd.labels || []).join(", "), 300)) + "\nPress when ALL the products are delivered 👇").slice(0, 4000), parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "✅ Delivered (all " + n + ")", callback_data: "dr:b:" + bd.id }]] } }); }
+      try { await tg("editMessageText", { chat_id: bd.btnChat, message_id: bd.btnMsg, text: ("🚚 <b>" + n + " products</b> · " + esc(bd.category || "") + " · 👤 " + esc(clip(bd.customer?.name, 60)) + "\n" + esc(clip((bd.labels || []).join(", "), 300)) + "\nPress when ALL the products are delivered 👇").slice(0, 4000), parse_mode: "HTML", reply_markup: bundleButton(bd.id, n, !!bd.startedAt) }); }
       catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the button in the driver group could not be enabled again"); }
     }
     return { ok: true, label: (bd.labels || []).join(", "), count: (bd.ids || []).length, warning: warn.length ? "Moved back, but " + warn.join("; ") + "." : "" };
@@ -525,8 +597,8 @@ function register(app, ctx) {
     clearDelivered(it); persist();
     if (it.btnMsg && it.btnChat) {
       try {
-        if (it.btnPhoto && it.capHtml) await tg("editMessageCaption", { chat_id: it.btnChat, message_id: it.btnMsg, caption: it.capHtml.slice(0, 1024), parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
-        else await tg("editMessageText", { chat_id: it.btnChat, message_id: it.btnMsg, text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+        if (it.btnPhoto && it.capHtml) await tg("editMessageCaption", { chat_id: it.btnChat, message_id: it.btnMsg, caption: it.capHtml.slice(0, 1024), parse_mode: "HTML", reply_markup: deliveredButton(p.id, !!(db.items[p.id] && db.items[p.id].startedAt)) });
+        else await tg("editMessageText", { chat_id: it.btnChat, message_id: it.btnMsg, text: "🚚 <b>" + esc(labelOf(b)) + "</b> · " + esc(b.category) + "\nPress when the product is delivered 👇", parse_mode: "HTML", reply_markup: deliveredButton(p.id, !!(db.items[p.id] && db.items[p.id].startedAt)) });
       } catch (e) { if (!/not modified/i.test(String(e?.message || e))) warn.push("the button in the driver group could not be enabled again"); }
     }
     return { ok: true, label: labelOf(p), count: 1, warning: warn.length ? "Moved back, but " + warn.join("; ") + "." : "" };
@@ -619,9 +691,13 @@ function register(app, ctx) {
   });
 
   // v330: several products of ONE customer → ONE message
+  router.post("/geo", async (req, res) => { // a pasted Google Maps link / "lat, lng" → the exact coordinates
+    const g = await resolveGeo(String(req.body?.text || "").slice(0, 600));
+    res.json(g ? { ok: true, lat: g.lat, lng: g.lng, url: geoUrl(g) } : { ok: false, error: "Could not find coordinates in this. Paste a Google Maps link (open the place in Google Maps → Share → Copy link) or type \"latitude, longitude\"." });
+  });
   router.post("/send-bundle", async (req, res) => {
     const b = req.body || {};
-    const r = await sendBundle(Array.isArray(b.ids) ? b.ids : [], req.actor, { note: b.note, total: b.total, advance: b.advance, fee: b.fee, when: { date: b.deliveryDate, time: b.deliveryTime, arrive: b.arriveTime, from: b.fromPlace, to: b.toPlace } });
+    const r = await sendBundle(Array.isArray(b.ids) ? b.ids : [], req.actor, { note: b.note, total: b.total, advance: b.advance, fee: b.fee, when: { date: b.deliveryDate, time: b.deliveryTime, arrive: b.arriveTime, from: b.fromPlace, to: b.toPlace, lat: b.lat, lng: b.lng } });
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${r.count} products sent to the driver group as ONE message (posted by ${r.via}) with one ✅ Delivered button.` : undefined });
   });
   router.post("/delivered-bundle", async (req, res) => {
@@ -635,18 +711,19 @@ function register(app, ctx) {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
     if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
-    const r = await sendToDriver(p, req.actor, req.body?.note, { date: req.body?.deliveryDate, time: req.body?.deliveryTime, arrive: req.body?.arriveTime, from: req.body?.fromPlace, to: req.body?.toPlace });
+    const r = await sendToDriver(p, req.actor, req.body?.note, { date: req.body?.deliveryDate, time: req.body?.deliveryTime, arrive: req.body?.arriveTime, from: req.body?.fromPlace, to: req.body?.toPlace, lat: req.body?.lat, lng: req.body?.lng });
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `✅ ${labelOf(p)} sent to the driver group (posted by ${r.via}) with a ✅ Delivered button.` : undefined });
   });
   // v218: choose / change the delivery date + time (Ethiopia) of a product without sending it (or before sending it again)
   router.post("/schedule", (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
     if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
-    const w = cleanWhen({ date: req.body?.deliveryDate, time: req.body?.deliveryTime, arrive: req.body?.arriveTime, from: req.body?.fromPlace, to: req.body?.toPlace }); if (!w) return res.json({ ...view(req.actor), ok: false, error: "Choose the delivery date and the delivery time." });
+    const w = cleanWhen({ date: req.body?.deliveryDate, time: req.body?.deliveryTime, arrive: req.body?.arriveTime, from: req.body?.fromPlace, to: req.body?.toPlace, lat: req.body?.lat, lng: req.body?.lng }); if (!w) return res.json({ ...view(req.actor), ok: false, error: "Choose the delivery date and the delivery time." });
+    if (w.geoBad) return res.json({ ...view(req.actor), ok: false, error: 'The exact location is not valid. Paste a Google Maps link or "latitude, longitude", or press Clear.' });
     const it = itemOf(p); if (it?.state === "delivered") return res.json({ ...view(req.actor), ok: false, error: "This product was already delivered." });
     const has = k => req.body?.[k] !== undefined; // a quick save of only the date or one time keeps the other saved values
     const keep = it || db.items[p.id] && db.items[p.id].sig === sigOf(p) && db.items[p.id] || {};
-    const fld = { whenDate: w.date, whenTime: w.time, whenArrive: has("arriveTime") ? w.arrive : keep.whenArrive || "", whenFrom: has("fromPlace") ? w.from : keep.whenFrom || "", whenTo: has("toPlace") ? w.to : keep.whenTo || "" };
+    const fld = { whenDate: w.date, whenTime: w.time, whenArrive: has("arriveTime") ? w.arrive : keep.whenArrive || "", whenFrom: has("fromPlace") ? w.from : keep.whenFrom || "", whenTo: has("toPlace") ? w.to : keep.whenTo || "", ...(has("lat") || has("lng") ? { whenLat: w.geo ? w.geo.lat : null, whenLng: w.geo ? w.geo.lng : null } : {}) };
     if (it) Object.assign(it, fld); else db.items[p.id] = { sig: sigOf(p), state: "planned", ...fld, key: keyOf(req.actor) };
     persist();
     res.json({ ...view(req.actor), ok: true, message: `📅 ${labelOf(p)} scheduled for ${w.shown} · departs ${w.time}${w.arrive ? ", arrives " + w.arrive : ""}.` + (it?.state === "sent" ? " The driver group still shows the old time — press ↻ Send again to update it." : "") });
@@ -690,6 +767,14 @@ function register(app, ctx) {
     if (!p) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
     const r = await undeliver(p);
     res.json({ ...view(req.actor), ok: r.ok, error: r.error, warning: r.warning || "", message: r.ok ? `↩ ${r.label} is NOT delivered again — it is back in the ${(db.items[p.id] || {}).state === "sent" ? "On the way" : "Waiting"} list` + (r.count > 1 ? ` (${r.count} products)` : "") + ". The ✅ Delivered button in the group is enabled again." : undefined });
+  });
+  router.post("/start", async (req, res) => { // v366: ▶️ Start from the app (same as the driver pressing ▶️ Start in the group)
+    const who = clip(req.actor?.name || "Admin", 60), at = stamp(), bid = String(req.body?.bundle || "");
+    if (bid) { const bd = db.bundles[bid]; if (!bd) return res.json({ ...view(req.actor), ok: false, error: "This message was not found." }); const r = await startBundle(bd, who, at); return res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? `🚚 Started — ${(bd.ids || []).length} products are on the road. Press ✅ Delivered when they arrive.` : undefined }); }
+    const p = allProducts().find(x => x.id === String(req.body?.id || ""));
+    if (!p || (p.status !== "stock" && p.status !== "sold")) return res.json({ ...view(req.actor), ok: false, error: "Product not found." });
+    const r = await startItem(p, who, at);
+    res.json({ ...view(req.actor), ok: r.ok, error: r.error, message: r.ok ? `🚚 ${labelOf(p)} started — it is on the road. Press ✅ Delivered when it arrives.` : undefined });
   });
   router.post("/delivered", async (req, res) => {
     const p = allProducts().find(x => x.id === String(req.body?.id || ""));
@@ -790,17 +875,28 @@ function register(app, ctx) {
     const it = itemOf(p); if (!it || it.state !== "sent" || !it.btnMsg || !it.btnChat) return { n: 0 };
     const b = build(p); if (b.type !== AMBAR) return { n: 0 };
     const w = { date: it.whenDate, time: it.whenTime };
-    b.deliveryDate = it.whenDate || ""; b.deliveryTime = it.whenTime || ""; b.dayName = dayAm(it.whenDate); b.departTime = it.whenTime || ""; b.arriveTime = it.whenArrive || ""; b.fromPlace = it.whenFrom || ""; b.toPlace = it.whenTo || "";
+    b.deliveryDate = it.whenDate || ""; b.deliveryTime = it.whenTime || ""; b.dayName = dayAm(it.whenDate); b.departTime = it.whenTime || ""; b.arriveTime = it.whenArrive || ""; b.fromPlace = it.whenFrom || ""; b.toPlace = it.whenTo || ""; b.geo = geoOk(+it.whenLat, +it.whenLng) && it.whenLat != null ? { lat: +it.whenLat, lng: +it.whenLng } : null;
     try {
       if (it.btnPhoto && it.capHtml) {
         const cap = driverCaption(b, it.note, it.sentBy, 900);
-        await tg("editMessageCaption", { chat_id: it.btnChat, message_id: it.btnMsg, caption: cap.slice(0, 1024), parse_mode: "HTML", reply_markup: deliveredButton(p.id) });
+        await tg("editMessageCaption", { chat_id: it.btnChat, message_id: it.btnMsg, caption: cap.slice(0, 1024), parse_mode: "HTML", reply_markup: deliveredButton(p.id, !!(db.items[p.id] && db.items[p.id].startedAt)) });
         it.capHtml = cap; persist(); return { n: 1 };
       }
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) return { n: 0, warn: "the driver group post could not be updated" }; }
     return { n: 0 };
   }
   const deliveredAt = id => db.items[id]?.deliveredAt || "";
-  return { isDelivered, deliveredAt, load, handleCallback, setDelivery, refreshPost, zeroSnapshot, zeroWipe, zeroRestore };
+  function deliveryRecords() { // v366: every delivered product with its times (for the delivery analysis in the PDFs)
+    const out = [], prods = allProducts();
+    for (const [id, it] of Object.entries(db.items)) {
+      if (!it || it.state !== "delivered") continue;
+      let group = it.own ? "own" : "", label = id; const p = prods.find(x => x.id === id);
+      if (p) { try { const b = build(p); group = group || groupOfType(b); label = labelOf(b); } catch {} }
+      out.push({ id, label, group: group || "", by: it.deliveredBy || "", deliveredAt: it.deliveredAt || "", deliveredTs: it.deliveredTs || 0, sentTs: it.sentTs || 0, startedTs: it.startedTs || 0, startedAt: it.startedAt || "", own: !!it.own });
+    }
+    return out;
+  }
+  const payOf = p => { const x = dvOf(p); return x && x.pay ? x.pay : null; }; // v365: the price typed when the product was sold / given a delivery (total · advance · balance · fee)
+  return { isDelivered, deliveredAt, deliveryRecords, payOf, parseGeo, load, handleCallback, setDelivery, refreshPost, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
