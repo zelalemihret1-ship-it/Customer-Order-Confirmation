@@ -154,7 +154,7 @@ function render(){
 function row(p){
   const cu=p.customer||{},sent=p.state==="sent";
   const m=[p.ptype,p.desc].filter(Boolean).join(" · ");
-  return '<div class="it drv" data-id="'+esc(p.id)+'">'+(p.state==="ready"?'<input class="chk" type="checkbox" data-bsel="'+esc(p.id)+'" '+(SELB.has(p.id)?"checked":"")+' aria-label="Select">':'')+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?' <span class="pill blue">🚚 On the way</span>':'')+(p.bundle?' <span class="pill">🧺 One message</span>':'')+'</div>'+
+  return '<div class="it drv" data-id="'+esc(p.id)+'">'+(p.state==="ready"?'<input class="chk" type="checkbox" data-bsel="'+esc(p.id)+'" '+(SELB.has(p.id)?"checked":"")+' aria-label="Select">':'')+thumb(p)+'<div class="mid"><div class="t">'+esc(lbl(p))+(sent?(p.startedAt?' <span class="pill blue">🚚 Started '+esc(String(p.startedAt).slice(11))+'</span>':' <span class="pill blue">🚚 On the way</span>'):'')+(p.bundle?' <span class="pill">🧺 One message</span>':'')+'</div>'+
     '<div class="m">'+(m?esc(m)+'<br>':'')+(p.orderId?'🧾 '+esc(p.orderId):'📦 Sold out')+(cu.name?' · 👤 '+esc(cu.name):'')+(cu.phone?'<br>📞 '+esc(cu.phone):'')+(cu.location?'<br>📍 '+esc(cu.location):'')+
     (p.total>0?'<br>🏷 Price '+esc(p.total)+' Birr':'')+(p.advance>0?' · 💵 Advance '+esc(p.advance)+' Birr':'')+(p.balance>0?'<br>💰 Remaining balance '+esc(p.balance)+' Birr':(p.paid?'<br>✅ Paid in full':''))+(p.fee>0?' · 🚚 Fee '+esc(p.fee)+' Birr':'')+(p.deliveryDate&&!p.whenDate?'<br>📅 Order date '+esc(p.deliveryDate):'')+(sent?'<br>Sent '+esc(p.sentAt)+(p.sentBy?' · '+esc(p.sentBy):''):'')+'</div></div>'+
     '<div class="rt">'+(p.state==="ready"?'<button class="btn sm sec" data-bsame="'+esc(p.id)+'" type="button">🧺 Same customer</button>':'')+'<button class="btn sm'+(sent?' sec':'')+'" data-send="'+esc(p.id)+'" type="button">'+(sent?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn sm gold" data-dn="'+esc(p.id)+'" type="button">✅ Delivered</button>'+(p.kind==="sold"?'<button class="btn sm sec" data-dv="'+esc(p.id)+'" type="button">✏️ Delivery</button>':'')+'</div>'+'<div class="sch"><button class="btn sm sec" data-pd="'+esc(p.id)+'" type="button">'+(p.whenDate?esc(ethTxt(p.whenDate).replace(/,\s*\d{4}$/,'')):'Select date')+' ▾</button><button class="btn sm sec" data-pt="'+esc(p.id)+'" type="button">Departs '+(p.whenTime?esc(fmt12(p.whenTime)):'—')+' ▾</button><button class="btn sm sec" data-pa="'+esc(p.id)+'" type="button">Arrives '+(p.whenArrive?esc(fmt12(p.whenArrive)):'—')+' ▾</button></div>'+(p.whenFrom||p.whenTo?'<div class="route">📍 '+esc(p.whenFrom||"—")+' → 🏁 '+esc(p.whenTo||"—")+'</div>':'')+'</div>';
@@ -172,10 +172,10 @@ const find=id=>{for(const c of S.cats){const x=c.items.find(i=>i.id===id);if(x)r
 // tap a product → ALL its description (product · customer · payment · delivery), then the actions
 function detailSheet(p){
   const cu=p.customer||{},r=(k,v)=>v?'<div class="dr"><span>'+k+'</span><b>'+v+'</b></div>':'';
-  const st=p.state==="done"?"✅ Delivered":p.state==="sent"?"🚚 On the way":"⏳ Waiting";
+  const st=p.state==="done"?"✅ Delivered"+(p.roadMin!=null?" · "+p.roadMin+" min on the road":""):p.state==="sent"?(p.startedAt?"🚚 On the road · started "+p.startedAt:"🚚 On the way (not started yet)"):"⏳ Waiting";
   const money=n=>n>0?esc(n)+' Birr':'';
   const loc=cu.location?esc(cu.location)+' · <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(cu.location)+'" target="_blank" rel="noopener">🗺 Map</a>':'';
-  const acts=p.state==="done"?'<div class="btns"><button class="btn red" id="dtUndo" type="button">↩ Not delivered (undo)</button></div>':'<div class="btns"><button class="btn" id="dtSend" type="button">'+(p.state==="sent"?'↻ Send again':'🚚 Send to driver')+'</button><button class="btn gold" id="dtDone" type="button">✅ Delivered</button></div>';
+  const acts=p.state==="done"?'<div class="btns"><button class="btn red" id="dtUndo" type="button">↩ Not delivered (undo)</button></div>':'<div class="btns"><button class="btn" id="dtSend" type="button">'+(p.state==="sent"?'↻ Send again':'🚚 Send to driver')+'</button>'+(p.state==="sent"&&!p.startedAt?'<button class="btn" id="dtStart" type="button">▶️ Start</button>':'')+'<button class="btn gold" id="dtDone" type="button">✅ Delivered</button></div>';
   open('<div class="hd"><b>'+esc(lbl(p))+'</b><button class="x" type="button">✕</button></div>'+
     (p.photo?'<img class="dph" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="">':'')+
     '<div class="dsec">PRODUCT</div>'+r("Product ID",esc(p.code))+r("Model",esc(p.model))+r("Type",esc(p.ptype))+r("Measurement",esc(p.desc))+r("Material",esc(p.material))+r("Color",esc(p.color))+r("Handle",esc(p.handle))+r("Service",esc(p.category))+r("Kind",p.orderId?"Customer order":"Sold out product")+r("Order ID",esc(p.orderId))+r("Note",esc(p.note))+
@@ -184,6 +184,7 @@ function detailSheet(p){
     '<div class="dsec">DELIVERY</div>'+r("Status",st)+r("Order delivery date",esc([p.deliveryDate,p.orderTime?fmt12(p.orderTime):""].filter(Boolean).join(" · ")))+r("Planned date",p.whenDate?esc(ethTxt(p.whenDate)):"")+r("Departure time",p.whenTime?esc(fmt12(p.whenTime)):"")+r("Arrival time (ETA)",p.whenArrive?esc(fmt12(p.whenArrive)):"")+r("Pickup point",esc(p.whenFrom))+r("Drop-off destination",esc(p.whenTo))+r("Sent to driver",esc([p.sentAt,p.sentBy].filter(Boolean).join(" · ")))+r("Delivered",esc([p.deliveredAt,p.deliveredBy].filter(Boolean).join(" · ")))+r("Sold out",esc(p.soldAt))+
     acts);
   if($("dtSend"))$("dtSend").onclick=()=>sendSheet(p);
+  if($("dtStart"))$("dtStart").onclick=async()=>{if(BUSY)return;BUSY=true;$("dtStart").disabled=true;const r=await api("/api/driver/start",p.bundle?{bundle:p.bundle}:{id:p.id});BUSY=false;close();take(r);};
   if($("dtDone"))$("dtDone").onclick=()=>confirmDone(p);
   if($("dtUndo"))$("dtUndo").onclick=()=>confirmUndo(p);
 }
@@ -254,10 +255,11 @@ function sendSheet(p){
    '<button type="button" class="opt" id="drTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="drTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="drTime" value="'+esc(tDef(p))+'">'+
    '<button type="button" class="opt" id="drArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="drArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="drArr" value="'+esc(p.whenArrive||"")+'">'+
    '<label>📍 Pickup point (origin)</label><input type="text" id="drFrom" maxlength="120" placeholder="e.g. AMBAR Furniture Workshop" value="'+esc(p.whenFrom||"AMBAR Furniture")+'">'+
-   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="drTo" maxlength="120" placeholder="Customer delivery address" value="'+esc(p.whenTo||cu.location||"")+'">'+GEO.html("drG",p.whenLat!=null?{lat:p.whenLat,lng:p.whenLng}:p.geoGuess,p.whenTo||cu.location||"")+
    '<div class="hint keep" style="margin:6px 0 0">🇪🇹 Ethiopia now: <b id="drNow"></b></div>'+
    '<textarea id="drNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="drGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send to driver group</button><button class="btn block sec" id="drSave" type="button">💾 Save date &amp; time only</button></div>');
+  const geo=GEO.wire("drG",p.whenLat!=null?{lat:p.whenLat,lng:p.whenLng}:p.geoGuess);
   let dd=dDef(p);
   const showD=()=>{$("drDateTxt").textContent=ethTxt(dd);$("drDateG").textContent=gTxt(dd);};showD();
   const tick=()=>{const el=$("drNow");if(!el)return clearInterval(tk);const n=ethNow();const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(n.date),e=gregToEth(+m[1],+m[2],+m[3]);el.textContent=EM[e.m-1]+" "+e.d+", "+e.y+" · "+n.time;},tk=setInterval(tick,20000);tick();
@@ -271,7 +273,8 @@ function sendSheet(p){
     if(!dd)return{err:"Choose the delivery date first."};if(!tt)return{err:"Choose the departure time."};if(!ar)return{err:"Choose the arrival time (ETA)."};
     if(ar<=tt)return{err:"The arrival time must be later than the departure time."};
     if(!fr)return{err:"Write the pickup point (origin)."};if(!to)return{err:"Write the drop-off destination."};
-    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to};};
+    const g=geo.get();if(g.err)return{err:g.err};
+    return{deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to,lat:g.lat!=null?g.lat:null,lng:g.lng!=null?g.lng:null};};
   $("drSave").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drSave").disabled=true;const d=await api("/api/driver/schedule",{id:p.id,...w});BUSY=false;close();take(d);};
   $("drGo").onclick=async()=>{if(BUSY)return;const w=sched();if(w.err){fm(w.err,"bad");return;}BUSY=true;$("drGo").disabled=true;$("drGo").textContent="Sending…";const note=$("drNote").value.trim();
     const d=await api("/api/driver/send",{id:p.id,note,...w});BUSY=false;close();take(d);};
@@ -294,12 +297,13 @@ function bundleSheet(items){
    '<button type="button" class="opt" id="bkTimeBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Departure time (ETD)</small><b id="bkTimeTxt" style="display:block"></b></span><span>🕒</span></button><input type="hidden" id="bkTime" value="'+esc(tDef(p0))+'">'+
    '<button type="button" class="opt" id="bkArrBtn" style="width:100%;background:#fbfcfd;font-family:inherit;text-align:left;justify-content:space-between"><span><small>Arrival time (ETA)</small><b id="bkArrTxt" style="display:block"></b></span><span>🏁</span></button><input type="hidden" id="bkArr" value="">'+
    '<label>📍 Pickup point (origin)</label><input type="text" id="bkFrom" maxlength="120" value="AMBAR Furniture">'+
-   '<label>🏁 Drop-off destination</label><input type="text" id="bkTo" maxlength="120" value="'+esc(cu.location||"")+'" placeholder="Customer delivery address">'+
+   '<label>🏁 Drop-off destination</label><input type="text" id="bkTo" maxlength="120" value="'+esc(cu.location||"")+'" placeholder="Customer delivery address">'+GEO.html("bkG",cu.geo||items[0].geoGuess,cu.location||"")+
    '<textarea id="bkNote" placeholder="Note for the driver (optional)" style="margin-top:8px"></textarea>'+
    '<div class="btns"><button class="btn block" id="bkGo" type="button" '+(S.group?'':'disabled')+'>🚚 Send '+items.length+' products as ONE message</button></div>');
   const n=id=>Math.max(0,parseFloat($(id).value)||0),R2=x=>Math.round(x*100)/100,money=x=>R2(x)+" Birr";
   const calc=()=>{const t=n("bkTotal"),a=n("bkAdv"),f=n("bkFee"),rem=Math.max(0,t-a);$("bkRem").textContent=t>0?(rem>0?money(rem):"✅ Paid in full"):"—";const due=rem+f;$("bkDue").textContent=due>0?money(due):"Nothing to collect";};
   ["bkTotal","bkAdv","bkFee"].forEach(id=>$(id).oninput=calc);calc();
+  const geoB=GEO.wire("bkG",items[0].geoGuess);
   let dd=dDef(p0);
   const showD=()=>{$("bkDateTxt").textContent=ethTxt(dd);$("bkDateG").textContent=gTxt(dd);};showD();
   $("bkDateBtn").onclick=()=>ethPicker(dd,v=>{dd=v;showD();});
@@ -309,8 +313,9 @@ function bundleSheet(items){
   $("bkArrBtn").onclick=()=>timePicker($("bkArr").value||$("bkTime").value,v=>{$("bkArr").value=v;showA();});
   $("bkGo").onclick=async()=>{if(BUSY)return;const tt=$("bkTime").value,ar=$("bkArr").value,fr=$("bkFrom").value.trim(),to=$("bkTo").value.trim();
     if(!dd){fm("Choose the delivery date first.","bad");return;}if(!tt){fm("Choose the departure time.","bad");return;}if(!ar){fm("Choose the arrival time (ETA).","bad");return;}if(ar<=tt){fm("The arrival time must be later than the departure time.","bad");return;}if(!fr){fm("Write the pickup point (origin).","bad");return;}if(!to){fm("Write the drop-off destination.","bad");return;}
+    const gb=geoB.get();if(gb.err){fm(gb.err,"bad");return;}
     BUSY=true;$("bkGo").disabled=true;$("bkGo").textContent="Sending…";
-    const d=await api("/api/driver/send-bundle",{ids:items.map(i=>i.id),note:$("bkNote").value.trim(),total:$("bkTotal").value,advance:$("bkAdv").value,fee:$("bkFee").value,deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to});
+    const d=await api("/api/driver/send-bundle",{ids:items.map(i=>i.id),note:$("bkNote").value.trim(),total:$("bkTotal").value,advance:$("bkAdv").value,fee:$("bkFee").value,deliveryDate:dd,deliveryTime:tt,arriveTime:ar,fromPlace:fr,toPlace:to,lat:gb.lat!=null?gb.lat:null,lng:gb.lng!=null?gb.lng:null});
     BUSY=false;close();if(d&&d.ok)SELB.clear();take(d);};
 }
 // ── ↩ Not delivered (undo a delivered product) ──
@@ -435,5 +440,6 @@ refresh();
 </script>
 <script src="/emoji.js?v=197" defer></script>
 <script src="/phone.js?v=2"></script>
+<script src="/geo.js?v=365"></script>
 </body>
 </html>
