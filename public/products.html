@@ -62,6 +62,7 @@ textarea{min-height:70px;resize:vertical}label{display:block;font-size:12.5px;fo
 .bigimg{width:100%;max-height:300px;object-fit:cover;border-radius:16px;background:#eef1f5;display:block;margin-bottom:6px}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
 .srow{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:box-shadow .15s}.bigc.srow{position:relative}
+.tgh{display:flex;justify-content:space-between;align-items:center;grid-column:1/-1;margin:12px 0 4px;padding:7px 12px;border-radius:10px;background:#efe6cf;color:#0f2e25;font-weight:900;font-size:13px;letter-spacing:.4px;text-transform:uppercase}.tgh span:last-child{background:#fff;border-radius:999px;padding:1px 10px;font-size:12px}
 .sw{position:relative;display:block;flex:none}.bigc .sw{width:100%}.sot{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;background:rgba(198,40,40,.92);color:#fff;font-weight:900;font-size:9px;letter-spacing:.4px;padding:2px 0;pointer-events:none;line-height:1.2}.bigc .sot{font-size:20px;padding:7px 0;letter-spacing:1px}
 </style></head>
 <body>
@@ -141,6 +142,12 @@ function card(p){const a=ACT[TAB],chk=canAct()?'<input class="chk" type="checkbo
   const btn=canAct()?'<button class="btn sm '+(TAB==="sold"?"sec":"")+'" data-adv="'+esc(p.id)+'">'+a.label+'</button>'+(canBack()?'<button class="btn sm sec" data-back="'+esc(p.id)+'">'+BACK[TAB].label+'</button>':"")+(CAN?'<button class="btn sm sec" data-edit="'+esc(p.id)+'" title="Edit photo and details">✏️ Edit</button>':"")+(OWNER?'<button class="btn sm red" data-del="'+esc(p.id)+'" title="Delete">🗑</button>':""):(CAN?'<button class="btn sm sec" data-edit="'+esc(p.id)+'" title="Edit photo and details">✏️ Edit</button>':"");
   const sr=$("q").value.trim()?"":" srow";if(VIEW==="large")return'<div class="bigc'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"ph")+'<div class="bd"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div><div class="btns" style="margin-top:8px">'+btn+'</div></div></div>';
   return'<div class="it'+sr+'" data-id="'+esc(p.id)+'" data-open="'+esc(p.id)+'">'+chk+img(p,"th")+'<div class="mid"><div class="t">'+esc(name(p))+'</div><div class="m">'+esc(meta(p))+'</div><div class="tg">'+kind(p)+stagePill(p)+'</div></div><div class="rt">'+btn+'</div></div>';}
+// v361: the Sold tab sits by PRODUCT TYPE (Shoe Shelf, Console Table …), the biggest type first; the other tabs stay one list
+function rows(L){
+  if(TAB!=="sold")return L.map(card).join("");
+  const m=new Map();L.forEach(p=>{const n=String(p.ptype||"").trim().replace(/\s+/g," ")||"Other",k=n.toLowerCase();if(!m.has(k))m.set(k,{name:n,items:[]});m.get(k).items.push(p);});
+  return [...m.values()].sort((a,b)=>b.items.length-a.items.length||a.name.localeCompare(b.name)).map(g=>'<div class="tgh"><span>'+esc(g.name)+'</span><span>'+g.items.length+'</span></div>'+g.items.map(card).join("")).join("");
+}
 function render(){
   if(!D)return;
   $("nW").textContent=D.counts.workshop;$("nF").textContent=D.counts.finishing||0;$("nS").textContent=D.counts.stock;$("nD").textContent=D.counts.sold;
@@ -149,7 +156,7 @@ function render(){
   const L=filtered(),all=list(),ids=new Set(all.map(p=>p.id));for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
   const allOn=L.length&&L.every(p=>SEL.has(p.id));
   $("out").innerHTML=(canAct()&&L.length?'<label class="sa"><input class="chk" type="checkbox" id="selAll" '+(allOn?"checked":"")+'> Select all ('+L.length+')</label>':"")+
-    (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1">'+L.map(card).join("")+'</div>':'<div class="card" id="pList" style="padding:4px 15px">'+L.map(card).join("")+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
+    (L.length?(VIEW==="large"?'<div class="bigGrid" id="pList" data-grid="1">'+rows(L)+'</div>':'<div class="card" id="pList" style="padding:4px 15px">'+rows(L)+'</div>'):'<div class="card"><div class="empty">'+(all.length?"No product matches your search.":EMPTY[TAB])+'</div></div>');
   const pl=$("pList");if(pl&&CAN&&!$("q").value.trim())makeSortable(pl,()=>{const ids=[...pl.querySelectorAll("[data-id]")].map(x=>x.dataset.id);ids.forEach((id,i)=>{const p=list().find(x=>x.id===id);if(p)p.rank=i;});api("/api/products/reorder",{ids});});
   bar();
 }
