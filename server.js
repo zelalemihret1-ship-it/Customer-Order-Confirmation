@@ -2369,7 +2369,7 @@ async function sendAnswerButton(order, chatId) {
   const kb = keyboard(order.id, order);
   if (!kb.inline_keyboard.length) return { ok: false, error: "PUBLIC_BASE_URL is not https" };
   try {
-    const sent = await telegram("sendMessage", { chat_id: String(chatId), text: (order._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below"), reply_markup: kb });
+    const sent = await telegram("sendMessage", { chat_id: String(chatId), text: (order._edited && !order.closed ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below"), reply_markup: kb });
     return { ok: true, messageId: sent.message_id };
   } catch (error) { return { ok: false, error: error.message }; }
 }
@@ -3305,6 +3305,60 @@ app.post("/api/orders", upload.fields([{ name: "productPhoto", maxCount: 8 }, { 
 // ── Edit an existing order (✏️ button in the admin bot). The Google Sheet row of the SAME order is updated, never a new row. ──
 const EDITABLE_FIELDS = ["orderId", "product", "length", "width", "height", "material", "color", "style", "design", "handle", "door", "partition", "drawer", "additionalFeatures",
   "customerName", "phone", "location", "telegramUsername", "telegramPhone", "payment", "advance", "orderDate", "completionDate", "deliveryType", "deliveryService", "deliveryFee", "deliveryDate", "deliveryTime", "productModel"];
+// v357: an order that is deal-closed (paid in full), sold out / delivered, or already sent to the workshop as its own product is NEVER linked to a product
+function orderLinkBlock(o, pieces) {
+  const ps = Array.isArray(pieces) ? pieces : [];
+  if (o.paidFull) return "Deal closed (paid in full)";
+  if (ps.some(p => p.status === "sold") || (ps.length && (o.productIds || []).every(id => driverModule.isDelivered(id)))) return "Sold out / delivered";
+  const linked = new Set(o.linkedProductIds || []);
+  if ((o.productIds || []).some(id => !linked.has(id)) || (o.workshopSent && !o.workshopSent.assigned)) return "Already sent to a workshop product";
+  return "";
+}
+const orderRemaining = o => o.paidFull ? 0 : (o.remainingBalance !== undefined && o.remainingBalance !== null && o.remainingBalance !== "") ? Math.max(0, parseFloat(String(o.remainingBalance).replace(/,/g, "")) || 0) : Math.max(0, (parseFloat(String(o.payment || "").replace(/,/g, "")) || 0) - (parseFloat(String(o.advance || "").replace(/,/g, "")) || 0));
+app.post("/api/orders/:id/delivered-notice", async (req, res) => { // v357: delivered order → the "Paid in full" group topic (with the remaining amount when not paid in full)
+  try {
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+    await supabaseReady; if (supabase) await loadOrders();
+    const o = orders.find(x => String(x.id) === String(req.params.id)); if (!o) return res.status(404).json({ ok: false, error: "Order not found." });
+    const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p]));
+    const ids = Array.isArray(o.productIds) ? o.productIds : [];
+    if (!ids.length || !ids.every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold")) return res.json({ ok: false, error: "This order's product is not delivered yet." });
+    const rem = orderRemaining(o), by = req.actor?.name || "Admin";
+    const text = `🚚 <b>DELIVERED</b>\n${orderBrief(o)}\n${o.paidFull ? "<b>Payment:</b> 💰 PAID IN FULL" : `<b>Payment:</b> ⏳ NOT paid in full\n<b>Total:</b> ${esc(o.payment || "—")}\n<b>Advance:</b> ${esc(o.advance || "—")}\n<b>Remaining:</b> ${rem.toLocaleString("en")} Birr`}\n<b>Sent by:</b> ${esc(by)}`;
+    await notifyTopic(o, "paid", text);
+    if (o.paidPostError) return res.json({ ok: false, error: "Not posted: " + o.paidPostError });
+    o.paidNoticeAt = new Date().toISOString(); await saveOrderRecord(o);
+    res.json({ ok: true, remaining: rem, paidFull: !!o.paidFull, message: o.paidFull ? "✅ Sent to the Paid in full section." : `✅ Sent to the Paid in full section · remaining ${rem.toLocaleString("en")} Birr.` });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+// v358: 💳 Payments page — delivered but not fully paid orders: mark Paid in full, or type the remaining balance to follow up
+app.post("/api/orders/:id/remaining", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+    await supabaseReady; if (supabase) await loadOrders();
+    const o = orders.find(x => String(x.id) === String(req.params.id)); if (!o) return res.status(404).json({ ok: false, error: "Order not found." });
+    if (o.paidFull) return res.json({ ok: false, error: "This order is already paid in full." });
+    const raw = String(req.body?.amount ?? "").replace(/,/g, "").trim(), n = Number(raw);
+    if (raw === "" || !isFinite(n) || n < 0) return res.json({ ok: false, error: "Type the remaining balance as a number (0 or more)." });
+    o.remainingBalance = String(n); o.remainingBy = req.actor?.name || "Admin"; o.remainingAt = new Date().toISOString();
+    o.balanceLog = [...(o.balanceLog || []), { amount: n, by: o.remainingBy, at: o.remainingAt }].slice(-30);
+    await saveOrderRecord(o);
+    res.json({ ok: true, remaining: n, message: `✅ Remaining balance saved: ${n.toLocaleString("en")} Birr.` });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post("/api/orders/:id/mark-paid", async (req, res) => {
+  try {
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+    await supabaseReady; if (supabase) await loadOrders();
+    const o = orders.find(x => String(x.id) === String(req.params.id)); if (!o) return res.status(404).json({ ok: false, error: "Order not found." });
+    if (o.paidFull) return res.json({ ok: true, message: "Already recorded as paid in full." });
+    o.paidFull = true; o.paidFullAt = new Date().toISOString(); o.remainingBalance = "0";
+    await saveOrderRecord(o); await updateAuditCopies(o).catch(() => {});
+    await notifyTopic(o, "paid", paidTopicText(o, req.actor?.name || "Admin")); // same notice as the bot's 💰 button; nothing goes to the customer or the workshop group
+    await saveOrderRecord(o);
+    res.json({ ok: true, message: "💰 Recorded as paid in full." });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 // v252: Orders view (Quick → Orders): every order with its SALES person and the STAGE of its product(s) — Not sent · In workshop · In finishing · In stock · Sold out
 app.get("/api/orders/view", async (req, res) => {
   try {
@@ -3316,7 +3370,7 @@ app.get("/api/orders/view", async (req, res) => {
       const pieces = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)
         .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
       const out = Object.fromEntries([...EDITABLE_FIELDS, "id", "photo", "cardImage", "status", "createdAt", "createdByName"].map(k => [k, o[k] ?? ""]));
-      return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces };
+      return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces, linkBlock: orderLinkBlock(o, pieces), remaining: orderRemaining(o), paidNoticeAt: o.paidNoticeAt || "", remainingTyped: o.remainingBalance !== undefined && o.remainingBalance !== null && o.remainingBalance !== "", deliveredAt: o.deliveredAtStamp || "" };
     });
     res.json({ ok: true, orders: list });
   } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
@@ -3384,7 +3438,8 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
     if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
     if (order.paidFull) return res.status(403).json({ ok: false, error: "This order is closed (paid in full). It can no longer be edited." });
     const body = req.body || {}, changed = [];
-    const wasConfirmed = order.status === "Confirmed"; // v346: a confirmed order stays confirmed after an edit
+    const prevStatus = order.status; // v357: an edit NEVER changes the decision (Confirmed / Rejected / Follow-up / Pending stay as they were)
+    const wasConfirmed = prevStatus === "Confirmed" || prevStatus === "Rejected";
     for (const k of EDITABLE_FIELDS) {
       if (!(k in body)) continue;
       let nv = String(body[k] ?? "").trim();
@@ -3405,7 +3460,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
       const r = await refreshCardMessages(order, cardImage.path).catch(() => ({ admins: 0 }));
       tgNote = ` Card updated in the admin bot (${r.admins}).`;
       // The customer gets the edited order again (new card + answer button); they can answer it again.
-      if (wasConfirmed) order.closed = true; else { order.status = "Pending"; order.closed = false; }
+      if (wasConfirmed) order.closed = true; else { order.status = prevStatus || "Pending"; order.closed = false; }
       order._edited = true;
       const chat = String(order.telegramChatId || ""), errs = [];
       let ok = false, inPlace = false;
@@ -3423,6 +3478,7 @@ app.put("/api/orders/:id", upload.fields([{ name: "productPhoto", maxCount: 8 },
         if (!ok) { const s1 = await sendBotCard(order, chat, cardImage.path, { edited: true }); if (s1.ok) { ok = true; order.sender = "bot"; order.botButtonsMessageId = s1.messageId; order.telegramMessageId = s1.messageId; } else errs.push("bot: " + s1.error); }
       }
       delete order._edited;
+      order.status = prevStatus || order.status; if (wasConfirmed) order.closed = true; // v357: nothing above may change the decision
       if (ok) { order.sent = true; order.customerDelivered = true; order.deliveryNote = ""; if (!inPlace) tgNote += " ✅ Edited order sent to the customer again."; }
       else tgNote += ` ❌ Edited order NOT sent to the customer (${errs.join(" | ").slice(0, 300) || "no route"}). The customer must press Start in the AMBAR bot, or your Telegram account must be connected.`;
       await saveOrderRecord(order).catch(() => {});
@@ -3632,7 +3688,7 @@ app.post("/api/telegram/webhook", async (req, res) => {
       if (foundA) {
         // v193n: text-only "Please answer your order below" message with the real 🔗 / ✅ / ❌ / 💬 buttons (sent by the admin's own account, via the bot's inline mode)
         const resA = [{ type: "article", id: `a${foundA.id}`, title: `Order ${foundA.orderId}`, description: "Please answer your order below",
-          input_message_content: { message_text: foundA._edited ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below" }, reply_markup: keyboard(foundA.id, foundA) }];
+          input_message_content: { message_text: foundA._edited && !foundA.closed ? "✏️ The order was edited — please answer again 👇" : "👇 Please answer your order below" }, reply_markup: keyboard(foundA.id, foundA) }];
         await safely("answerInlineQuery(answer)", () => telegram("answerInlineQuery", { inline_query_id: inlineQuery.id, results: resA, cache_time: 0, is_personal: true }));
       }
       const found = !foundA && m && orders.find(item => String(item.id) === m[1]);
@@ -4023,7 +4079,7 @@ async function assignProductToCustomer(p, cust, d, by) {
   try { await linkOrderToCustomer(o); } catch (e) { console.warn("QR assign: customer order list not updated:", e.message); }
   return o;
 }
-const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, resolveUser: resolveUserEntity, onProductEdited: id => driverModule.refreshPost(id), admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, resolveUser: resolveUserEntity, onProductEdited: id => driverModule.refreshPost(id), admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, orderLinkBlock: o => { const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p])); return orderLinkBlock(o, (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)); }, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
 const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, assignProduct: assignProductToCustomer, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
