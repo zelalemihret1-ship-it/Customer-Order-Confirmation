@@ -20,35 +20,49 @@ input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8
 try{Telegram.WebApp.ready();Telegram.WebApp.expand();}catch(e){}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>Number(n||0).toLocaleString("en");
-let H={},ALL=[];
+let H={},ALL=[],RDY=[];
 try{const id=Telegram.WebApp.initData||"";if(id)H["X-Telegram-Init-Data"]=id;}catch(e){}try{const k=localStorage.getItem("ownerKey")||"";if(k)H["X-Setup-Key"]=k;}catch(e){}
 const out=document.getElementById("out");
 const post=(u,b)=>fetch(u,{method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(r=>r.json());
 async function load(){
   const d=await(await fetch("/api/orders/view",{headers:H,cache:"no-store"})).json();if(!d.ok)throw new Error(d.error||"Not available");
-  ALL=d.orders.filter(o=>o.status!=="Rejected"&&o.delivered&&!o.paidFull);draw();
+  ALL=d.orders.filter(o=>o.status!=="Rejected"&&o.delivered&&!o.paidFull);
+  try{const r=await(await fetch("/api/ready/payments",{headers:H,cache:"no-store"})).json();RDY=r.ok?r.products:[];}catch(e){RDY=[];}
+  draw();
 }
+const logHtml=l=>(l&&l.length)?`<div class="m" style="margin-top:6px">${l.slice().reverse().map(x=>`➕ ${fmt(x.amount)} · ${esc(String(x.at||"").slice(0,10))} → left ${fmt(x.after)}`).join("<br>")}</div>`:"";
+const acts=(tel,needTotal)=>`<div style="margin-top:8px">${needTotal?`<input type="text" inputmode="decimal" placeholder="Total price" data-total> `:""}<input type="text" inputmode="decimal" placeholder="Money received" data-in> <button class="btn" type="button" data-pay>➕ Add payment</button></div>
+    <button class="btn go" type="button" data-paid>💰 Paid in full</button>${tel?`<a class="btn" href="#" data-phone="${tel}">📞 Call</a>`:""}`;
 function draw(){
-  const tot=ALL.reduce((a,o)=>a+Number(o.remaining||0),0);
+  const tot=ALL.reduce((a,o)=>a+Number(o.remaining||0),0)+RDY.reduce((a,p)=>a+(p.remaining||0),0);
   out.className="";
-  out.innerHTML=`<div class="sum"><div class="c"><span class="m">Delivered, not paid in full</span><b>${ALL.length}</b></div><div class="c"><span class="m">Total remaining</span><b style="color:#a32d2d">${fmt(tot)}</b></div></div>`+
-  (ALL.length?ALL.map(o=>{const tel=String(o.phone||"").replace(/[^\d+]/g,"");
-    return `<div class="c" data-o="${esc(o.id)}"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t">${o.remainingTyped?"✍ typed":"calculated"}</span></div>
+  out.innerHTML=`<div class="sum"><div class="c"><span class="m">Delivered, not paid in full</span><b>${ALL.length+RDY.length}</b></div><div class="c"><span class="m">Total remaining</span><b style="color:#a32d2d">${fmt(tot)}</b></div></div>`+
+  (ALL.length?`<div class="m" style="margin:14px 4px 0"><b>📋 Orders</b></div>`+ALL.map(o=>{const tel=String(o.phone||"").replace(/[^\d+]/g,"");
+    return `<div class="c" data-o="${esc(o.id)}" data-k="order"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t">${o.remainingTyped?"✍ updated":"calculated"}</span></div>
     <div class="m">${esc(o.customerName)} · ${esc(o.orderId)}</div><div class="m">${o.deliveryDate?"Delivery":"Completion"}: ${esc(o.deliveryDate||o.completionDate||"—")}</div>
     <div class="r"><span>Total / Advance</span><span>${esc(o.payment||"—")} / ${esc(o.advance||"—")}</span></div>
     <div class="r"><b>Remaining</b><b style="color:#a32d2d">${fmt(o.remaining)} Birr</b></div>
-    <div style="margin-top:8px"><input type="text" inputmode="decimal" placeholder="Remaining balance" data-in> <button class="btn" type="button" data-save>✍ Save</button></div>
-    <button class="btn go" type="button" data-paid>💰 Paid in full</button>${tel?`<a class="btn" href="#" data-phone="${tel}">📞 Call</a>`:""}<a class="btn" href="#" data-open>Open order</a>
-    <div class="msg"></div></div>`;}).join(""):`<div class="c">Every delivered order is paid in full. 🎉</div>`);
+    ${logHtml(o.paymentLog)}${acts(tel,false)}<a class="btn" href="#" data-open>Open order</a>
+    <div class="msg"></div></div>`;}).join(""):"")+
+  (RDY.length?`<div class="m" style="margin:14px 4px 0"><b>🛋 Readymade products</b></div>`+RDY.map(p=>
+    `<div class="c" data-o="${esc(p.id)}" data-k="ready"><div class="r"><b>${esc(p.ptype||"Product")}</b><span class="t">${p.typed?"✍ updated":"no balance yet"}</span></div>
+    <div class="m">${esc(p.code)}${p.model?"-"+esc(p.model):""}${p.color?" · "+esc(p.color):""}</div><div class="m">👤 ${esc(p.customer||"—")}</div>
+    <div class="m">Delivered: ${esc(p.deliveredAt||p.soldAt||"—")}</div>
+    <div class="r"><b>Remaining</b><b style="color:#a32d2d">${p.typed?fmt(p.remaining)+" Birr":"—"}</b></div>
+    ${logHtml(p.log)}${acts("",!p.typed)}<div class="msg"></div></div>`).join(""):"")+
+  (!ALL.length&&!RDY.length?`<div class="c">Every delivered order and readymade product is paid in full. 🎉</div>`:"");
 }
 out.addEventListener("click",async e=>{
-  const card=e.target.closest("[data-o]");if(!card)return;const id=card.dataset.o,msg=card.querySelector(".msg");
+  const card=e.target.closest("[data-o]");if(!card)return;const id=card.dataset.o,kind=card.dataset.k,msg=card.querySelector(".msg");
+  const base=(kind==="ready"?"/api/ready/":"/api/orders/")+encodeURIComponent(id);
   const say=(t,ok)=>{msg.className="msg "+(ok?"ok":"bad");msg.textContent=t;};
   if(e.target.closest("[data-open]")){e.preventDefault();location.href="/orderview.html?id="+encodeURIComponent(id)+location.hash;return;}
-  if(e.target.closest("[data-save]")){e.preventDefault();const v=card.querySelector("[data-in]").value;say("Saving…",true);
-    try{const r=await post("/api/orders/"+encodeURIComponent(id)+"/remaining",{amount:v});if(!r.ok)return say("❌ "+(r.error||"Not saved"),false);await load();}catch(x){say("❌ "+x.message,false);}return;}
-  if(e.target.closest("[data-paid]")){e.preventDefault();if(!confirm("Record this order as PAID IN FULL? It will be closed."))return;say("Saving…",true);
-    try{const r=await post("/api/orders/"+encodeURIComponent(id)+"/mark-paid");if(!r.ok)return say("❌ "+(r.error||"Not saved"),false);await load();}catch(x){say("❌ "+x.message,false);}}
+  if(e.target.closest("[data-pay]")){e.preventDefault();const v=card.querySelector("[data-in]").value,t=card.querySelector("[data-total]");say("Saving…",true);
+    try{const r=await post(base+"/payment",{received:v,total:t?t.value:""});if(!r.ok)return say("❌ "+(r.error||"Not saved"),false);
+      if(Number(r.remaining)===0){if(confirm(r.message+"\n\nNothing is left. Record it as PAID IN FULL?")){const r2=await post(base+"/mark-paid");if(!r2.ok)return say("❌ "+(r2.error||"Not saved"),false);}}
+      await load();}catch(x){say("❌ "+x.message,false);}return;}
+  if(e.target.closest("[data-paid]")){e.preventDefault();if(!confirm("Record this as PAID IN FULL? It will be closed."))return;say("Saving…",true);
+    try{const r=await post(base+"/mark-paid");if(!r.ok)return say("❌ "+(r.error||"Not saved"),false);await load();}catch(x){say("❌ "+x.message,false);}}
 });
 load().catch(e=>{out.textContent="Could not load: "+e.message;});
 </script><script src="/phone.js?v=2"></script>
