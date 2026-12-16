@@ -800,6 +800,7 @@ function register(app, ctx) {
     } catch (e) { if (!/not modified/i.test(String(e?.message || e))) return { n: 0, warn: "the driver group post could not be updated" }; }
     return { n: 0 };
   }
-  return { isDelivered, load, handleCallback, setDelivery, refreshPost, zeroSnapshot, zeroWipe, zeroRestore };
+  const deliveredAt = id => db.items[id]?.deliveredAt || "";
+  return { isDelivered, deliveredAt, load, handleCallback, setDelivery, refreshPost, zeroSnapshot, zeroWipe, zeroRestore };
 }
 module.exports = { register };
