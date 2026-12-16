@@ -89,6 +89,22 @@ function buildWeeklyReport({ analysis: A, photos = {}, by = "Admin" }) {
       doc.moveDown(0.4);
     }
 
+    // ── v366: delivery analysis ──
+    if (A.delivery) {
+      const D = A.delivery, DAm = require("./deliveryanalysis");
+      doc.addPage(); h1("Delivery analysis", "Deliveries marked delivered in this " + PW);
+      if (!D.total) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No product was delivered in this " + PW + ".", L, doc.y);
+      else {
+        doc.fillColor(INK).font("Helvetica-Bold").fontSize(11).text(D.total + " delivered  -  " + D.ambar + " by Ambar delivery  -  " + D.own + " own / pick up  -  " + D.started + " with a Start time", L, doc.y, { width: W }); doc.moveDown(0.8);
+        h2("Delivered by delivery type"); D.byType.forEach(x => row(x.name, x.n + " pcs", x.pct, BRAND2));
+        doc.moveDown(0.4); h2("Delivered by driver"); if (!D.byDriver.length) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No driver deliveries.", L, doc.y); D.byDriver.forEach(x => row(x.name, x.n + " pcs", x.pct, GOLD));
+        doc.moveDown(0.6); h2("Time (Start to Delivered)");
+        if (!D.started) doc.fillColor(MUTED).font("Helvetica").fontSize(10).text("No delivery has a Start time yet - the driver presses Start when he leaves.", L, doc.y, { width: W });
+        else { doc.fillColor(INK).font("Helvetica").fontSize(10.5).text("Average time on the road: " + DAm.fmtMin(D.avgRoad) + "   -   fastest " + DAm.fmtMin(D.fastest) + "   -   slowest " + DAm.fmtMin(D.slowest), L, doc.y, { width: W }); doc.moveDown(0.3);
+          doc.text("Average wait before the driver left (sent to Start): " + DAm.fmtMin(D.avgWait) + "   -   sent to delivered: " + DAm.fmtMin(D.avgTotal), L, doc.y, { width: W }); }
+      }
+    }
+
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) { doc.switchToPage(range.start + i); doc.page.margins.bottom = 0; doc.fillColor(MUTED).font("Helvetica").fontSize(8).text("AMBAR Furniture - " + PW + "ly analysis " + fD(A.week.start) + " to " + fD(A.week.end) + "  -  page " + (i + 1) + " of " + range.count, L, doc.page.height - 32, { width: W, align: "center", lineBreak: false }); }
     doc.end();
