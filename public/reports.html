@@ -333,6 +333,27 @@ button[data-a]:not([data-a="hist"]):not([data-a="mhist"]){display:none!important
 .dpx .pl{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}.dpx .pl.way{background:#fff1d4;color:#8a5a00}.dpx .pl.ok{background:#e2f5ea;color:#17824c}
 .asg{display:inline-block;background:#e5f1fb;color:#14598f;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700}
 .hint:not(.keep){display:none!important}header .sub{display:none!important}
+
+/* v361 weekly analysis */
+.wk{display:block}
+.wnav{display:flex;gap:8px;align-items:center;margin-bottom:12px}.wnav .b{padding:10px 14px;font-size:15px;white-space:nowrap}.wnav .b.gold{font-size:13px}.wnav .b:disabled{opacity:.35}
+.wnav select{flex:1;min-width:0;padding:11px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:13px;color:var(--ink)}
+.wdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 10px 8px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px}.wdn{font-size:12px;font-weight:800;color:var(--blue);height:14px}
+.wdb{width:100%;max-width:34px;height:56px;background:#eef0f3;border-radius:7px;display:flex;align-items:flex-end;overflow:hidden}.wdb i{display:block;width:100%;background:var(--blue);border-radius:7px}
+.wdl{font-size:11px;font-weight:700;color:var(--mute);text-align:center;line-height:1.2}.wdl small{display:block;font-weight:600;opacity:.8}
+.wtype{background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px 12px 12px;margin-bottom:12px}
+.wtype .gh{margin:6px -4px 4px}.wsub{font-size:12px;color:var(--mute);font-weight:700;margin:0 0 6px}
+.wlab{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--green);margin:12px 0 6px}
+.wm{display:flex;gap:11px;align-items:center;padding:7px 0;border-top:1px solid #f0ece2}.wm:first-of-type{border-top:0}
+.wimg{width:64px;height:64px;border-radius:12px;object-fit:cover;background:#eef1f5;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px}
+.wmid{flex:1;min-width:0}.wnm{font-weight:800;font-size:14.5px;color:var(--ink);overflow-wrap:anywhere}
+.wcodes{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 5px}.wcodes .code{font-size:10.5px;padding:1px 6px}
+.wb{height:8px;border-radius:4px;background:#eef0f3;overflow:hidden}.wb i{display:block;height:100%;border-radius:4px}
+.wnum{text-align:right;flex:none;min-width:54px}.wnum b{display:block;font-size:17px;color:var(--ink)}.wnum small{font-size:11px;color:var(--mute);font-weight:700}
+.wrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 48px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #f0ece2}.wrow:first-of-type{border-top:0}
+.wl b{display:block;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}.wl small{display:block;font-size:11px;color:var(--mute);font-weight:600;margin-top:1px}.wp{text-align:right;font-weight:800;font-size:13.5px}
+@media(max-width:520px){.wrow{grid-template-columns:minmax(0,1fr) 44px}.wrow .wb{grid-column:1/-1;order:3}.wimg{width:58px;height:58px}.seg button{font-size:11px;padding:9px 1px}.seg button small{font-size:9.5px}}
 </style>
 </head>
 <body>
@@ -400,8 +421,60 @@ const isCus=p=>p.orderType==="ORDER"||p.orderType==="CUSTOM";
 const realSales=p=>{const s=p.sold||{},v=String(s.salesInfo||"");return (v&&!/^S\.?[RO]$/i.test(v))?v:(s.salesName||p.salesName||s.by||"");};
 const nf=v=>(v===""||v==null)?"":Number(v).toLocaleString("en-US",{maximumFractionDigits:3});
 let showOld=false;
+// v361 WEEKLY analysis: sold models by product type (% + photo) and material cut by %, Monday → Sunday (Ethiopian dates). Numbers come from /api/reports/weekly.
+let WK={start:"",data:null,loading:false,err:""};
+async function loadWeekly(start){
+  if(WK.loading)return;WK.loading=true;WK.err="";if(tab==="wk")renderWeekly();
+  const d=await api("/api/reports/weekly"+(start?"?start="+encodeURIComponent(start):""));
+  WK.loading=false;
+  if(d&&d.ok){WK.data=d;WK.start=d.week.start;}else WK.err=(d&&d.error)||"The weekly analysis could not be loaded.";
+  if(tab==="wk")renderWeekly();
+}
+function renderWeekly(){
+  const out=$("out");out.className="wk";$("extra").innerHTML="";
+  const A=WK.data,K=(l,n,sub,c)=>'<div class="kpi" style="border-left-color:'+c+'"><div class="l">'+l+'</div><div class="n">'+n+'</div><div class="s">'+sub+'</div></div>';
+  if(!A){
+    $("kpis").innerHTML="";
+    out.innerHTML=WK.err?'<div class="empty"><b>'+esc(WK.err)+'</b><br><button class="b" id="wkRetry" type="button" style="margin-top:10px">↻ Try again</button></div>':'<div class="empty">Loading the weekly analysis…</div>';
+    const rb=$("wkRetry");if(rb)rb.onclick=()=>loadWeekly(WK.start);
+    if(!WK.loading&&!WK.err)loadWeekly(WK.start);
+    return;
+  }
+  const W=A.week,idx=A.weeks.findIndex(x=>x.start===W.start),DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const rng=(a,b)=>{const x=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(a),y=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(b);if(!x||!y)return a+" – "+b;return x[1]===y[1]&&x[2]===y[2]?(+x[3])+" – "+fmtD(b):fmtD(a).replace(" "+x[1],"")+" – "+fmtD(b);}; // 5 – 11 Tahsas 2019
+  const delta=(n,p)=>n===p?"same as last week":(n>p?"▲ +"+(n-p):"▼ −"+(p-n))+" vs last week ("+p+")";
+  const bar=(label,sub,pc,color)=>'<div class="wrow"><div class="wl"><b>'+esc(label)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</div><div class="wb"><i style="width:'+(pc>0?Math.max(3,Math.min(100,pc)):0)+'%;background:'+color+'"></i></div><div class="wp">'+pc+'%</div></div>';
+  const mrow=m=>'<div class="wm">'+(m.photo?'<img class="wimg" loading="lazy" src="/api/reports-photo/'+esc(m.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=&quot;wimg no&quot;>🛋</div>\'">':'<div class="wimg no">🛋</div>')
+    +'<div class="wmid"><div class="wnm">'+esc(m.name)+'</div><div class="wcodes">'+m.codes.map(c=>'<span class="code">'+esc(c)+'</span>').join("")+'</div><div class="wb"><i style="width:'+Math.max(3,Math.min(100,m.pct))+'%;background:#17604b"></i></div></div><div class="wnum"><b>'+m.pct+'%</b><small>'+m.n+' pc'+(m.n===1?"":"s")+'</small></div></div>';
+  const maxDay=Math.max(1,...A.days.map(d=>d.n));
+  $("kpis").innerHTML=K("Sold out",A.soldTotal,delta(A.soldTotal,A.prevSoldTotal),"#14598f")+K("Types sold",A.types.length,"product types this week","#1f8f55")+K("Material cuts",A.cutsTotal,A.cutGroups.length?A.cutGroups.length+" group"+(A.cutGroups.length===1?"":"s")+" used":"no material cut","#8a5a00");
+  let h='<div class="wnav"><button type="button" class="b" id="wkOlder" '+(idx<0||idx>=A.weeks.length-1?"disabled":"")+' title="Older week">◀</button>'
+    +'<select id="wkSel">'+A.weeks.map(x=>'<option value="'+esc(x.start)+'" '+(x.start===W.start?"selected":"")+'>'+esc((x.current?"This week: ":"")+rng(x.start,x.end)+" ("+x.sold+" sold)")+'</option>').join("")+'</select>'
+    +'<button type="button" class="b" id="wkNewer" '+(idx<=0?"disabled":"")+' title="Newer week">▶</button><button type="button" class="b gold" id="wkPdf" title="Weekly analysis as a PDF with photos">📄 PDF</button></div>';
+  h+='<div class="wdays">'+A.days.map((d,i)=>'<div class="wd"><div class="wdn">'+(d.n||"")+'</div><div class="wdb"><i style="height:'+(d.n?Math.max(8,d.n/maxDay*100):0)+'%"></i></div><div class="wdl">'+DN[i]+'<small>'+(+d.d.slice(8))+'</small></div></div>').join("")+'</div>';
+  h+='<h3 class="sec" style="margin:16px 2px 8px">🔴 Sold out by product type</h3>';
+  if(!A.types.length)h+='<div class="empty"><b>Nothing was sold out in this week.</b></div>';
+  A.types.forEach(t=>{
+    h+='<div class="wtype"><div class="gh"><span>'+esc(t.name)+'</span><span>'+t.n+' pc'+(t.n===1?"":"s")+' · '+t.pctAll+'% of the week</span></div>'
+      +'<div class="wsub">'+esc(delta(t.n,t.prevN))+'</div>'
+      +'<div class="wlab">Models sold — share of '+esc(t.name)+'</div>'+t.models.map(mrow).join("")
+      +'<div class="wlab">Material of the sold '+esc(t.name)+' — share of pieces</div>'+t.materials.map(m=>bar(m.name,m.n+" pc"+(m.n===1?"":"s"),m.pct,"#b89552")).join("")+'</div>';
+  });
+  h+='<h3 class="sec" style="margin:20px 2px 8px">✂️ Material cut — share of this week\'s cuts</h3>';
+  if(!A.cutGroups.length)h+='<div class="empty"><b>No material was cut in this week.</b></div>';
+  A.cutGroups.forEach(g=>{
+    h+='<div class="wtype"><div class="gh"><span>'+esc(g.group)+' · '+esc(g.unit)+'</span><span>total cut '+nf(g.total)+' '+esc(g.unit)+'</span></div>'
+      +g.items.map(m=>bar(m.name,nf(m.cut)+" "+g.unit+" · "+m.cuts+" cut"+(m.cuts===1?"":"s")+(m.balance!=null?" · balance now "+nf(m.balance):""),m.pct,"#17604b")).join("")+'</div>';
+  });
+  h+='<div class="hint keep" style="margin:14px 2px 0;font-size:12px;color:var(--mute)">Week = Monday → Sunday (Ethiopian dates). Models and materials of sold pieces are shares of the pieces sold in that type; material cut is the share of what was cut in the same group and unit (different units are never added together; reverted cuts are not counted). Month end clears the earlier months, so a week that began last month shows only this month\'s part.</div>';
+  out.innerHTML=h;
+  const go=i=>{const w=A.weeks[i];if(w)loadWeekly(w.start);};
+  $("wkSel").onchange=e=>loadWeekly(e.target.value);
+  $("wkPdf").onclick=weeklyPdf;$("wkOlder").onclick=()=>go(idx+1);$("wkNewer").onclick=()=>go(idx-1);
+  if(WK.loading)out.style.opacity=".55";else out.style.opacity="";
+}
 let S={products:[],materials:[],log:[],matGroups:[],handles:[],backup:{},now:{d:"",t:""},nextCode:"P-0001",cats:["SHOE SHELF","OTHERS","GADGETS"]},tab="wf",sub="stock",msub="list",q="",VM="list";
-try{const s=localStorage.getItem("repTab2");if(["wf","st","sv","mt"].includes(s))tab=s;const v=localStorage.getItem("repView");if(v==="list"||v==="cards")VM=v;}catch{}
+try{const s=localStorage.getItem("repTab2");if(["wf","st","sv","mt","wk"].includes(s))tab=s;const v=localStorage.getItem("repView");if(v==="list"||v==="cards")VM=v;}catch{}
 const photoSrc=p=>p&&p.photo?"/api/reports-photo/"+p.photo+".jpg":"";
 const norm=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
 const toast=m=>{try{(window.AppToast||alert)(m);}catch{alert(m);}};
@@ -437,8 +510,8 @@ const lowOf=m=>m.qty<=0?"out":(m.min>0&&m.qty<=m.min?"low":"ok");
 const RED5=m=>Number(m.qty)<5,redSt=m=>RED5(m)?' style="color:#cc0000;font-weight:800"':"";   // quantity below 5 → red text
 function render(){
   const wf=by("workflow"),st=by("stock"),sd=by("sold");
-  $("seg").innerHTML=[["wf","🛠 Workflow",wf.length+" in progress"],["st","📦 Stock",st.length+" in stock"],["mt","🧱 Material",S.materials.length+" kinds"],["sv","🖼 Stock view",st.length+" in stock"]].map(t=>'<button type="button" data-t="'+t[0]+'" class="'+(t[0]===tab?"on":"")+'">'+t[1]+'<small>'+t[2]+'</small></button>').join("");
-  document.querySelector(".tools").style.display=tab==="dp"?"none":"";
+  $("seg").innerHTML=[["wf","🛠 Workflow",wf.length+" in progress"],["st","📦 Stock",st.length+" in stock"],["mt","🧱 Material",S.materials.length+" kinds"],["sv","🖼 Stock view",st.length+" in stock"],["wk","📈 Weekly","analysis"]].map(t=>'<button type="button" data-t="'+t[0]+'" class="'+(t[0]===tab?"on":"")+'">'+t[1]+'<small>'+t[2]+'</small></button>').join("");
+  document.querySelector(".tools").style.display=(tab==="dp"||tab==="wk")?"none":"";
   if(tab==="dp"){ // v174: Workshop (Product + Dispatch) → Reports, live and read-only
     const D=(S.workshop&&S.workshop.dispatches)||[],J=(S.workshop&&S.workshop.jobs)||[],way=D.filter(d=>d.status==="sent"),dn=D.filter(d=>d.status!=="sent");
     $("kpis").innerHTML='<div class="kpi" style="border-left-color:#d9a21b"><div class="l">On the way</div><div class="n">'+way.length+'</div><div class="s">dispatched, not delivered</div></div><div class="kpi" style="border-left-color:#1f8f55"><div class="l">Delivered</div><div class="n">'+dn.length+'</div><div class="s">confirmed by the driver</div></div><div class="kpi" style="border-left-color:#14598f"><div class="l">In production</div><div class="n">'+J.length+'</div><div class="s">workshop + finishing</div></div>';
@@ -449,6 +522,7 @@ function render(){
     $("extra").innerHTML="";
     return;
   }
+  if(tab==="wk"){$("sub2").style.display="none";$("vt").style.display="none";renderWeekly();return;} // v361
   const low=S.materials.filter(m=>lowOf(m)!=="ok").length,today=S.log.filter(l=>l.d===S.now.d).length,soldToday=sd.filter(p=>p.sold&&p.sold.d===S.now.d).length;
   // a new Ethiopian month starts clean: finished (Workflow) and sold (Stock) products of earlier months are not listed any more
   const cm=String(S.now.d||"").slice(0,7),inM=o=>!!(o&&o.d&&String(o.d).slice(0,7)===cm),sdm=sd.filter(p=>inM(p.sold));
@@ -475,6 +549,9 @@ function render(){
   const head=p=>(VM==="cards"?thumbBig(p):"")+'<div class="top"><span class="code">'+esc(p.code)+'</span><span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+tyPill(p)+(tab==="wf"?prPill(p):"")+'</span></div><div class="nm">'+esc(lab(p))+'</div>'+(p.category&&tab!=="wf"?'<div class="meta">'+esc(p.category)+'</div>':"")+(p.note?'<div class="nt">Correction: '+esc(p.note)+'</div>':"")+facts(p);
   const catOf=p=>/shoe\s*shelf/i.test(p.ptype||"")?"SHOE SHELF":(p.category||"OTHERS");
   const group=(L,card)=>{const cats=[...S.cats];L.forEach(p=>{const c=catOf(p);if(!cats.includes(c))cats.push(c);});return cats.map(c=>{const g=L.filter(p=>catOf(p)===c);return g.length?'<div class="gh"><span>'+esc(c)+'</span><span>'+g.length+'</span></div>'+g.map(card).join(""):"";}).join("");};
+  // v361: the Sold list sits by PRODUCT TYPE (Shoe Shelf, Console Table …), the biggest type first
+  const tyName=p=>String(p.ptype||"").trim().replace(/\s+/g," ")||"Other";
+  const groupT=(L,card)=>{const m=new Map();L.forEach(p=>{const k=tyName(p).toLowerCase();if(!m.has(k))m.set(k,{name:tyName(p),items:[]});m.get(k).items.push(p);});return [...m.values()].sort((a,b)=>b.items.length-a.items.length||a.name.localeCompare(b.name)).map(g=>'<div class="gh"><span>'+esc(g.name)+'</span><span>'+g.items.length+'</span></div>'+g.items.map(card).join("")).join("");};
   let h="",extra="";
   const LM=VM==="list";
   $("out").className=tab==="sv"&&!LM?"sgrid":(LM?"list rows":"list");
@@ -507,7 +584,7 @@ function render(){
     }else{
       const L=(showOld?sd:sdm).filter(p=>hit(text(p))).sort((a,b)=>((b.sold||{}).d+(b.sold||{}).t).localeCompare((a.sold||{}).d+(a.sold||{}).t));
       if(sd.length>sdm.length)extra='<div style="text-align:center;margin:14px 0"><button class="b" id="oldBtn" type="button">'+(showOld?"🙈 Hide earlier months":"📂 Show earlier months ("+(sd.length-sdm.length)+")")+'</button><div class="hint" style="margin-top:6px">A new Ethiopian month starts clean. Earlier sales stay saved in the Google Sheet month tabs.</div></div>';
-      h=group(L,p=>{const s=p.sold||{};return LM?lrow(p,'<span class="pill sold">'+soldTy(p)+'</span> '+esc(fmtDT(s)),ic("times",p.id,"🕒 Dates & times")+ic("hist",p.id,"📜 History")+ic("restock",p.id,"♻️ Restock")+ic("undo",p.id,"↩ Cancel sale")+ic("del",p.id,"🗑 Delete","red"),"fin")
+      h=groupT(L,p=>{const s=p.sold||{};return LM?lrow(p,'<span class="pill sold">'+soldTy(p)+'</span> '+esc(fmtDT(s)),ic("times",p.id,"🕒 Dates & times")+ic("hist",p.id,"📜 History")+ic("restock",p.id,"♻️ Restock")+ic("undo",p.id,"↩ Cancel sale")+ic("del",p.id,"🗑 Delete","red"),"fin")
         :'<div class="item fin">'+head(p)
         +'<div class="stamp">🗓 Sold <b>'+esc(fmtDT(s))+'</b> (Ethiopian)<br>Sold type <b>'+soldTy(p)+'</b> · Sales info <b>'+esc(realSales(p))+'</b>'+(s.by?'<br>By '+esc(s.by):'')+'</div>'
         +'<div class="acts"><button class="b" data-a="times" data-id="'+p.id+'">🕒 Dates & times</button><button class="b" data-a="hist" data-id="'+p.id+'">📜 History</button><button class="b gold" data-a="restock" data-id="'+p.id+'">♻️ Restock</button><button class="b" data-a="undo" data-id="'+p.id+'">↩ Cancel sale</button><button class="b red" data-a="del" data-id="'+p.id+'">🗑</button></div></div>';});
@@ -581,7 +658,7 @@ function openGroup(key){
 $("out").addEventListener("click",e=>{if(e.target.closest("button"))return;const g=e.target.closest("[data-g]");if(g)openGroup(g.dataset.g);});
 $("vt").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;VM=b.dataset.v;try{localStorage.setItem("repView",VM);}catch{}render();});
 function logRow(l){const fx=l.type==="fix",cut=l.type==="cut"||(fx&&l.qty<0),nw=l.type==="new";return '<div class="logrow"><div class="q '+(cut?"m":"p")+'">'+(cut?"−":"+")+nf(Math.abs(l.qty))+'</div><div class="w"><b>'+esc(logMat(l))+'</b> · '+(nw?"New material":fx?"Stock corrected":cut?"Cut":"Added")+(l.note&&!nw?' — '+esc(l.note):'')+'<small>'+esc(fmtDT(l))+' · available '+nf(l.balance)+(l.by?' · '+esc(l.by):'')+'</small></div></div>';}
-$("seg").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(!b)return;tab=b.dataset.t;try{localStorage.setItem("repTab2",tab);}catch{}q="";$("q").value="";render();});
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(!b)return;tab=b.dataset.t;try{localStorage.setItem("repTab2",tab);}catch{}q="";$("q").value="";render();if(tab==="wk")loadWeekly(WK.start);});
 $("sub2").addEventListener("click",e=>{const m=e.target.closest("button[data-m]");if(m){msub=m.dataset.m;render();return;}const b=e.target.closest("button[data-s]");if(!b)return;sub=b.dataset.s;render();});
 $("q").addEventListener("input",()=>{q=$("q").value.trim().toLowerCase();render();});
 
@@ -1042,7 +1119,22 @@ async function buildPages(g,stampTxt){
   }
   return pages;
 }
+// v362: the Weekly tab's PDF is made by the server (with the model photos)
+async function weeklyPdf(){
+  busy("Making the weekly PDF…");
+  try{
+    const r=await fetch("/api/reports/weekly.pdf"+(WK.start?"?start="+encodeURIComponent(WK.start):""));
+    if(!r.ok){let m="";try{m=(await r.json()).error;}catch{}throw new Error(m||"server error "+r.status);}
+    pdfBlob=await r.blob();pdfName="AMBAR-Weekly-"+((WK.data&&WK.data.week.start)||S.now.d||"").replace(/\//g,"-")+".pdf";
+    if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(pdfBlob);
+    $("pdfDl").href=pdfUrl;$("pdfDl").setAttribute("download",pdfName);
+    $("pdfInfo").textContent=pdfName+" · "+(pdfBlob.size/1048576).toFixed(1)+" MB";
+    say("pdfMsg","");$("pdfOv").classList.add("on");
+  }catch(e){say("vMsg","Could not make the weekly PDF: "+(e&&e.message||e),"bad");}
+  busy("");
+}
 $("bPdf").onclick=async()=>{
+  if(tab==="wk")return weeklyPdf();
   busy("Making the PDF…");
   try{
     const g=pdfGrids(),pages=await buildPages(g,S.now.d+"  "+et(S.now.t)+"  (Ethiopian)");
