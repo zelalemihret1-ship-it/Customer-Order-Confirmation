@@ -3346,6 +3346,23 @@ app.post("/api/orders/:id/remaining", express.json({ limit: "20kb" }), async (re
     res.json({ ok: true, remaining: n, message: `✅ Remaining balance saved: ${n.toLocaleString("en")} Birr.` });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+// v360: type the MONEY RECEIVED → it is taken off the remaining balance and the new remaining is saved (history kept)
+const money = v => { const raw = String(v ?? "").replace(/,/g, "").trim(), n = Number(raw); return raw !== "" && isFinite(n) && n > 0 ? n : null; };
+app.post("/api/orders/:id/payment", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+    await supabaseReady; if (supabase) await loadOrders();
+    const o = orders.find(x => String(x.id) === String(req.params.id)); if (!o) return res.status(404).json({ ok: false, error: "Order not found." });
+    if (o.paidFull) return res.json({ ok: false, error: "This order is already paid in full." });
+    const got = money(req.body?.received); if (got === null) return res.json({ ok: false, error: "Type the money received as a number bigger than 0." });
+    const before = orderRemaining(o); if (got > before) return res.json({ ok: false, error: `That is more than the remaining balance (${before.toLocaleString("en")} Birr).` });
+    const after = before - got, by = req.actor?.name || "Admin", at = new Date().toISOString();
+    o.remainingBalance = String(after); o.remainingBy = by; o.remainingAt = at;
+    o.paymentLog = [...(o.paymentLog || []), { amount: got, before, after, by, at }].slice(-50);
+    await saveOrderRecord(o);
+    res.json({ ok: true, remaining: after, message: `✅ Received ${got.toLocaleString("en")} Birr · remaining ${after.toLocaleString("en")} Birr.` });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 app.post("/api/orders/:id/mark-paid", async (req, res) => {
   try {
     if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
@@ -3359,6 +3376,55 @@ app.post("/api/orders/:id/mark-paid", async (req, res) => {
     res.json({ ok: true, message: "💰 Recorded as paid in full." });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
+// v359: readymade products (sold out + delivered, not part of an order) also get payment follow-up: type the remaining balance or mark Paid in full
+const READY_PAY_FILE = path.join(BUSINESS_STORE_DIR, "ready-payments.json");
+let readyPay = {}; try { readyPay = JSON.parse(fs.readFileSync(READY_PAY_FILE, "utf8")) || {}; } catch {}
+const saveReadyPay = () => { try { fs.mkdirSync(BUSINESS_STORE_DIR, { recursive: true }); fs.writeFileSync(READY_PAY_FILE, JSON.stringify(readyPay)); } catch (e) { console.warn("Readymade payments not saved:", e.message); } };
+const readyDelivered = () => {
+  const all = (reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || [];
+  const inOrder = new Set(orders.flatMap(o => Array.isArray(o.productIds) ? o.productIds : []));
+  return all.filter(p => p.status === "sold" && !inOrder.has(p.id) && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef) && driverModule.isDelivered(p.id));
+};
+app.get("/api/ready/payments", (req, res) => {
+  try {
+    const list = readyDelivered().filter(p => !(readyPay[p.id] || {}).paidFull).map(p => { const r = readyPay[p.id] || {}, typed = r.remaining !== undefined && r.remaining !== null && r.remaining !== "";
+      return { id: p.id, code: p.code, model: p.model, ptype: p.ptype, color: p.color, photo: p.photo, customer: p.sold?.info || "", soldAt: p.sold?.at || "", deliveredAt: driverModule.deliveredAt(p.id), remaining: typed ? Number(r.remaining) || 0 : null, typed, log: (r.log || []).slice(-5) }; });
+    res.json({ ok: true, products: list });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+app.post("/api/ready/:id/remaining", express.json({ limit: "20kb" }), (req, res) => {
+  if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+  const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+  if ((readyPay[p.id] || {}).paidFull) return res.json({ ok: false, error: "Already paid in full." });
+  const raw = String(req.body?.amount ?? "").replace(/,/g, "").trim(), n = Number(raw);
+  if (raw === "" || !isFinite(n) || n < 0) return res.json({ ok: false, error: "Type the remaining balance as a number (0 or more)." });
+  readyPay[p.id] = { ...(readyPay[p.id] || {}), remaining: n, by: req.actor?.name || "Admin", at: new Date().toISOString() }; saveReadyPay();
+  res.json({ ok: true, remaining: n, message: `✅ Remaining balance saved: ${n.toLocaleString("en")} Birr.` });
+});
+app.post("/api/ready/:id/payment", express.json({ limit: "20kb" }), (req, res) => {
+  if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+  const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+  const r = readyPay[p.id] || {}; if (r.paidFull) return res.json({ ok: false, error: "Already paid in full." });
+  const got = money(req.body?.received); if (got === null) return res.json({ ok: false, error: "Type the money received as a number bigger than 0." });
+  let before = r.remaining !== undefined && r.remaining !== null && r.remaining !== "" ? Number(r.remaining) || 0 : null;
+  if (before === null) { const total = money(req.body?.total); if (total === null) return res.json({ ok: false, error: "This product has no balance yet — type its total price first." }); before = total; r.total = total; }
+  if (got > before) return res.json({ ok: false, error: `That is more than the remaining balance (${before.toLocaleString("en")} Birr).` });
+  const after = before - got, by = req.actor?.name || "Admin", at = new Date().toISOString();
+  readyPay[p.id] = { ...r, remaining: after, by, at, log: [...(r.log || []), { amount: got, before, after, by, at }].slice(-50) }; saveReadyPay();
+  res.json({ ok: true, remaining: after, message: `✅ Received ${got.toLocaleString("en")} Birr · remaining ${after.toLocaleString("en")} Birr.` });
+});
+app.post("/api/ready/:id/mark-paid", async (req, res) => {
+  try {
+    if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
+    const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+    if ((readyPay[p.id] || {}).paidFull) return res.json({ ok: true, message: "Already recorded as paid in full." });
+    const by = req.actor?.name || "Admin", tmp = {};
+    readyPay[p.id] = { ...(readyPay[p.id] || {}), remaining: 0, paidFull: true, paidFullAt: new Date().toISOString(), by }; saveReadyPay();
+    await notifyTopic(tmp, "paid", `💰 <b>PAID IN FULL</b>\n<b>Readymade product:</b> ${esc(p.code)}${p.model ? "-" + esc(p.model) : ""}${p.ptype ? " · " + esc(p.ptype) : ""}\n<b>Customer:</b> ${esc(p.sold?.info || "—")}\n<b>Recorded by:</b> ${esc(by)}`);
+    sheets.log("Readymade product paid in full", `${p.code} · ${p.sold?.info || ""}`, by);
+    res.json({ ok: true, message: "💰 Recorded as paid in full." + (tmp.paidPostError ? " ⚠ Group notice not posted: " + tmp.paidPostError : "") });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 // v252: Orders view (Quick → Orders): every order with its SALES person and the STAGE of its product(s) — Not sent · In workshop · In finishing · In stock · Sold out
 app.get("/api/orders/view", async (req, res) => {
   try {
@@ -3370,7 +3436,7 @@ app.get("/api/orders/view", async (req, res) => {
       const pieces = (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)
         .map(p => ({ id: p.id, code: p.code || "", model: p.model || "", status: p.status || "", stage: p.stage || "", added: p.added || "", finished: p.finished || "" }));
       const out = Object.fromEntries([...EDITABLE_FIELDS, "id", "photo", "cardImage", "status", "createdAt", "createdByName"].map(k => [k, o[k] ?? ""]));
-      return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces, linkBlock: orderLinkBlock(o, pieces), remaining: orderRemaining(o), paidNoticeAt: o.paidNoticeAt || "", remainingTyped: o.remainingBalance !== undefined && o.remainingBalance !== null && o.remainingBalance !== "", deliveredAt: o.deliveredAtStamp || "" };
+      return { ...out, delivered: pieces.length > 0 && (o.productIds || []).every(id => driverModule.isDelivered(id) || prods.get(id)?.status === "sold"), paidFull: !!o.paidFull, comments: o.comments || [], sales: String(c?.salesName || o.createdByName || "").trim(), sent: !!o.workshopSent, pieces, linkBlock: orderLinkBlock(o, pieces), remaining: orderRemaining(o), paidNoticeAt: o.paidNoticeAt || "", paymentLog: (o.paymentLog || []).slice(-5), remainingTyped: o.remainingBalance !== undefined && o.remainingBalance !== null && o.remainingBalance !== "", deliveredAt: o.deliveredAtStamp || "" };
     });
     res.json({ ok: true, orders: list });
   } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
