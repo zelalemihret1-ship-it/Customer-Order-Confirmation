@@ -40,16 +40,17 @@ function draw(){
   (ALL.length?`<div class="m" style="margin:14px 4px 0"><b>📋 Orders</b></div>`+ALL.map(o=>{const tel=String(o.phone||"").replace(/[^\d+]/g,"");
     return `<div class="c" data-o="${esc(o.id)}" data-k="order"><div class="r"><b>${esc(o.product||"Order")}</b><span class="t">${o.remainingTyped?"✍ updated":"calculated"}</span></div>
     <div class="m">${esc(o.customerName)} · ${esc(o.orderId)}</div><div class="m">${o.deliveryDate?"Delivery":"Completion"}: ${esc(o.deliveryDate||o.completionDate||"—")}</div>
-    <div class="r"><span>Total / Advance</span><span>${esc(o.payment||"—")} / ${esc(o.advance||"—")}</span></div>
+    <div class="r"><span>Total / Advance</span><span>${esc(o.payment||"—")} / ${esc(o.advance||"—")}</span></div>${Number(String(o.deliveryFee||"").replace(/,/g,""))>0?`<div class="r"><span>Delivery fee</span><span>${esc(o.deliveryFee)}</span></div>`:""}
     <div class="r"><b>Remaining</b><b style="color:#a32d2d">${fmt(o.remaining)} Birr</b></div>
     ${logHtml(o.paymentLog)}${acts(tel,false)}<a class="btn" href="#" data-open>Open order</a>
     <div class="msg"></div></div>`;}).join(""):"")+
   (RDY.length?`<div class="m" style="margin:14px 4px 0"><b>🛋 Readymade products</b></div>`+RDY.map(p=>
-    `<div class="c" data-o="${esc(p.id)}" data-k="ready"><div class="r"><b>${esc(p.ptype||"Product")}</b><span class="t">${p.typed?"✍ updated":"no balance yet"}</span></div>
+    `<div class="c" data-o="${esc(p.id)}" data-k="ready"><div class="r"><b>${esc(p.ptype||"Product")}</b><span class="t">${p.typed?"✍ updated":p.fromDelivery?"from the delivery":"no balance yet"}</span></div>
     <div class="m">${esc(p.code)}${p.model?"-"+esc(p.model):""}${p.color?" · "+esc(p.color):""}</div><div class="m">👤 ${esc(p.customer||"—")}</div>
     <div class="m">Sold: ${esc(p.soldAt||"—")} · ${p.delivered?"🚚 Delivered "+esc(p.deliveredAt||""):"⏳ Not delivered yet"}</div>
-    <div class="r"><b>Remaining</b><b style="color:#a32d2d">${p.typed?fmt(p.remaining)+" Birr":"—"}</b></div>
-    ${logHtml(p.log)}${acts("",!p.typed)}<div class="msg"></div></div>`).join(""):"")+
+    ${p.price?`<div class="r"><span>Total / Advance</span><span>${fmt(p.price.total)} / ${fmt(p.price.advance)}</span></div>${p.price.fee>0?`<div class="r"><span>Delivery fee</span><span>${fmt(p.price.fee)} Birr</span></div>`:""}`:""}
+    <div class="r"><b>Remaining</b><b style="color:#a32d2d">${p.remaining!==null?fmt(p.remaining)+" Birr":"—"}</b></div>
+    ${logHtml(p.log)}${acts("",p.remaining===null)}<div class="msg"></div></div>`).join(""):"")+
   (!ALL.length&&!RDY.length?`<div class="c">Every sold-out order and readymade product is paid in full. 🎉</div>`:"");
 }
 out.addEventListener("click",async e=>{
