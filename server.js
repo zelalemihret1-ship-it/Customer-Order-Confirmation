@@ -3376,25 +3376,25 @@ app.post("/api/orders/:id/mark-paid", async (req, res) => {
     res.json({ ok: true, message: "💰 Recorded as paid in full." });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
-// v359: readymade products (sold out + delivered, not part of an order) also get payment follow-up: type the remaining balance or mark Paid in full
+// v359/v364: readymade products (SOLD OUT — delivered or not — and not part of an order) sit in the Payments section until they are PAID IN FULL; type the remaining balance or mark Paid in full: type the remaining balance or mark Paid in full
 const READY_PAY_FILE = path.join(BUSINESS_STORE_DIR, "ready-payments.json");
 let readyPay = {}; try { readyPay = JSON.parse(fs.readFileSync(READY_PAY_FILE, "utf8")) || {}; } catch {}
 const saveReadyPay = () => { try { fs.mkdirSync(BUSINESS_STORE_DIR, { recursive: true }); fs.writeFileSync(READY_PAY_FILE, JSON.stringify(readyPay)); } catch (e) { console.warn("Readymade payments not saved:", e.message); } };
-const readyDelivered = () => {
+const readySoldOut = () => { // v364: a sold-out readymade product stays in 💳 Payments (not paid in full) from the moment it is sold until it is recorded as PAID IN FULL
   const all = (reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || [];
   const inOrder = new Set(orders.flatMap(o => Array.isArray(o.productIds) ? o.productIds : []));
-  return all.filter(p => p.status === "sold" && !inOrder.has(p.id) && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef) && driverModule.isDelivered(p.id));
+  return all.filter(p => p.status === "sold" && !inOrder.has(p.id) && !(/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef));
 };
 app.get("/api/ready/payments", (req, res) => {
   try {
-    const list = readyDelivered().filter(p => !(readyPay[p.id] || {}).paidFull).map(p => { const r = readyPay[p.id] || {}, typed = r.remaining !== undefined && r.remaining !== null && r.remaining !== "";
-      return { id: p.id, code: p.code, model: p.model, ptype: p.ptype, color: p.color, photo: p.photo, customer: p.sold?.info || "", soldAt: p.sold?.at || "", deliveredAt: driverModule.deliveredAt(p.id), remaining: typed ? Number(r.remaining) || 0 : null, typed, log: (r.log || []).slice(-5) }; });
+    const list = readySoldOut().filter(p => !(readyPay[p.id] || {}).paidFull).map(p => { const r = readyPay[p.id] || {}, typed = r.remaining !== undefined && r.remaining !== null && r.remaining !== "";
+      return { id: p.id, code: p.code, model: p.model, ptype: p.ptype, color: p.color, photo: p.photo, customer: p.sold?.info || "", soldAt: p.sold?.at || "", delivered: driverModule.isDelivered(p.id), deliveredAt: driverModule.deliveredAt(p.id) || "", remaining: typed ? Number(r.remaining) || 0 : null, typed, log: (r.log || []).slice(-5) }; });
     res.json({ ok: true, products: list });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 app.post("/api/ready/:id/remaining", express.json({ limit: "20kb" }), (req, res) => {
   if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
-  const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+  const p = readySoldOut().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a sold-out readymade product." });
   if ((readyPay[p.id] || {}).paidFull) return res.json({ ok: false, error: "Already paid in full." });
   const raw = String(req.body?.amount ?? "").replace(/,/g, "").trim(), n = Number(raw);
   if (raw === "" || !isFinite(n) || n < 0) return res.json({ ok: false, error: "Type the remaining balance as a number (0 or more)." });
@@ -3403,7 +3403,7 @@ app.post("/api/ready/:id/remaining", express.json({ limit: "20kb" }), (req, res)
 });
 app.post("/api/ready/:id/payment", express.json({ limit: "20kb" }), (req, res) => {
   if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
-  const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+  const p = readySoldOut().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a sold-out readymade product." });
   const r = readyPay[p.id] || {}; if (r.paidFull) return res.json({ ok: false, error: "Already paid in full." });
   const got = money(req.body?.received); if (got === null) return res.json({ ok: false, error: "Type the money received as a number bigger than 0." });
   let before = r.remaining !== undefined && r.remaining !== null && r.remaining !== "" ? Number(r.remaining) || 0 : null;
@@ -3416,7 +3416,7 @@ app.post("/api/ready/:id/payment", express.json({ limit: "20kb" }), (req, res) =
 app.post("/api/ready/:id/mark-paid", async (req, res) => {
   try {
     if (req.actor?.viewer) return res.status(403).json({ ok: false, error: "👁 You are a view-only admin." });
-    const p = readyDelivered().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a delivered readymade product." });
+    const p = readySoldOut().find(x => x.id === req.params.id); if (!p) return res.json({ ok: false, error: "This product is not a sold-out readymade product." });
     if ((readyPay[p.id] || {}).paidFull) return res.json({ ok: true, message: "Already recorded as paid in full." });
     const by = req.actor?.name || "Admin", tmp = {};
     readyPay[p.id] = { ...(readyPay[p.id] || {}), remaining: 0, paidFull: true, paidFullAt: new Date().toISOString(), by }; saveReadyPay();
@@ -4146,6 +4146,7 @@ async function assignProductToCustomer(p, cust, d, by) {
   return o;
 }
 const workshopModule = require("./workshop").register(app, { requireAccess, hasPerm, onSold: customerBoughtFromStock, getOrders: () => orders, getCustomerRecords: () => callersDb.list, customerIdFor, supabase, baseDir: BUSINESS_STORE_DIR, helpers: sheets.helpers, accountFor, resolveUser: resolveUserEntity, onProductEdited: id => driverModule.refreshPost(id), admins, uploadDir, reports: reportsModule, tgApi, ownerIds: OWNER_IDS, saveOrder: saveOrderRecordCore, orderLinkBlock: o => { const prods = new Map(((reportsModule && typeof reportsModule.wsProductsAll === "function" && reportsModule.wsProductsAll()) || []).map(p => [p.id, p])); return orderLinkBlock(o, (Array.isArray(o.productIds) ? o.productIds : []).map(id => prods.get(id)).filter(Boolean)); }, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
+try { reportsModule.setCatalogSource(() => workshopModule.standardModels()); } catch {} // v363: the analysis shows each model's Standard photo(s)
 // ── QR Labels v212: Home → 🏷 QR Labels (main admin only): order label (customer ID · order ID · product ID-model) + readymade product label, each with a QR that opens the info (module + page: /qrlabels.html) ──
 const qrModule = require("./qrlabels").register(app, { requireAccess, getOrders: () => orders, getCustomerRecords: () => callersDb.list, reports: reportsModule, botUsername, publicBaseUrl: PUBLIC_BASE_URL, secret: BOT_TOKEN, supabase, baseDir: BUSINESS_STORE_DIR, onSold: customerBoughtFromStock, assignProduct: assignProductToCustomer, setSoldDelivery: (id, d, by) => driverModule.setDelivery(id, d, by) });
 // ── Driver v194: Home → 🚚 Driver — finished ORDER products + SOLD OUT products with delivery "By Ambar Delivery", divided by delivery category; Send to driver (Telegram group) + ✅ Delivered button (module + page: /driver.html) ──
