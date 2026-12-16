@@ -1,3 +1,163 @@
+## v356 — Link an order to a product even when it is not confirmed
+- 🔗 Link now also works for **Pending** and **Follow-up** orders (the button and the list badge show for every order except Rejected). A **Rejected** order still cannot be linked.
+- A linked product is reserved for the order; it becomes Sold Out when delivered, as before.
+- Files: `workshop.js`, `public/orderview.html`.
+
+## v355 — Month end makes a PDF: sold models % and material use %
+- **Month end · Start from ZERO** now builds a PDF from the finishing month **before** clearing it: if the PDF cannot be made, nothing is cleared (like the backup).
+- Page 1: totals, sold-out share by product type, biggest material in each group.
+- **A section for every product type** (Shoe Shelf, Console Table …): sold models by % of that type, and the material of the sold pieces by %.
+- **Material use**: every material in its own block — % of the cuts inside its group and unit (units are never added together), cuts, added, balance now, low-stock flag. Reverted cuts are not counted.
+- The PDF is saved in `data/month-reports/` and sent to the admin's Telegram chat with the bot. Owner API: `GET /api/month/reports` (list), `GET /api/month/report/<file>` (download).
+- New dependency `pdfkit` (run `npm install`). Letters that are not Latin (e.g. Amharic) show as "?" in the PDF.
+- Files: `monthreport.js` (new), `server.js`, `package.json`, `public/workshop.html`, `public/reports.html`.
+
+## v354 — Delivered linked order product → Sold Out
+- When a product that was linked to a confirmed order (v353 🔗) is marked **Delivered** (driver ✅ Delivered button, mini app, bundle, or own delivery), it becomes **Sold Out** to that order's customer, and the customer's info is updated (status Customer, last conversation).
+- Only products linked from the order screen are affected, and only when they are finished and In Stock. A failure here never stops the delivery. A sold product can no longer be unlinked.
+- Files: `driver.js`, `server.js`.
+
+## v353 — Confirmed order → link to a product in Stock / Finishing / Workshop, and the product takes the order's info
+- Orders → open a **Confirmed** order → **🔗 Link to Stock / Workshop product** (confirmed orders with no product show a blue "link to a product" badge in the list).
+- Choose from **In stock · In finishing · In workshop** (best matches first; products already assigned to another order or sold are not listed). You see what will change (measurement, material, color, handle, note — untick what you do not want), then **Link & update product**.
+- The product becomes an ORDER product with the order's ID (so Driver / Delivery follow it), the order now shows the product's stage, and the product's Workshop / Finishing post and driver post are edited. A Telegram post shared with other pieces is left as it was (the siblings are never changed).
+- **↩ Unlink** puts the old info back. Linking needs the Workshop section and the "order" right; view-only admins can only look. Only after the customer CONFIRMED.
+- Files: `reports.js` (wsLinkOrder, wsUnlinkOrder), `workshop.js` (`/api/workshop/order-link/:id`, `/order-link`, `/order-unlink`), `server.js` (pieces carry their id), `public/orderview.html`.
+
+## v352 — Edit a product once → it changes everywhere
+- Products → ✏️ Edit now also updates the **driver group post** (when the AMBAR bot made it and the product is still on the way), and the **QR Labels** list uses the product's own color / material. Stock view, Delivery, Driver, Reports, Google Sheet backup, Workshop and Finishing posts already followed the edit.
+- Not changeable by the app: posts made from an admin's own Telegram account (Telegram only lets the sender edit them) and messages already sent to customers.
+- Files: `driver.js`, `workshop.js`, `server.js`, `qrlabels.js`.
+
+
+## v351 — Stock view: select & share photos · Delivery: readymade sold outs · Material: rejected history
+- **Stock view (Home)**: new **☑ Select** button. Tick products (or Select all) → **📤 Share**. Pick customers (or type @usernames), add an optional message once. Every product is sent as its **own message**: one photo with Product ID, type, **measurement**, handle, color, material and shoe capacity (text only if there is no photo). Sent from the admin's OWN Telegram account, never the bot. Max 20 products / 10 customers per send. A product's detail sheet also has **Share this product**.
+- **Delivery page**: readymade **Sold out** products are listed by delivery type (Express / Economy / Own) with a 🛋 Sold out badge and a new **Sold out** filter; send to driver, change type (+ fee) and mark delivered work for them too. Sold products with no delivery chosen show ⚠️ Delivery not chosen.
+- **Material → 🕘 Add / Cut history**: new **❌ Rejected** filter; rejected cut / add / edit requests also appear in All (who asked, who rejected, when, reason). Main admin sees all, other admins their own. "Recently decided" now includes cuts. Request times are shown as plain date + time.
+- Files: `workshop.js`, `server.js`, `driver.js`, `reports.js`, `material.js`, `public/home.html`, `public/delivery.html`, `public/material.html`.
+
+
+## v350 — Call / Text now works inside Telegram (opens the phone browser); Copy number added
+
+## v349 — Material: Add / Cut history
+
+## v348 — Tap a phone number in any section → Call or Text
+- New `public/phone.js`, loaded on every page.
+
+## v347 — Due soon: Call and Text directly, no redirect
+
+## v346 — Due soon: open the order, call or text; confirmed orders stay confirmed when edited
+
+## v345 — Backup button removed; Due soon is a small ⏰ icon at the top
+- Files: `public/home.html`, `public/orderview.html`, `server.js`, `ratings.js`.
+
+## v344 — 💾 Backup my data
+- Main admin button on Home: orders, customers and ratings sent as one file to the private bot chat.
+- Files: `server.js`, `ratings.js`, `public/home.html`.
+
+## v343 — ⏰ Due soon page
+- Late orders and orders due in the next 3 days. Link on Home and Orders.
+- Files: `public/due.html`, `public/home.html`, `public/orderview.html`, `server.js`, `driver.js`.
+
+## v342 — No "Paid in full" message in the workshop group
+- Files: `server.js`.
+
+## v341 — Every order sits in the month of its Order Date
+- New function `moveOrdersToTheirMonth` to run by hand in Apps Script (v98).
+- Date cells with an Ethiopian year are read as Ethiopian.
+
+## v340 — Quick → Google Sheet opens the sheet directly
+- Opens the sheet at once instead of the setup page; the sheet link is remembered after a restart.
+- Files: `server.js`, `public/app.js`, pages (app.js?v=255).
+
+## v339 — Orders sit in their own month tab
+- Order rows in the wrong month tab are moved to the right one (by Order Date, else Created At).
+- Paste the new `google-sheet-script.gs` (v97) and deploy a New version.
+
+## v338 — Rating: a new order no longer shows an old order's rating
+- Order numbers reused after deleting / erasing orders picked up the old rating. Old ratings are now kept separately as history.
+- Files: `ratings.js`.
+
+## v337 — Customers Data: a table for every Ethiopian month
+- New tabs `Customers · <Month> <Year>` list the customers registered in that month. `Customers Data` still keeps everyone.
+- A formatting error no longer stops a new customer from being written to the sheet.
+- Paste the new `google-sheet-script.gs` (v96), deploy a New version, then Customers page → Send all to Google Sheet.
+- Files: `google-sheet-script.gs`, `server.js`.
+
+## v336 — Google Sheet · Workflow: the new month's table shows only the right products
+- **Workflow · <month>** now lists: (1) products **started in this month**; (2) products from an **earlier month that are still NOT finished**; (3) products from an earlier month that were **FINISHED IN THIS MONTH** — these sit in this month's table in **ORANGE** (whole row), with a line under the Total that counts them.
+- A product that was **started AND finished in an earlier month is NOT listed** in this month's table. It stays in the tab of its own month(s).
+- Status words: WORKING · FINISHING (yellow, product in the Finishing stage) · FINISHED (red). The Total counts only the rows shown.
+- (This replaces v333/v334: orange colour kept for the finished-this-month rows, the "hide" rule applies only to products finished before this month.)
+- **You must update the script in the Google Sheet:** paste the new `reports-sheet-script.gs` (version `reports-25`), Save, Deploy → Manage deployments → ✏ → Version: New version → Deploy, then press the app's backup button once.
+- Files: `reports-sheet-script.gs`.
+
+## v335 — Google Sheet · Workflow: products in the Finishing stage show the status FINISHING
+- In **Workflow · <month>** the **Status** column now has three values: **WORKING** (in the workshop), **FINISHING** (the product is in the Finishing stage — yellow, bold) and **FINISHED** (in Stock, red row as before). The drop-down in that column has the three values too.
+- The Excel/CSV export of Reports → Workflow uses the same three words.
+- **You must update the script in the Google Sheet:** paste the new `reports-sheet-script.gs` (version `reports-24`), Save, Deploy → Manage deployments → ✏ → Version: New version → Deploy, then press the app's backup button once.
+- Files: `reports-sheet-script.gs`, `public/reports.html`.
+
+## v334 — Google Sheet · Workflow: last month's products finished this month are removed from this month's table
+- In **Workflow · <month>**, a product that was **started in an EARLIER month and FINISHED in this month** is **no longer listed** in this month's table. It stays in the tab of the month it was started in. The Total and the numbering of this month's table count only the rows that are shown.
+- Everything else is unchanged: products started this month (working or finished), products from earlier months that are still **WORKING**, and products finished in an earlier month stay as before (red FINISHED / black WORKING). The Stock tab is unchanged.
+- **You must update the script in the Google Sheet:** Extensions → Apps Script → replace everything with the new `reports-sheet-script.gs` → Save → Deploy → Manage deployments → ✏ → Version: New version → Deploy (script version `reports-23`). Then press the app's backup button once so the tabs are redrawn.
+- Files: `reports-sheet-script.gs`. (This replaces the short-lived v333 orange-colour idea.)
+
+## v332 — Products ✏️ Edit now also changes the Workshop and Finishing posts
+- When you change a product's **photo or details** on **Products → ✏️ Edit**, the post of that product in the **Workshop group** and/or the **Finishing group** is **edited in place** in Telegram (new picture, new text, the ✅ button stays) — the same thing Workshop → ✏️ Edit already did the other way round. Both directions now stay in step.
+- Only posts where the product is still **waiting** (not finished yet) are updated. A post is shared by all pieces of its batch, so the other pieces of that batch get the same details too.
+- If Telegram refuses (post deleted, bot removed) the product edit is still saved and a warning tells you which post was not updated.
+- Files: `workshop.js` (`/api/products/edit` + new `syncPostsFromProduct`).
+
+## v331 — Driver section: layout fix
+- The product rows in **Home → 🚚 Driver** are fixed: the **📅 date · 🕒 Departs · 🏁 Arrives** buttons and the pickup → drop-off line now sit in a full-width strip under each product (before they were squeezed into a narrow middle column).
+- The action buttons (Send to driver, Delivered, Same customer) wrap neatly beside the product info.
+- Date, Departs and Arrives buttons: one equal-width row of three (date · Departs · Arrives), single line each, with the pickup → drop-off line under them.
+- **↩ Not delivered (undo):** a product marked ✅ Delivered by mistake can go back. Driver → ✅ Delivered tab → press **↩ Not delivered** (or open the product and press it there) → confirm. The product returns to **🚚 On the way** (if it was sent to the driver) or **⏳ Waiting** (if it was never sent), and the **disabled button in the driver group is enabled again** (✅ Delivered) so the driver can press it. A product sent in ONE message with others brings all of them back and enables the ✅ Delivered (all N) button.
+- The post already written in the Delivered topic is not deleted (delete it by hand in Telegram if you want).
+- Files: `driver.js` (`/api/driver/undeliver`), `public/driver.html`.
+- Safety: the page's head (stylesheet) can never be painted as text on the screen.
+- Files: `public/driver.html`.
+
+
+## v330 — Driver: ONE customer, SEVERAL products → ONE message to the driver group
+- **Home → 🚚 Driver → ⏳ Waiting**: tick the products of one customer (or press **🧺 Same customer** on one of them) → **🚚 Send N as ONE message**.
+- The sheet shows the total payment, advance, delivery fee (you can change them), the remaining balance and **what the driver collects** (remaining + delivery fee), plus the delivery date, departure / arrival time, pickup and drop-off.
+- The driver group gets **one album with all the photos** and **one caption**: all Product IDs · customer info (name, phone, location + map) · total payment · advance · remaining · delivery fee · to collect · schedule.
+- **One ✅ Delivered (all N)** button under the album marks ALL the products delivered and posts ONE message in the Delivered topic. In the mini app, ✅ Delivered on any product of that message also delivers all of them.
+- Up to 10 products per message (Telegram album limit). All products must be of the same customer and By Ambar Delivery.
+- Files: `driver.js`, `public/driver.html`.
+
+
+## v329c — Edit order fixes
+- Fixed **"ethDate is not defined"** when pressing 💾 Save changes (server used the date helper without importing it).
+- Fixed the **card preview not updating** in edit mode: changing the name (or any detail) now redraws the card preview with the order's current photo (or the new photo if you picked one).
+- Files: `server.js`, `public/index.html`.
+
+
+## v329b — Products: change a product READYMADE ⇄ ORDER
+- **Products** (Stock / Workflow / Sold) → ✏️ Edit a product → new **🔁 Product type** selector: **READYMADE** or **ORDER** (with an optional **Order ID** when ORDER). Save changes.
+- READYMADE → ORDER: the product becomes an ORDER product (not counted in the readymade stock message / Driver readymade list). ORDER → READYMADE: the order link is cleared and it is a readymade product again. Both are written in the product History ("Type changed …"), Reports and the Google Sheet follow.
+- Files: `reports.js` (`wsEditProduct`), `public/products.html`.
+
+
+## v329 — Edit confirmation card: change the card photo, replaced in the CROSS-CHECK COPY group AND in the customer's chat
+- Press **✏️ Edit order** (on the CROSS-CHECK COPY) → choose a **new photo** (a wrong photo can be fixed) and/or change any detail → **💾 Save changes**. The confirmation card is rebuilt.
+- The new card **replaces the old one in the CROSS-CHECK COPY group** (same message) and **in the customer's chat**: the customer's existing message gets the new photo and caption (no second card). The customer can answer again (Confirm / Reject / Comment).
+- If Telegram has no editable customer message (very old order), the app falls back to the old way: the edited card is sent again to the customer.
+- Not possible once the order is **Paid in full** (closed).
+- Files: `server.js` (`replaceCustomerCard`, `PUT /api/orders/:id`), `public/index.html` (edit-mode wording).
+
+
+## v328 — QR scan: a readymade product has two options — 💰 Sell now · 🆕 Order this product
+- Scanning a **readymade product** label now shows two buttons. **💰 Sell now** works as before (only when the product is In stock). **🆕 Order this product** assigns the product to a customer **as an order product** — it also works when the product is **not finished yet** (still in the workshop).
+- Choose the customer, price, advance, remaining balance and delivery (Self Pick Up / By Ambar · Express / Economy + fee). The app makes a normal **order** for that customer (new Order ID, added to the customer's Order id list; no card is sent to the customer) and the product becomes an **ORDER** product linked to it (Reports history: "Assigned to order …"). It is not sent to the workshop again — no second Product ID.
+- An unfinished product stays in the workshop and follows the normal steps (Finished → Stock → Driver delivery). Scanning the label afterwards shows **🆕 Ordered product · order <ID>**. A product that is already sold or already assigned cannot be ordered again.
+- Main admin only (like Mark as SOLD).
+- Files: `qrlabels.js` (`POST /api/qr/assign`), `server.js`, `reports.js` (`wsAssignOrder`), `public/qrlabels.html`.
+
+
 ## v327 — Workshop: ✏️ Edit sent posts (change the photo and the message in the Telegram group)
 - **Workshop → ✏️ Edit** (new tab after 📤 Sent). It lists the posts already sent to the **Workshop** and **Finishing** groups (newest first, search by Product ID / type / size, filter Workshop / Finishing). Tap one to change the **photo** (📷 Change photo — the picture is shrunk automatically), **product type, measurement, material, color, handle, capacity/seats/drawers…, order ID (order posts) and note**, then **💾 Save & update the Telegram post**.
 - The message **in the group is edited in place** (no new post): the picture is replaced, the text is rebuilt in the same AMBAR FURNITURE format, and the ✅ Finished button / "left" counter stay as they were. If Telegram refuses (post deleted, bot removed) nothing else is changed and the reason is shown.
