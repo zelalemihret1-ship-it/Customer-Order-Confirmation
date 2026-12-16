@@ -25,6 +25,7 @@ The app has two sides. Keep them apart — the monthly routine in section 4 only
 | Customer Rating | `/rating.html` | Rating link sent after delivery; reviews list. |
 | Weekly Story | `/stories.html` | Plan 7 photos / videos, one posted per day (videos are converted with ffmpeg). |
 | 🖼 Photo Collections (v256) | `/collections.html` | **Main admins only.** Add many photos per product type (Shoe Shelf, Dining Table …), select several, pick several Telegram customers and send them as albums — always from the admin's own Telegram account, never the bot. |
+| Order → product link (v353) | `/orderview.html` | Open a **Confirmed** order → 🔗 link it to a product in Stock / Finishing / Workshop; the product takes the order's info (you tick which). ↩ Unlink restores it. |
 | Reports | `/reports.html` | **View only** (except Month end, section 4): Workflow · Stock · Stock view · Material, with the Google Sheet backup. |
 | Workshop | `/workshop.html` | Send Standard, Custom and order products to the workshop Telegram group; Sold Out group; restock. **✏️ Edit tab:** change the photo and the text of a post already sent to the Workshop / Finishing group (the post is edited in place, the ✅ button stays, Reports is updated too). |
 | Material | `/material.html` | Cut · Add · Edit materials with main-admin confirmation. |
@@ -115,7 +116,8 @@ Use it **once a month, after the month is balanced**. It is on the **Reports** p
 **What it does, in order**
 1. **Backup first.** The whole workshop side is saved (`data/backups/zero-….json` and Supabase `zero_backup_…`). If the backup fails, nothing is cleared.
 2. **Google Sheet archive.** If the Reports sheet is connected, the month's tabs are kept as "Archive …" tabs. If that fails, nothing is cleared.
-3. **The balance moves to the new month.**
+3. **PDF report (v355).** Sold models % per product type and material use % (every material in its own block); saved in `data/month-reports/` and sent to your Telegram chat. If it cannot be made, nothing is cleared.
+3b. **The balance moves to the new month.**
 4. **Only the finished month is cleared.**
 
 | Moves to the new month (kept) | Cleared (the finished month) |
