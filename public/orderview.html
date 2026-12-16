@@ -52,6 +52,13 @@ select{flex:1;min-width:0;border:1.5px solid #e1e5eb;border-radius:14px;padding:
 .bd.mk{background:var(--warnbg);color:var(--warn)}.bd.fn{background:#ece6ff;color:#4b2fb0}.bd.st{background:var(--okbg);color:var(--ok)}.bd.so{background:#e9ecef;color:#46505a}.bd.ns{background:#eef0f3;color:#56606a}
 .stg{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .pcs{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}.pcs b{word-break:break-word}
+.lk{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}.lk:active{background:#fafcfb}
+.lk .th2{width:54px;height:54px;border-radius:13px;object-fit:cover;background:#eef0f3;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px}
+.lk .mm{flex:1;min-width:0;font-size:12.5px;color:var(--muted);line-height:1.45;word-break:break-word}.lk .mm b{color:var(--ink);font-size:14px}
+.btn2{border:0;border-radius:14px;padding:12px 14px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer;background:var(--brand);color:#fff;width:100%;margin-top:10px}.btn2.sec{background:#eef0f3;color:var(--ink)}.btn2.sm{width:auto;margin:0;padding:7px 11px;font-size:12px;border-radius:11px}.btn2[disabled]{opacity:.55}
+.chg{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}.chg input{width:20px;height:20px;margin-top:2px;flex:none}.chg .f{flex:1;min-width:0;word-break:break-word}.chg s{color:var(--muted)}
+.lmsg{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;display:none}.lmsg.ok{display:block;background:var(--okbg);color:var(--ok)}.lmsg.bad{display:block;background:var(--badbg);color:var(--bad)}.lmsg.warn{display:block;background:var(--warnbg);color:var(--warn)}
+.bd.lnk{background:var(--bluebg);color:var(--blue)}
 </style>
 <link rel="stylesheet" href="/app.css?v=254">
 </head>
@@ -96,7 +103,7 @@ const photoOf=o=>o.photo?(/^https?:|^\//.test(o.photo)?o.photo:"/"+o.photo):"";
 const SALES_OK=o=>!SALES||(SALES==="__none"?!o.sales:o.sales===SALES);
 // stage of the product(s): Not sent → In workshop → In finishing → In stock → Sold out
 const stageOne=p=>p.status==="sold"?["so","🔴 Sold out"]:p.status==="stock"?["st","📦 In stock"]:p.stage==="finishing"?["fn","🎨 In finishing"]:["mk","🛠 In workshop"];
-const stagesOf=o=>{if(!o.pieces||!o.pieces.length)return o.sent?[["mk","🛠 Sent to workshop"]]:[["ns","📝 Not sent to workshop yet"]];return o.pieces.map(p=>stageOne(p));};
+const stagesOf=o=>{if(!o.pieces||!o.pieces.length)return o.sent?[["mk","🛠 Sent to workshop"]]:statusOf(o)==="Confirmed"?[["lnk","🔗 Confirmed — link to a product"]]:[["ns","📝 Not sent to workshop yet"]];return o.pieces.map(p=>stageOne(p));};
 const stageBadges=o=>{const m=new Map();stagesOf(o).forEach(x=>m.set(x[1],(m.get(x[1])||0)+1));return [...m].map(([t,n])=>{const c=(stagesOf(o).find(x=>x[1]===t)||["ns"])[0];return '<span class="bd '+c+'">'+t+(n>1?' ×'+n:'')+'</span>';}).join("");};
 const match=o=>!Q||[o.orderId,o.product,o.productModel,o.customerName,o.phone,o.telegramUsername,o.color,o.material].join(" ").toLowerCase().includes(Q);
 
@@ -126,12 +133,60 @@ function details(o){
   open('<div class="hd"><b>'+esc(o.product||"Order")+'</b><button class="x" type="button" aria-label="Close">✕</button></div>'+
     '<div>'+bd(statusOf(o))+(o.paidFull?' <span class="bd ok">💰 Paid in full</span>':'')+'</div>'+
     (card||pimg)+
+    (statusOf(o)==="Confirmed"?'<button class="btn2" type="button" id="lnkBtn">🔗 Link to Stock / Workshop product</button>':'')+
     '<div class="dsec">Product stage</div>'+(o.pieces&&o.pieces.length?o.pieces.map(p=>'<div class="pcs"><b>'+esc((p.code||"—")+(p.model?"-"+p.model:""))+'</b><span class="bd '+stageOne(p)[0]+'">'+stageOne(p)[1]+'</span></div>').join(""):'<div class="pcs"><b>Product</b>'+stageBadges(o)+'</div>')+
     '<div class="dsec">Customer</div>'+row("Name",o.customerName)+row("Phone",o.phone)+row("Telegram",o.telegramUsername||o.telegramPhone)+row("Location",o.location)+
     '<div class="dsec">Product</div>'+row("Order ID",o.orderId)+row("Model",o.productModel)+row("Size (L*W*H)",sizeOf(o))+row("Material",o.material)+row("Color",o.color)+row("Style",o.style)+row("Design",o.design)+row("Handle",o.handle)+row("Door",o.door)+row("Partition",o.partition)+row("Drawer",o.drawer)+row("Extra features",o.additionalFeatures)+
     '<div class="dsec">Payment &amp; delivery</div>'+row("Payment",o.payment)+row("Advance",o.advance)+row("Delivery",[o.deliveryType,o.deliveryService].filter(Boolean).join(" · "))+row("Delivery fee",o.deliveryFee)+row("Delivery date",[o.deliveryDate,o.deliveryTime].filter(Boolean).join(" "))+
     '<div class="dsec">Dates</div>'+row("Order date",o.orderDate)+row("Completion date",o.completionDate)+row("Sales",o.sales)+row("Created by",o.createdByName)+
     (cms?'<div class="dsec">Comments</div>'+cms:''));
+  const lb=$("lnkBtn");if(lb)lb.onclick=()=>linkSheet(o);
+}
+
+// ── 🔗 Link a CONFIRMED order to a product in Stock / Finishing / Workshop; the product takes the order's info ──
+const lj=async(u,b)=>{try{const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});let d=null;try{d=await r.json();}catch{}return d||{ok:false,error:"No answer from the server."};}catch{return{ok:false,error:"Could not reach the server."};}};
+const pimgL=p=>p.photo?'<img class="th2" loading="lazy" src="/api/reports-photo/'+esc(p.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=th2>🛋</div>\'">':'<div class="th2">🛋</div>';
+const STG={stock:["📦 In stock","st"],finishing:["🎨 In finishing","fn"],workshop:["🛠 In workshop","mk"]};
+const pname=p=>(p.code||"—")+(p.model?"-"+p.model:"");
+async function linkSheet(o,tab,note){
+  open('<div class="hd"><b>🔗 Link order '+esc(o.orderId||"")+'</b><button class="x" type="button">✕</button></div><div class="empty">Loading…</div>');
+  const d=await lj("/api/workshop/order-link/"+encodeURIComponent(o.id));
+  if(!d.ok){open('<div class="hd"><b>🔗 Link order</b><button class="x" type="button">✕</button></div><div class="lmsg bad">'+esc(d.error||"Could not load.")+'</div><button class="btn2 sec" type="button" id="lkBack">← Back</button>');$("lkBack").onclick=()=>details(o);return;}
+  const cand=d.candidates||[],cnt=k=>cand.filter(p=>p.stageName===k).length;
+  tab=tab||(cnt("stock")?"stock":cnt("finishing")?"finishing":"workshop");
+  const list=cand.filter(p=>p.stageName===tab),w=d.order.wants||{};
+  const linked=(d.linked||[]).map(p=>'<div class="pcs"><b>'+esc(pname(p))+' <span class="bd '+STG[p.stageName][1]+'">'+STG[p.stageName][0]+'</span></b>'+(p.unlinkable&&d.can.link?'<button class="btn2 sm sec" type="button" data-un="'+esc(p.id)+'">↩ Unlink</button>':'')+'</div>').join("");
+  open('<div class="hd"><b>🔗 Link order '+esc(d.order.orderId)+'</b><button class="x" type="button">✕</button></div>'+
+    '<div class="m" style="font-size:13px;color:var(--muted);line-height:1.5"><b style="color:var(--ink)">'+esc(d.order.customerName)+'</b> · '+esc(d.order.product)+(w.desc?' · '+esc(w.desc):'')+'<br>The product you choose becomes this order\'s product and takes its info.</div>'+
+    (note?'<div class="lmsg '+(note.kind||"ok")+'">'+esc(note.text)+'</div>':'')+
+    (linked?'<div class="dsec">Linked product</div>'+linked:'')+
+    (d.can.link?'<div class="chips" style="padding:10px 0 6px;margin:0">'+["stock","finishing","workshop"].map(k=>'<button type="button" class="chip '+(tab===k?"on":"")+'" data-tab="'+k+'">'+STG[k][0]+' <b>'+cnt(k)+'</b></button>').join("")+'</div>'+
+    (list.length?list.map(p=>'<div class="lk" data-pid="'+esc(p.id)+'">'+pimgL(p)+'<div class="mm"><b>'+esc(pname(p))+'</b>'+(p.score>=7?' <span class="bd ok">⭐ Best match</span>':p.score>=4?' <span class="bd blue">Similar</span>':'')+'<br>'+esc([p.ptype,p.desc,p.color,p.material].filter(Boolean).join(" · "))+'</div></div>').join(""):'<div class="empty">No free product '+(tab==="stock"?"in stock":tab==="finishing"?"in finishing":"in the workshop")+'.<br>Products already assigned to another order or sold are not listed.</div>'):'<div class="lmsg warn">You can look, but you are not allowed to link (view-only or no “order” right).</div>')+
+    '<button class="btn2 sec" type="button" id="lkBack">← Back to the order</button>');
+  $("lkBack").onclick=()=>details(o);
+  $("sheet").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>linkSheet(o,b.dataset.tab));
+  $("sheet").querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>linkPreview(o,d,cand.find(x=>x.id===b.dataset.pid),tab));
+  $("sheet").querySelectorAll("[data-un]").forEach(b=>b.onclick=async()=>{if(!confirm("Unlink this product from the order and put its old info back?"))return;b.disabled=true;const r=await lj("/api/workshop/order-unlink",{orderId:o.id,productId:b.dataset.un});await load();const fresh=ALL.find(x=>String(x.id)===String(o.id))||o;linkSheet(fresh,tab,{kind:r.ok?(r.warning?"warn":"ok"):"bad",text:r.ok?(r.message+(r.warning?" "+r.warning:"")):(r.error||"Could not unlink.")});});
+}
+function linkPreview(o,d,p,tab){
+  if(!p)return;
+  const ch=p.changes||[];
+  open('<div class="hd"><b>🔗 '+esc(pname(p))+'</b><button class="x" type="button">✕</button></div>'+
+    '<div class="lk" style="cursor:default">'+pimgL(p)+'<div class="mm"><b>'+esc(pname(p))+'</b> <span class="bd '+STG[p.stageName][1]+'">'+STG[p.stageName][0]+'</span><br>'+esc([p.ptype,p.desc,p.color,p.material,p.handle].filter(Boolean).join(" · "))+'</div></div>'+
+    (d.order.product&&p.ptype&&d.order.product.toLowerCase()!==p.ptype.toLowerCase()?'<div class="lmsg warn">⚠ The order is a '+esc(d.order.product)+' but this product is a '+esc(p.ptype)+'. Check it is the right one.</div>':'')+
+    '<div class="dsec">What changes on the product</div>'+
+    (ch.length?ch.map(c=>'<label class="chg"><input type="checkbox" data-f="'+esc(c.k)+'" checked><div class="f"><b>'+esc(c.label)+'</b><br>'+(c.from?'<s>'+esc(c.from)+'</s> → ':'')+'<b>'+esc(c.to)+'</b></div></label>').join(""):'<div class="empty" style="padding:14px 4px">The product already matches the order — nothing to change.</div>')+
+    '<div class="m" style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5">The product also becomes an ORDER product for '+esc(d.order.customerName)+' ('+esc(d.order.orderId)+'). Its Workshop / Finishing Telegram post and driver post follow the change.</div>'+
+    '<div id="lmsg" class="lmsg"></div><button class="btn2" type="button" id="lkGo">🔗 Link &amp; update product</button><button class="btn2 sec" type="button" id="lkBack2">← Choose another product</button>');
+  $("lkBack2").onclick=()=>linkSheet(o,tab);
+  $("lkGo").onclick=async()=>{
+    const fields=[...$("sheet").querySelectorAll("[data-f]:checked")].map(x=>x.dataset.f);
+    $("lkGo").disabled=true;$("lkGo").textContent="Linking…";
+    const r=await lj("/api/workshop/order-link",{orderId:o.id,productId:p.id,fields});
+    if(!r.ok){$("lkGo").disabled=false;$("lkGo").textContent="🔗 Link & update product";const m=$("lmsg");m.className="lmsg bad";m.textContent=r.error||"Could not link.";return;}
+    await load();const fresh=ALL.find(x=>String(x.id)===String(o.id))||o;
+    linkSheet(fresh,tab,{kind:r.warning?"warn":"ok",text:r.message+(r.warning?" ⚠ "+r.warning:"")});
+  };
 }
 $("ov").addEventListener("click",e=>{if(e.target===$("ov")||e.target.closest(".x"))close();});
 $("out").addEventListener("click",e=>{const c=e.target.closest(".pc");if(!c)return;const o=ALL.find(x=>String(x.id)===c.dataset.id);if(o)details(o);});
