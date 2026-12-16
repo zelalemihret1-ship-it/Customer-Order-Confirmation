@@ -256,12 +256,14 @@ function register(app, ctx) {
     try { if (typeof ctx.log === "function") ctx.log("Delivery type changed", `${labelOf(p)} (sold out): ${before} → ${group}`, clip(actor?.name || "Admin", 60)); } catch {}
     return { ok: true, before, label: labelOf(p) };
   }
+  // v354: a DELIVERED product that was linked to a confirmed order becomes SOLD OUT (server.js decides; failures never stop the delivery)
+  const afterDelivered = (id, who) => { try { if (typeof ctx.onDelivered === "function") Promise.resolve(ctx.onDelivered(id, who)).catch(e => console.warn("Driver: sold-out after delivery failed:", e.message)); } catch {} };
   // an OWN-delivery product handed over to the customer → Delivered (no Telegram post)
   function deliverOwn(p, actor) {
     const it = itemOf(p); if (it?.state === "delivered") return { ok: false, error: "Already marked as delivered." };
     const who = clip(actor?.name || "Admin", 60), at = stamp();
     db.items[p.id] = { ...(it || {}), sig: sigOf(p), state: "delivered", deliveredAt: at, deliveredTs: Date.now(), deliveredBy: who, own: true, key: keyOf(actor) };
-    persist(); return { ok: true, label: labelOf(p) };
+    persist(); afterDelivered(p.id, who); return { ok: true, label: labelOf(p) };
   }
 
   // ── captions ────────────────────────────────────────────────────────────────────────────────
@@ -425,7 +427,7 @@ function register(app, ctx) {
     if (bd.state === "delivered") return { ok: true, already: true, warn: [] };
     const warn = [];
     for (const id of bd.ids || []) { const p = allProducts().find(x => x.id === id), it = db.items[id]; if (!p) continue; const rec = it && it.sig === sigOf(p) ? it : (db.items[id] = { sig: sigOf(p), sentBy: bd.sentBy, key: bd.key, dest: bd.dest }); rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; rec.bundle = bd.id; }
-    bd.state = "delivered"; bd.deliveredAt = at; bd.deliveredBy = who; persist();
+    bd.state = "delivered"; bd.deliveredAt = at; bd.deliveredBy = who; persist(); for (const id of bd.ids || []) afterDelivered(id, who);
     if (bd.dest) {
       try { const p0 = allProducts().find(x => x.id === (bd.ids || [])[0]); await postPlain(actorOfKey(bd.key || "open"), bd.dest, p0 ? await photoBuf(p0, orderOfProduct(p0)) : null, bundleDeliveredCaption(bd, who, at, 1000)); }
       catch (e) { warn.push("could not post in the Delivered topic: " + clip(e.message, 100)); }
@@ -465,7 +467,7 @@ function register(app, ctx) {
     if (!p || !it) { await answer("This product was not found any more.", true); await mark("✔ Not found"); return true; }
     if (it.state === "delivered") { await answer("Already marked as delivered."); await mark("✔ Delivered · " + (it.deliveredBy || "")); return true; }
     const at = stamp(), b = build(p);
-    it.state = "delivered"; it.deliveredAt = at; it.deliveredTs = Date.now(); it.deliveredBy = who; persist();
+    it.state = "delivered"; it.deliveredAt = at; it.deliveredTs = Date.now(); it.deliveredBy = who; persist(); afterDelivered(p.id, who);
     const status = "✔ Delivered · " + who + " · " + at;
     await mark(status, cb.message?.photo && it.capHtml ? it.capHtml + "\n\n✅ <b>DELIVERED</b> · " + esc(who) + " · " + esc(at) : "✅ <b>DELIVERED</b> · <b>" + esc(labelOf(b)) + "</b>\n🚚 " + esc(who) + " · " + esc(at));
     // → the assigned DELIVERED topic (written from the admin's own account when possible, else the bot)
@@ -484,7 +486,7 @@ function register(app, ctx) {
     if (it && it.state === "delivered") return { ok: false, error: "Already marked as delivered." };
     const who = clip(actor?.name || "Admin", 60), at = stamp(), b = build(p);
     const rec = it && it.sig === sigOf(p) ? it : (db.items[p.id] = { sig: sigOf(p), sentBy: "", key: keyOf(actor), dest: groupOf(actor, "delivered") });
-    rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; persist();
+    rec.state = "delivered"; rec.deliveredAt = at; rec.deliveredTs = Date.now(); rec.deliveredBy = who; persist(); afterDelivered(p.id, who);
     const warn = [];
     if (rec.btnMsg && rec.btnChat) { // the button post in the driver group changes to DELIVERED
       const status = "✔ Delivered · " + who + " · " + at, kb = { inline_keyboard: [[{ text: status, callback_data: "dr:n:" }]] };
