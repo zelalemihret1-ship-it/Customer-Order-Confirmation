@@ -467,6 +467,64 @@ function register(app, ctx) {
 
   router.get("/state", (req, res) => res.json({ ok: true, ...view() }));
 
+  // v361: WEEKLY ANALYSIS (Monday → Sunday, Ethiopian dates): sold-out models by product type (with % and photo) + material cut by %.
+  // Built from the month's records (Month end clears earlier months, so a week that began in an earlier month shows only this month's part).
+  const ethJdn = (y, m, d) => 1724221 + 365 * (y - 1) + Math.floor(y / 4) + 30 * m + d - 31;
+  const jdnEth = j => { const k = j - 1723856, r = k % 1461, n = (r % 365) + 365 * Math.floor(r / 1460); return { y: 4 * Math.floor(k / 1461) + Math.floor(r / 365) - Math.floor(r / 1460), m: Math.floor(n / 30) + 1, d: (n % 30) + 1 }; };
+  const ethJ = s => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(s || "")); return m ? ethJdn(+m[1], +m[2], +m[3]) : NaN; };
+  const jEth = j => { const e = jdnEth(j); return `${e.y}/${String(e.m).padStart(2, "0")}/${String(e.d).padStart(2, "0")}`; };
+  const weekStartJ = j => j - ((((j + 1) % 7) + 6) % 7); // the Monday on or before day j (weekday = (jdn + 1) % 7, 0 = Sunday)
+  const pct1 = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+  const tallyBy = (items, keyFn, show) => { const m = new Map(); for (const x of items) { const k = String(keyFn(x) || "").trim().replace(/\s+/g, " "), kk = k.toLowerCase(); if (!m.has(kk)) m.set(kk, { name: k, items: [] }); m.get(kk).items.push(x); } return [...m.values()].map(g => ({ ...g, name: show ? show(g.name) : g.name })).sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name)); };
+  function weeklyAnalysis(startArg) {
+    const curStart = weekStartJ(ethJ(nowEth().d));
+    const soldAll = db.products.filter(p => p.status === "sold" && p.sold && Number.isFinite(ethJ(p.sold.d)));
+    const logAll = db.log.filter(l => Number.isFinite(ethJ(l.d)));
+    const wkOf = d => weekStartJ(ethJ(d));
+    const soldPerWeek = new Map(), cutPerWeek = new Map();
+    for (const p of soldAll) { const k = wkOf(p.sold.d); soldPerWeek.set(k, (soldPerWeek.get(k) || 0) + 1); }
+    for (const l of logAll) if (l.type === "cut") { const k = wkOf(l.d); cutPerWeek.set(k, (cutPerWeek.get(k) || 0) + 1); }
+    const firstJ = Math.min(curStart, ...[...soldPerWeek.keys(), ...cutPerWeek.keys()]);
+    const weeks = []; for (let j = curStart; j >= firstJ && weeks.length < 60; j -= 7) weeks.push({ start: jEth(j), end: jEth(j + 6), sold: soldPerWeek.get(j) || 0, cuts: cutPerWeek.get(j) || 0, current: j === curStart });
+    const reqJ = ethJ(startArg), s = Number.isFinite(reqJ) ? weekStartJ(reqJ) : curStart;
+    const inWeek = (d, st) => { const j = ethJ(d); return j >= st && j <= st + 6; };
+    const soldIn = st => soldAll.filter(p => inWeek(p.sold.d, st));
+    const sold = soldIn(s), prevSold = soldIn(s - 7);
+    const prevByType = new Map(tallyBy(prevSold, p => p.ptype || "Other").map(g => [g.name.toLowerCase(), g.items.length]));
+    const types = tallyBy(sold, p => p.ptype || "Other", n => n || "Other").map(g => {
+      const models = tallyBy(g.items, p => p.model || "(no model)").map(m => { const withPhoto = m.items.find(p => p.photo); return { name: m.name, n: m.items.length, pct: pct1(m.items.length, g.items.length), photo: withPhoto ? withPhoto.photo : "", codes: m.items.map(p => p.code).filter(Boolean).slice(0, 30) }; });
+      const materials = tallyBy(g.items, p => p.material || "(not written)").map(m => ({ name: m.name, n: m.items.length, pct: pct1(m.items.length, g.items.length) }));
+      return { name: g.name, n: g.items.length, pctAll: pct1(g.items.length, sold.length), prevN: prevByType.get(g.name.toLowerCase()) || 0, models, materials };
+    });
+    const days = Array.from({ length: 7 }, (_, i) => { const d = jEth(s + i); return { d, n: sold.filter(p => p.sold.d === d).length }; });
+    // material cut = cuts minus reverted cuts (a revert is logged as an "add" whose note says "revert"); opening balances / corrections are not "use"
+    const byMat = new Map();
+    for (const l of logAll) {
+      if (!inWeek(l.d, s)) continue;
+      const isCut = l.type === "cut", isRev = l.type === "add" && /revert/i.test(String(l.note || ""));
+      if (!isCut && !isRev) continue;
+      const key = (l.matId || l.material) + "|" + (l.mtype || ""), q = Math.abs(Number(l.qty) || 0);
+      const m = byMat.get(key) || { name: String(l.material || "") + (l.mtype ? " " + l.mtype : ""), unit: l.unit || "unit", group: l.group || "MATERIAL", matId: l.matId, cut: 0, cuts: 0 };
+      if (isCut) { m.cut += q; m.cuts++; } else { m.cut -= q; m.cuts = Math.max(0, m.cuts - 1); }
+      byMat.set(key, m);
+    }
+    const left = new Map(db.materials.map(m => [m.id, m.qty]));
+    const gm = new Map();
+    for (const m of byMat.values()) { if (m.cut <= 0) continue; const k = m.group + "||" + m.unit; if (!gm.has(k)) gm.set(k, { group: m.group, unit: m.unit, items: [] }); gm.get(k).items.push({ ...m, cut: Math.round(m.cut * 1000) / 1000, balance: left.has(m.matId) ? left.get(m.matId) : null }); }
+    const cutGroups = [...gm.values()].map(g => { const total = g.items.reduce((a, m) => a + m.cut, 0); return { group: g.group, unit: g.unit, total: Math.round(total * 1000) / 1000, items: g.items.map(m => ({ name: m.name, cut: m.cut, cuts: m.cuts, pct: pct1(m.cut, total), balance: m.balance })).sort((a, b) => b.cut - a.cut || a.name.localeCompare(b.name)) }; }).sort((a, b) => a.group.localeCompare(b.group) || a.unit.localeCompare(b.unit));
+    return { ok: true, week: { start: jEth(s), end: jEth(s + 6), current: s === curStart }, weeks, soldTotal: sold.length, prevSoldTotal: prevSold.length, days, types, cutGroups, cutsTotal: cutGroups.reduce((a, g) => a + g.items.reduce((b, m) => b + m.cuts, 0), 0), now: nowEth() };
+  }
+  // v362: the same analysis as a PDF with the model photos (made on the server with pdfkit)
+  router.get("/weekly.pdf", async (req, res) => {
+    try {
+      const A = weeklyAnalysis(String(req.query.start || "")), photos = {};
+      for (const ty of A.types) for (const m of ty.models) if (m.photo && !photos[m.photo]) { try { const b = await photoBuf(m.photo); if (b && b.length) photos[m.photo] = b; } catch {} }
+      const buf = await require("./weeklyreport").buildWeeklyReport({ analysis: A, photos, by: who(req) });
+      res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="AMBAR-Weekly-${A.week.start.replace(/\//g, "-")}.pdf"`, "Cache-Control": "no-store" }).send(buf);
+    } catch (e) { res.status(500).json({ ok: false, error: "The weekly PDF could not be made: " + e.message }); }
+  });
+  router.get("/weekly", (req, res) => { try { res.json(weeklyAnalysis(String(req.query.start || ""))); } catch (e) { res.json({ ok: false, error: "The weekly analysis could not be made: " + e.message }); } });
+
   // WORKFLOW → STOCK → SOLD  (same columns as the Google Sheet: Prod Id · Model · Description · Order Type · Priority · Start Date · Status · Finished · Delivery · Sales Name · Location · Changes · Correction)
   const CATS = ["SHOE SHELF", "OTHERS", "GADGETS"];
   const lab = p => [p.ptype, p.model, p.desc].filter(Boolean).join(" ") || p.code;
@@ -860,6 +918,36 @@ function register(app, ctx) {
     persist(); scheduleBackup(); audit("Report: product assigned to an order", `${p.code} → ${p.orderRef}`, req.actor);
     return { ok: true, code: p.code, status: p.status };
   }
+  // v353: a CONFIRMED customer order is LINKED to a product that is in Workshop / Finishing / Stock. The product becomes an ORDER product (orderRef = the order)
+  // and takes the order's info (only the fields the admin ticked). The old values are kept in p.linkBefore so ↩ Unlink can put them back.
+  function wsLinkOrder(id, orderRef, patch, byName, customer) {
+    const p = findP(id); if (!p) return { ok: false, error: "The product is not in Reports any more." };
+    if (p.status === "sold") return { ok: false, error: p.code + " is already sold." };
+    if (p.status !== "workflow" && p.status !== "stock") return { ok: false, error: p.code + " is not in Workshop, Finishing or Stock." };
+    const ref = clip(orderRef, 60); if (!ref) return { ok: false, error: "The order has no order ID." };
+    if (/CUS|ORD/i.test(String(p.orderType || "")) && p.orderRef && p.orderRef !== ref) return { ok: false, error: p.code + " is already assigned to order " + p.orderRef + "." };
+    const req = wsReq(byName), keys = ["desc", "material", "color", "handle", "note"], changed = [];
+    if (!p.linkBefore || p.linkBefore.orderRef !== ref) p.linkBefore = { orderRef: ref, orderType: p.orderType || "READYMADE", prevRef: p.orderRef || "", salesInfo: p.salesInfo || "", desc: p.desc || "", material: p.material || "", color: p.color || "", handle: p.handle || "", note: p.note || "" };
+    const lim = { desc: 160, material: 60, color: 40, handle: 60, note: 300 };
+    for (const k of keys) { if (patch && patch[k] !== undefined && patch[k] !== null && clip(patch[k], lim[k]) !== "" && clip(patch[k], lim[k]) !== (p[k] || "")) { changed.push(k + ": " + (p[k] || "—") + " → " + clip(patch[k], lim[k])); p[k] = clip(patch[k], lim[k]); } }
+    p.orderType = "ORDER"; p.orderRef = ref; if (customer) p.salesInfo = clip(customer, 120);
+    hist(p, "Linked to order " + ref + (customer ? " · " + clip(customer, 120) : "") + (changed.length ? " · changed " + changed.join("; ") : " · info unchanged"), req);
+    persist(); scheduleBackup(); audit("Report: product linked to an order", `${p.code} → ${ref}`, req.actor);
+    return { ok: true, code: p.code, status: p.status, changed };
+  }
+  function wsUnlinkOrder(id, orderRef, byName) {
+    const p = findP(id); if (!p) return { ok: false, error: "The product is not in Reports any more." };
+    const ref = clip(orderRef, 60);
+    if (p.orderRef !== ref) return { ok: false, error: p.code + " is not linked to order " + ref + "." };
+    if (p.status === "sold") return { ok: false, error: p.code + " is already sold." };
+    const req = wsReq(byName), b = p.linkBefore && p.linkBefore.orderRef === ref ? p.linkBefore : null;
+    if (b) { p.desc = b.desc; p.material = b.material; p.color = b.color; p.handle = b.handle; p.note = b.note; p.salesInfo = b.salesInfo; p.orderType = orderTypeOf(b.orderType); p.orderRef = b.prevRef || ""; }
+    else { p.orderType = "READYMADE"; p.orderRef = ""; }
+    delete p.linkBefore;
+    hist(p, "Unlinked from order " + ref + (b ? " · info put back" : ""), req);
+    persist(); scheduleBackup(); audit("Report: product unlinked from an order", `${p.code} ✕ ${ref}`, req.actor);
+    return { ok: true, code: p.code, restored: !!b };
+  }
   function wsRestock(id, byName) { // Workshop stock-group button: Sold Out → In Stock
     const p = findP(id); if (!p) return { ok: false, error: "The product is not in Reports any more." };
     if (p.status === "stock") return { ok: true, already: true, code: p.code };
@@ -1125,6 +1213,6 @@ function register(app, ctx) {
     await persist(); try { scheduleBackup(1500); } catch {}
     return true;
   }
-  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsCutHistory, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsAssignOrder, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
+  return { prefixOfType: prefixOf, monthPreview, monthClose, zeroSnapshot, zeroWipe, zeroRestore, wsReportData, wsResetKeep, wsArchiveSheet, wsPhotoBuf: id => photoBuf(id), load, readymade, inProgress, peekSeqCodes, wsCutRequests, wsCutHistory, wsRequestCut, wsApproveCut, wsAddRequests, wsAddHistory, wsRequestAdd, wsApproveAdd, codeTaken: c => codeTaken(c), setReservedCodes(fn) { reservedFn = typeof fn === "function" ? fn : null; }, wsOp, wsRecords, wsStockView, setWorkshopSource(fn) { workshopSource = typeof fn === "function" ? fn : null; }, wsPendingCuts: () => db.materialCutRequests.filter(x => x.status === "pending").length, wsAddProduct, wsMaterials, wsMaterial, wsCutNow, wsRevertCut, wsStockProducts, wsSetStage, wsFinish, wsEditProduct, wsSoldOut, wsAssignOrder, wsLinkOrder, wsUnlinkOrder, wsRestock, wsMakeStandard, wsSavePhoto: async buf => (buf && buf.length > 200 && buf.length <= 1.5 * 1024 * 1024 ? await savePhoto("data:image/jpeg;base64," + buf.toString("base64")) : ""), wsDropPhoto: id => dropPhoto(id), wsProductsAll, wsAdvance, wsBack, wsMarkSent, wsRemove, wsStatus, setWorkshopDeleteProducts(fn) { workshopDeleteProducts = typeof fn === "function" ? fn : null; } };
 }
 module.exports = { register };
