@@ -354,6 +354,12 @@ button[data-a]:not([data-a="hist"]):not([data-a="mhist"]){display:none!important
 .wrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 48px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #f0ece2}.wrow:first-of-type{border-top:0}
 .wl b{display:block;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}.wl small{display:block;font-size:11px;color:var(--mute);font-weight:600;margin-top:1px}.wp{text-align:right;font-weight:800;font-size:13.5px}
 @media(max-width:520px){.wrow{grid-template-columns:minmax(0,1fr) 44px}.wrow .wb{grid-column:1/-1;order:3}.wimg{width:58px;height:58px}.seg button{font-size:11px;padding:9px 1px}.seg button small{font-size:9.5px}}
+
+/* v363 weekly / monthly */
+.wmode{display:flex;gap:4px;background:#ece9df;border-radius:12px;padding:4px;margin-bottom:10px}.wmode button{flex:1;border:0;border-radius:9px;padding:9px 4px;font-weight:800;font-size:13px;background:transparent;color:#4e5b55;cursor:pointer}.wmode button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px #12261f1f}
+.wm{display:block;padding:9px 0;border-top:1px solid #f0ece2}.wm:first-of-type{border-top:0}.wtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.wtop .wnum{min-width:58px}
+.wph{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 6px}.wpw{display:flex;flex-direction:column;align-items:center;gap:2px;width:64px}.wpw small{font-size:9.5px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}.wmore{align-self:center;font-weight:800;color:var(--mute);font-size:13px}
+.wdn{font-size:10px}.wdl{font-size:10px}
 </style>
 </head>
 <body>
@@ -422,56 +428,61 @@ const realSales=p=>{const s=p.sold||{},v=String(s.salesInfo||"");return (v&&!/^S
 const nf=v=>(v===""||v==null)?"":Number(v).toLocaleString("en-US",{maximumFractionDigits:3});
 let showOld=false;
 // v361 WEEKLY analysis: sold models by product type (% + photo) and material cut by %, Monday → Sunday (Ethiopian dates). Numbers come from /api/reports/weekly.
-let WK={start:"",data:null,loading:false,err:""};
+let WK={start:"",data:null,loading:false,err:"",mode:"week"};
+try{if(localStorage.getItem("repWkMode")==="month")WK.mode="month";}catch{}
 async function loadWeekly(start){
   if(WK.loading)return;WK.loading=true;WK.err="";if(tab==="wk")renderWeekly();
-  const d=await api("/api/reports/weekly"+(start?"?start="+encodeURIComponent(start):""));
+  const d=await api("/api/reports/weekly?mode="+WK.mode+(start?"&start="+encodeURIComponent(start):""));
   WK.loading=false;
-  if(d&&d.ok){WK.data=d;WK.start=d.week.start;}else WK.err=(d&&d.error)||"The weekly analysis could not be loaded.";
+  if(d&&d.ok){WK.data=d;WK.start=d.week.start;}else WK.err=(d&&d.error)||"The analysis could not be loaded.";
   if(tab==="wk")renderWeekly();
 }
 function renderWeekly(){
   const out=$("out");out.className="wk";$("extra").innerHTML="";
-  const A=WK.data,K=(l,n,sub,c)=>'<div class="kpi" style="border-left-color:'+c+'"><div class="l">'+l+'</div><div class="n">'+n+'</div><div class="s">'+sub+'</div></div>';
+  const A=WK.data,MO=WK.mode==="month",PW=MO?"month":"week",K=(l,n,sub,c)=>'<div class="kpi" style="border-left-color:'+c+'"><div class="l">'+l+'</div><div class="n">'+n+'</div><div class="s">'+sub+'</div></div>';
+  const modeBar='<div class="wmode"><button type="button" data-wm="week" class="'+(MO?"":"on")+'">📅 Weekly</button><button type="button" data-wm="month" class="'+(MO?"on":"")+'">🗓 Monthly</button></div>';
+  const wire=()=>{out.querySelectorAll("[data-wm]").forEach(b=>b.onclick=()=>{if(b.dataset.wm===WK.mode)return;WK.mode=b.dataset.wm;WK.start="";WK.data=null;try{localStorage.setItem("repWkMode",WK.mode);}catch{}loadWeekly("");});};
   if(!A){
     $("kpis").innerHTML="";
-    out.innerHTML=WK.err?'<div class="empty"><b>'+esc(WK.err)+'</b><br><button class="b" id="wkRetry" type="button" style="margin-top:10px">↻ Try again</button></div>':'<div class="empty">Loading the weekly analysis…</div>';
-    const rb=$("wkRetry");if(rb)rb.onclick=()=>loadWeekly(WK.start);
+    out.innerHTML=modeBar+(WK.err?'<div class="empty"><b>'+esc(WK.err)+'</b><br><button class="b" id="wkRetry" type="button" style="margin-top:10px">↻ Try again</button></div>':'<div class="empty">Loading the analysis…</div>');
+    wire();const rb=$("wkRetry");if(rb)rb.onclick=()=>loadWeekly(WK.start);
     if(!WK.loading&&!WK.err)loadWeekly(WK.start);
     return;
   }
   const W=A.week,idx=A.weeks.findIndex(x=>x.start===W.start),DN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-  const rng=(a,b)=>{const x=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(a),y=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(b);if(!x||!y)return a+" – "+b;return x[1]===y[1]&&x[2]===y[2]?(+x[3])+" – "+fmtD(b):fmtD(a).replace(" "+x[1],"")+" – "+fmtD(b);}; // 5 – 11 Tahsas 2019
-  const delta=(n,p)=>n===p?"same as last week":(n>p?"▲ +"+(n-p):"▼ −"+(p-n))+" vs last week ("+p+")";
+  const rng=(a,b)=>{const x=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(a),y=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(b);if(!x||!y)return a+" – "+b;if(MO)return (MN[+x[2]-1]||x[2])+" "+x[1]+" ("+(+x[3])+" – "+(+y[3])+")";return x[1]===y[1]&&x[2]===y[2]?(+x[3])+" – "+fmtD(b):fmtD(a).replace(" "+x[1],"")+" – "+fmtD(b);}; // 5 – 11 Tahsas 2019 · Tahsas 2019 (1 – 30)
+  const delta=(n,p)=>n===p?"same as last "+PW:(n>p?"▲ +"+(n-p):"▼ −"+(p-n))+" vs last "+PW+" ("+p+")";
   const bar=(label,sub,pc,color)=>'<div class="wrow"><div class="wl"><b>'+esc(label)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</div><div class="wb"><i style="width:'+(pc>0?Math.max(3,Math.min(100,pc)):0)+'%;background:'+color+'"></i></div><div class="wp">'+pc+'%</div></div>';
-  const mrow=m=>'<div class="wm">'+(m.photo?'<img class="wimg" loading="lazy" src="/api/reports-photo/'+esc(m.photo)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=&quot;wimg no&quot;>🛋</div>\'">':'<div class="wimg no">🛋</div>')
-    +'<div class="wmid"><div class="wnm">'+esc(m.name)+'</div><div class="wcodes">'+m.codes.map(c=>'<span class="code">'+esc(c)+'</span>').join("")+'</div><div class="wb"><i style="width:'+Math.max(3,Math.min(100,m.pct))+'%;background:#17604b"></i></div></div><div class="wnum"><b>'+m.pct+'%</b><small>'+m.n+' pc'+(m.n===1?"":"s")+'</small></div></div>';
-  const maxDay=Math.max(1,...A.days.map(d=>d.n));
-  $("kpis").innerHTML=K("Sold out",A.soldTotal,delta(A.soldTotal,A.prevSoldTotal),"#14598f")+K("Types sold",A.types.length,"product types this week","#1f8f55")+K("Material cuts",A.cutsTotal,A.cutGroups.length?A.cutGroups.length+" group"+(A.cutGroups.length===1?"":"s")+" used":"no material cut","#8a5a00");
-  let h='<div class="wnav"><button type="button" class="b" id="wkOlder" '+(idx<0||idx>=A.weeks.length-1?"disabled":"")+' title="Older week">◀</button>'
-    +'<select id="wkSel">'+A.weeks.map(x=>'<option value="'+esc(x.start)+'" '+(x.start===W.start?"selected":"")+'>'+esc((x.current?"This week: ":"")+rng(x.start,x.end)+" ("+x.sold+" sold)")+'</option>').join("")+'</select>'
-    +'<button type="button" class="b" id="wkNewer" '+(idx<=0?"disabled":"")+' title="Newer week">▶</button><button type="button" class="b gold" id="wkPdf" title="Weekly analysis as a PDF with photos">📄 PDF</button></div>';
-  h+='<div class="wdays">'+A.days.map((d,i)=>'<div class="wd"><div class="wdn">'+(d.n||"")+'</div><div class="wdb"><i style="height:'+(d.n?Math.max(8,d.n/maxDay*100):0)+'%"></i></div><div class="wdl">'+DN[i]+'<small>'+(+d.d.slice(8))+'</small></div></div>').join("")+'</div>';
+  // every model: ALL its photos (the Standard product's photo first, then any different photo of the sold pieces)
+  const phs=m=>(m.photos&&m.photos.length)?'<div class="wph">'+m.photos.map(f=>'<span class="wpw" title="'+(f.std?"Standard product photo":"Photo of a sold piece")+'"><img class="wimg" loading="lazy" src="/api/reports-photo/'+esc(f.id)+'.jpg" alt="" onerror="this.outerHTML=\'<div class=&quot;wimg no&quot;>🛋</div>\'"><small>'+(f.std?"Standard":"Sold piece")+'</small></span>').join("")+(m.morePhotos?'<span class="wmore">+'+m.morePhotos+'</span>':"")+'</div>':'<div class="wph"><span class="wpw"><div class="wimg no">🛋</div><small>No photo</small></span></div>';
+  const mrow=m=>'<div class="wm"><div class="wmid"><div class="wtop"><div class="wnm">'+esc(m.name)+'</div><div class="wnum"><b>'+m.pct+'%</b><small>'+m.n+' pc'+(m.n===1?"":"s")+'</small></div></div>'
+    +phs(m)+'<div class="wcodes">'+m.codes.map(c=>'<span class="code">'+esc(c)+'</span>').join("")+'</div><div class="wb"><i style="width:'+Math.max(3,Math.min(100,m.pct))+'%;background:#17604b"></i></div></div></div>';
+  const maxDay=Math.max(1,...A.days.map(d=>d.n)),ND=A.days.length;
+  $("kpis").innerHTML=K("Sold out",A.soldTotal,delta(A.soldTotal,A.prevSoldTotal),"#14598f")+K("Types sold",A.types.length,"product types this "+PW,"#1f8f55")+K("Material cuts",A.cutsTotal,A.cutGroups.length?A.cutGroups.length+" group"+(A.cutGroups.length===1?"":"s")+" used":"no material cut","#8a5a00");
+  let h=modeBar+'<div class="wnav"><button type="button" class="b" id="wkOlder" '+(idx<0||idx>=A.weeks.length-1?"disabled":"")+' title="Older '+PW+'">◀</button>'
+    +'<select id="wkSel">'+A.weeks.map(x=>'<option value="'+esc(x.start)+'" '+(x.start===W.start?"selected":"")+'>'+esc((x.current?"This "+PW+": ":"")+rng(x.start,x.end)+" ("+x.sold+" sold)")+'</option>').join("")+'</select>'
+    +'<button type="button" class="b" id="wkNewer" '+(idx<=0?"disabled":"")+' title="Newer '+PW+'">▶</button><button type="button" class="b gold" id="wkPdf" title="'+(MO?"Monthly":"Weekly")+' analysis as a PDF with photos">📄 PDF</button></div>';
+  h+='<div class="wdays" style="grid-template-columns:repeat('+ND+',1fr);'+(MO?"gap:2px;padding:12px 6px 8px":"")+'">'+A.days.map((d,i)=>'<div class="wd"><div class="wdn">'+(d.n&&(!MO||ND<=31)?d.n:"")+'</div><div class="wdb"><i style="height:'+(d.n?Math.max(8,d.n/maxDay*100):0)+'%"></i></div><div class="wdl">'+(MO?(i%5===0||i===ND-1?(+d.d.slice(8)):""):DN[i]+'<small>'+(+d.d.slice(8))+'</small>')+'</div></div>').join("")+'</div>';
   h+='<h3 class="sec" style="margin:16px 2px 8px">🔴 Sold out by product type</h3>';
-  if(!A.types.length)h+='<div class="empty"><b>Nothing was sold out in this week.</b></div>';
+  if(!A.types.length)h+='<div class="empty"><b>Nothing was sold out in this '+PW+'.</b></div>';
   A.types.forEach(t=>{
-    h+='<div class="wtype"><div class="gh"><span>'+esc(t.name)+'</span><span>'+t.n+' pc'+(t.n===1?"":"s")+' · '+t.pctAll+'% of the week</span></div>'
+    h+='<div class="wtype"><div class="gh"><span>'+esc(t.name)+'</span><span>'+t.n+' pc'+(t.n===1?"":"s")+' · '+t.pctAll+'% of the '+PW+'</span></div>'
       +'<div class="wsub">'+esc(delta(t.n,t.prevN))+'</div>'
       +'<div class="wlab">Models sold — share of '+esc(t.name)+'</div>'+t.models.map(mrow).join("")
       +'<div class="wlab">Material of the sold '+esc(t.name)+' — share of pieces</div>'+t.materials.map(m=>bar(m.name,m.n+" pc"+(m.n===1?"":"s"),m.pct,"#b89552")).join("")+'</div>';
   });
-  h+='<h3 class="sec" style="margin:20px 2px 8px">✂️ Material cut — share of this week\'s cuts</h3>';
-  if(!A.cutGroups.length)h+='<div class="empty"><b>No material was cut in this week.</b></div>';
+  h+='<h3 class="sec" style="margin:20px 2px 8px">✂️ Material cut — share of this '+PW+'\'s cuts</h3>';
+  if(!A.cutGroups.length)h+='<div class="empty"><b>No material was cut in this '+PW+'.</b></div>';
   A.cutGroups.forEach(g=>{
     h+='<div class="wtype"><div class="gh"><span>'+esc(g.group)+' · '+esc(g.unit)+'</span><span>total cut '+nf(g.total)+' '+esc(g.unit)+'</span></div>'
       +g.items.map(m=>bar(m.name,nf(m.cut)+" "+g.unit+" · "+m.cuts+" cut"+(m.cuts===1?"":"s")+(m.balance!=null?" · balance now "+nf(m.balance):""),m.pct,"#17604b")).join("")+'</div>';
   });
-  h+='<div class="hint keep" style="margin:14px 2px 0;font-size:12px;color:var(--mute)">Week = Monday → Sunday (Ethiopian dates). Models and materials of sold pieces are shares of the pieces sold in that type; material cut is the share of what was cut in the same group and unit (different units are never added together; reverted cuts are not counted). Month end clears the earlier months, so a week that began last month shows only this month\'s part.</div>';
-  out.innerHTML=h;
+  h+='<div class="hint keep" style="margin:14px 2px 0;font-size:12px;color:var(--mute)">Week = Monday → Sunday, Month = the Ethiopian month (Ethiopian dates). Each model shows its Standard product photo first, then any different photo of the sold pieces. Models and materials are shares of the pieces sold in that type; material cut is the share of what was cut in the same group and unit (different units are never added together; reverted cuts are not counted). Month end clears the earlier months, so a '+PW+' that began last month shows only this month\'s part.</div>';
+  out.innerHTML=h;wire();
   const go=i=>{const w=A.weeks[i];if(w)loadWeekly(w.start);};
   $("wkSel").onchange=e=>loadWeekly(e.target.value);
   $("wkPdf").onclick=weeklyPdf;$("wkOlder").onclick=()=>go(idx+1);$("wkNewer").onclick=()=>go(idx-1);
-  if(WK.loading)out.style.opacity=".55";else out.style.opacity="";
+  out.style.opacity=WK.loading?".55":"";
 }
 let S={products:[],materials:[],log:[],matGroups:[],handles:[],backup:{},now:{d:"",t:""},nextCode:"P-0001",cats:["SHOE SHELF","OTHERS","GADGETS"]},tab="wf",sub="stock",msub="list",q="",VM="list";
 try{const s=localStorage.getItem("repTab2");if(["wf","st","sv","mt","wk"].includes(s))tab=s;const v=localStorage.getItem("repView");if(v==="list"||v==="cards")VM=v;}catch{}
@@ -1121,16 +1132,16 @@ async function buildPages(g,stampTxt){
 }
 // v362: the Weekly tab's PDF is made by the server (with the model photos)
 async function weeklyPdf(){
-  busy("Making the weekly PDF…");
+  busy("Making the PDF…");
   try{
-    const r=await fetch("/api/reports/weekly.pdf"+(WK.start?"?start="+encodeURIComponent(WK.start):""));
+    const r=await fetch("/api/reports/weekly.pdf?mode="+WK.mode+(WK.start?"&start="+encodeURIComponent(WK.start):""));
     if(!r.ok){let m="";try{m=(await r.json()).error;}catch{}throw new Error(m||"server error "+r.status);}
-    pdfBlob=await r.blob();pdfName="AMBAR-Weekly-"+((WK.data&&WK.data.week.start)||S.now.d||"").replace(/\//g,"-")+".pdf";
+    pdfBlob=await r.blob();pdfName="AMBAR-"+(WK.mode==="month"?"Monthly":"Weekly")+"-"+((WK.data&&WK.data.week.start)||S.now.d||"").replace(/\//g,"-")+".pdf";
     if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(pdfBlob);
     $("pdfDl").href=pdfUrl;$("pdfDl").setAttribute("download",pdfName);
     $("pdfInfo").textContent=pdfName+" · "+(pdfBlob.size/1048576).toFixed(1)+" MB";
     say("pdfMsg","");$("pdfOv").classList.add("on");
-  }catch(e){say("vMsg","Could not make the weekly PDF: "+(e&&e.message||e),"bad");}
+  }catch(e){say("vMsg","Could not make the PDF: "+(e&&e.message||e),"bad");}
   busy("");
 }
 $("bPdf").onclick=async()=>{
